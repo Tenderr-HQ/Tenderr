@@ -99,7 +99,7 @@ class AvatarHistoryView(generics.ListAPIView):
 # ---------- Public profile ----------
 
 class PublicProfileView(generics.RetrieveAPIView):
-     """
+    """
     GET /api/accounts/profile/<username>/
 
     Return the profile for `username`, or a minimal stub if the
