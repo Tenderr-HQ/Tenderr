@@ -7,6 +7,7 @@ from .views import (
     LogoutView,
     OAuthLoginView,
     RefreshView,
+    ResendEmailVerificationView
     PasswordResetConfirmView,
     PasswordResetRequestView,
     RegisterView,
