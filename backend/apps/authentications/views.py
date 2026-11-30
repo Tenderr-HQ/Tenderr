@@ -310,8 +310,8 @@ class EmailVerificationView(APIView):
 
 
 class ResendEmailVerificationView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [PasswordResetThrottle]  # reuse the 5/hour limit
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [PasswordResetThrottle]
 
     def post(self, request):
         if request.user.email_verified_at is not None:
