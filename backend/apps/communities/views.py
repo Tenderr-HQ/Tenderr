@@ -50,6 +50,7 @@ from apps.communities.serializers import (
     DiscussionSerializer,
     MembershipSerializer,
 )
+from apps.authentications.permissions import IsEmailVerified
 from apps.communities.services.discussions import close_discussion
 from apps.communities.services.membership import (
     is_member,
@@ -106,7 +107,7 @@ class JoinCommunityView(APIView):
     Idempotent — if already a member, returns 200 with `joined=True`.
     Creates a CommunityMembership row on first call.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -119,7 +120,7 @@ class LeaveCommunityView(APIView):
     POST /api/communities/<slug>/leave/
     Deletes the membership. Idempotent — returns `left=False` if not a member.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -173,7 +174,7 @@ class CommunityPostCreateView(APIView):
       - Regular member (any user)  → `is_admin_post=False`, honors `is_anonymous`.
                                       If media is attached, service forces public.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -204,7 +205,7 @@ class CommunityPostDeleteView(APIView):
     DELETE /api/communities/<slug>/posts/<post_id>/
     Soft-archive a post. Author or community admin only.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def delete(self, request, slug, post_id):
         community = get_object_or_404(Community, slug=slug)
@@ -249,7 +250,7 @@ class DiscussionCreateView(APIView):
 
     Business rule: only community admins can create discussions.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -295,7 +296,7 @@ class DiscussionCloseView(APIView):
     Admins can close early. The Celery task also closes when the timer
     expires, but this lets admins react to heated threads in real time.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, pk):
         discussion = get_object_or_404(Discussion, pk=pk)
@@ -340,7 +341,7 @@ class DiscussionMessageCreateView(APIView):
       - User must be a member of the community.
       - Respects `is_anonymous` from the payload.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, pk):
         discussion = get_object_or_404(Discussion.objects.select_related('community'), pk=pk)

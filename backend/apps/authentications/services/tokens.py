@@ -31,4 +31,5 @@ def _user_payload(user) -> dict:
         'full_name': user.full_name,
         'is_verified_admin': user.is_verified_admin,
         'is_profile_private': user.is_profile_private,
+        'is_email_verified': user.email_verified_at is not None,
     }
