@@ -33,6 +33,7 @@ from apps.posts.serializers import (
     PostCreateSerializer,
     PostSerializer,
 )
+from apps.authentications.permissions import IsEmailVerified
 from apps.posts.services.feed import build_feed
 from apps.posts.managers import PostQuerySet
 
@@ -87,7 +88,7 @@ class PostCreateView(generics.CreateAPIView):
     Create a new post. Author is set from request.user.
     """
     serializer_class = PostCreateSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
@@ -166,7 +167,7 @@ class CommentCreateView(generics.CreateAPIView):
       - viewer must not be blocked by the post author
     """
     serializer_class = CommentCreateSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def create(self, request, post_id):
         post = get_object_or_404(Post, pk=post_id, status='approved', is_removed=False)
@@ -231,7 +232,7 @@ class ReactionToggleView(APIView):
     Body: {"type": "love"} or {"type": "me_too"}
     Toggles the reaction for the current user.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, post_id):
         post = get_object_or_404(Post, pk=post_id, status='approved', is_removed=False)
@@ -271,7 +272,7 @@ class LetterSendView(APIView):
         immutable. Delete and resend is not allowed either. This is a
         single-touch note.)
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, post_id):
         post = get_object_or_404(Post, pk=post_id, status='approved', is_removed=False)
@@ -382,7 +383,7 @@ class SaveToggleView(APIView):
     Toggle the saved state for the current user.
     Response: { saved: boolean }
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, post_id):
         post = get_object_or_404(Post, pk=post_id, status='approved', is_removed=False)

@@ -32,6 +32,7 @@ from .serializers import (
     UsernameUpdateSerializer,
     ViewerAwareUserSerializer,
 )
+from apps.authentications.permissions import IsEmailVerified
 from .services.avatars import clear_avatar, process_and_save_avatar
 from .services.search import search_users
 from .utils import get_client_ip
@@ -62,7 +63,7 @@ class MeView(generics.RetrieveUpdateAPIView):
 
 
 class ChangeUsernameView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
         s = UsernameUpdateSerializer(data=request.data, context={'user': request.user})
@@ -71,11 +72,10 @@ class ChangeUsernameView(APIView):
         request.user.save(update_fields=['username'])
         return Response(MeSerializer(request.user, context={'request': request}).data)
 
-
 # ---------- Avatar ----------
 
 class AvatarUploadView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -96,10 +96,27 @@ class AvatarHistoryView(generics.ListAPIView):
     def get_queryset(self):
         return AvatarUpload.objects.filter(user=self.request.user)
 
-
 # ---------- Public profile ----------
 
 class PublicProfileView(generics.RetrieveAPIView):
+     """
+    GET /api/accounts/profile/<username>/
+
+    Return the profile for `username`, or a minimal stub if the
+    profile is private and the viewer isn't the owner.
+
+    Uses two permissions:
+      - AllowAny: anonymous visitors can read public profiles.
+      - CanViewProfile: blocks the full payload for private profiles.
+
+    The `retrieve()` override picks the serializer at response time —
+    CanViewProfile already 403s if the object is off-limits to the
+    viewer, so the fall-through to PrivateUserSerializer is really
+    a defense-in-depth path (it covers the case where `request.user`
+    is anonymous and the profile is private — the permission allows
+    through, and we want to return the stub, not a 403).
+    """
+
     queryset = User.objects.filter(is_active=True)
     permission_classes = [permissions.AllowAny, CanViewProfile]
     lookup_field = 'username'
@@ -123,7 +140,7 @@ class UserSearchView(generics.ListAPIView):
 # ---------- Stand With ----------
 
 class StandWithToggleView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, username):
         target = User.objects.filter(username__iexact=username, is_active=True).first()
@@ -155,7 +172,7 @@ class MyStandWithListView(generics.ListAPIView):
 # ---------- Companion ----------
 
 class CompanionRequestView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, username):
         target = User.objects.filter(username__iexact=username, is_active=True).first()
@@ -249,7 +266,7 @@ class MyPendingCompanionRequestsView(generics.ListAPIView):
 # ---------- Block ----------
 
 class BlockToggleView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, username):
         target = User.objects.filter(username__iexact=username, is_active=True).first()
@@ -286,7 +303,7 @@ class SessionsListView(generics.ListAPIView):
 # ---------- Deactivation ----------
 
 class DeactivateAccountView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
         reason = request.data.get('reason', '')[:255]

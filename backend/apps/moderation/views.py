@@ -27,6 +27,7 @@ from apps.moderation.serializers import (
 )
 from apps.moderation.services.queue import build_flag_queue, build_report_queue
 from apps.moderation.services.resolve import resolve_flag, resolve_report
+from apps.authentications.permissions import IsEmailVerified
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ class ReportCreateView(APIView):
     twice — the DB has a unique constraint, and we translate the
     resulting 409 into a friendly message here.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
         serializer = ReportCreateSerializer(data=request.data)

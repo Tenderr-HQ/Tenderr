@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.conf import settings 
 
 from .models import EmailVerificationToken, OAuthAccount, PasswordResetToken
 from .serializers import (
@@ -38,6 +39,42 @@ from .utils import (
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
+def _set_jwt_cookies(response, access: str, refresh: str) -> None:
+    """
+    Attach access + refresh JWT cookies to a Django response.
+
+    Access token: 30 min, path=/, SameSite=Lax
+    Refresh token: 14 days, path=/api/auth/refresh, SameSite=Strict
+
+    Both are httpOnly (JS can't read them), Secure (HTTPS only),
+    and same-site-scoped as described above.
+    """
+    access_max_age = 30 * 60
+    refresh_max_age = 14 * 24 * 60 * 60
+
+    response.set_cookie(
+        'unheard_access', access,
+        max_age=access_max_age,
+        httponly=True,
+        secure=settings.SESSION_COOKIE_SECURE,  # True in production
+        samesite='Lax',
+        path='/',
+    )
+    response.set_cookie(
+        'unheard_refresh', refresh,
+        max_age=refresh_max_age,
+        httponly=True,
+        secure=settings.SESSION_COOKIE_SECURE,
+        samesite='Strict',
+        path='/api/auth/refresh/',  # the Django refresh endpoint
+    )
+
+
+def _clear_jwt_cookies(response) -> None:
+    response.delete_cookie('unheard_access', path='/')
+    response.delete_cookie('unheard_refresh', path='/api/auth/refresh/')
+
+
 
 # ---------- Registration ----------
 class RegisterView(APIView):
@@ -63,9 +100,17 @@ class RegisterView(APIView):
         except Exception:
             logger.exception('Failed to send signup emails for user=%s', user.id)
 
-        payload = issue_tokens(user, request=request)
-        payload['email_verification_required'] = True
-        return Response(payload, status=status.HTTP_201_CREATED)
+        # Issue tokens, set cookies, return ONLY the user object.
+        tokens = issue_tokens(user, request=request)
+        response = Response(
+            {
+                **tokens['user'],
+                'email_verification_required': True,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+        _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
+        return response
 
 
 # ---------- Login ----------
@@ -85,7 +130,11 @@ class LoginView(APIView):
             user_agent=user_agent(request),
             success=True,
         )
-        return Response(issue_tokens(user, request=request))
+
+        tokens = issue_tokens(user, request=request)
+        response = Response({'user': tokens['user']})
+        _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
+        return response
 
 
 # ---------- OAuth ----------
@@ -100,6 +149,7 @@ class OAuthLoginView(APIView):
         provider = serializer.validated_data['provider']
         raw_token = serializer.validated_data['id_token']
 
+        # Step 1: verify the id_token against the provider's public keys.
         if provider == 'google':
             data = verify_google_token(raw_token)
         elif provider == 'apple':
@@ -107,16 +157,25 @@ class OAuthLoginView(APIView):
         else:
             return Response({'detail': 'Unsupported provider.'}, status=400)
 
+        # Step 2: figure out which user this token belongs to.
+        # Three cases:
+        #   (a) we've seen this provider UID before → reuse the linked user
+        #   (b) a user with this email already exists → link OAuth to them
+        #   (c) brand new email → create a fresh user
         link = OAuthAccount.objects.select_related('user').filter(
             provider=provider, provider_uid=data['uid']
         ).first()
 
         if link:
+            # (a) Returning OAuth user. Just log them in.
             user = link.user
             link.touch_login()
         else:
+            # (b) or (c): find or create the user by email.
             user = User.objects.filter(email=data['email']).first()
             if not user:
+                # (c) Brand new user. Pick a unique username from the
+                # email prefix, then create the account.
                 base = (data['email'] or 'user').split('@')[0]
                 candidate = base
                 i = 1
@@ -135,6 +194,8 @@ class OAuthLoginView(APIView):
                 )
                 user.set_unusable_password()
                 user.save(update_fields=['password'])
+
+            # Link the OAuth identity to the user.
             OAuthAccount.objects.create(
                 user=user,
                 provider=provider,
@@ -144,23 +205,85 @@ class OAuthLoginView(APIView):
                 last_login_at=timezone.now(),
             )
 
-        return Response(issue_tokens(user, request=request))
+        # Step 3: Google and Apple have already verified this email
+        # before issuing the id_token. Mark the user as verified so
+        # they're not gated by the /verify-email flow.
+        #
+        # Note: this runs for BOTH new users and pre-existing users
+        # who signed up via email/password and are now logging in
+        # with OAuth for the first time. That's intentional — if the
+        # provider says the email is verified, it's verified.
+        if user.email_verified_at is None:
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=['email_verified_at'])
 
+        # Issue tokens, set cookies, return only the user object.
+        tokens = issue_tokens(user, request=request)
+        response = Response({'user': tokens['user']})
+        _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
+        return response
+
+# ---------- Refresh ----------
+class RefreshView(APIView):
+    """
+    Custom refresh endpoint so we can read the refresh token from
+    the httpOnly cookie.
+
+    Reads `tenderr_refresh` from the cookie (or falls back to the
+    request body for mobile clients). Returns a new access token and,
+    if ROTATE_REFRESH_TOKENS is enabled, a new refresh token.
+    """
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        refresh_token = request.COOKIES.get('tenderr_refresh') or request.data.get('refresh')
+        if not refresh_token:
+            return Response({'detail': 'No refresh token.'}, status=401)
+
+        try:
+            old_refresh = RefreshToken(refresh_token)
+            # Access the access token FIRST — this also verifies the
+            # refresh token hasn't been blacklisted.
+            new_access = str(old_refresh.access_token)
+
+            # Manual rotation: rotate only if the settings say so.
+            if getattr(settings, 'SIMPLE_JWT', {}).get('ROTATE_REFRESH_TOKENS', False):
+                old_refresh.set_jti()
+                old_refresh.set_exp()
+                old_refresh.set_iat()
+                new_refresh = str(old_refresh)
+                # Blacklist the old token immediately, since we've
+                # just rotated. This is the whole point of rotation —
+                # the old refresh can never be reused.
+                if getattr(settings, 'SIMPLE_JWT', {}).get('BLACKLIST_AFTER_ROTATION', False):
+                    try:
+                        old_refresh.blacklist()
+                    except AttributeError:
+                        pass  # blacklist app not installed
+            else:
+                new_refresh = refresh_token  # no rotation
+
+        except TokenError:
+            return Response({'detail': 'Invalid or expired refresh token.'}, status=401)
+
+        response = Response({'detail': 'Refreshed.'})
+        _set_jwt_cookies(response, new_access, new_refresh)
+        return response
 
 # ---------- Logout ----------
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        refresh = request.data.get('refresh')
-        if not refresh:
-            return Response({'detail': 'refresh token required.'}, status=400)
+        refresh_token = request.COOKIES.get('unheard_refresh') or request.data.get('refresh')
         try:
-            RefreshToken(refresh).blacklist()
+            if refresh_token:
+                RefreshToken(refresh_token).blacklist()
         except TokenError:
-            return Response({'detail': 'Invalid or expired token.'}, status=400)
-        return Response({'detail': 'Logged out.'})
-
+            pass  # token already invalid
+        response = Response({'detail': 'Logged out.'})
+        _clear_jwt_cookies(response)
+        return response
 
 # ---------- Email verification ----------
 class EmailVerificationView(APIView):
@@ -177,8 +300,36 @@ class EmailVerificationView(APIView):
 
         token.used_at = timezone.now()
         token.save(update_fields=['used_at'])
-        return Response({'detail': 'Email verified.'})
 
+        user = token.user
+        if user.email_verified_at is None:
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=['email_verified_at'])
+
+         return Response({'detail': 'Email verified.'})
+
+
+class ResendEmailVerificationView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [PasswordResetThrottle]  # reuse the 5/hour limit
+
+    def post(self, request):
+        if request.user.email_verified_at is not None:
+            return Response({'detail': 'Already verified.'})
+
+        # Invalidate any unused tokens for this user, then create a fresh one.
+        EmailVerificationToken.objects.filter(
+            user=request.user, used_at__isnull=True,
+        ).delete()
+
+        token_value = generate_token()
+        EmailVerificationToken.objects.create(
+            user=request.user,
+            token=token_value,
+            expires_at=email_verification_expiry(),
+        )
+        send_verification_email(request.user, token_value)
+        return Response(status=204)
 
 # ---------- Password reset ----------
 class PasswordResetRequestView(APIView):

@@ -27,7 +27,7 @@ from apps.notifications.serializers import (
     NotificationPreferenceSerializer,
     NotificationSerializer,
 )
-
+from apps.authentications.permissions import IsEmailVerified
 logger = logging.getLogger(__name__)
 
 
@@ -69,7 +69,7 @@ class MarkReadView(APIView):
     POST /api/notifications/<id>/read/
     Idempotent — calling twice is fine.
     """
-    permission_classes = [permissions.IsAuthenticated, IsOwner]
+    permission_classes = [permissions.IsAuthenticated, IsOwner, IsEmailVerified]
 
     def post(self, request, pk):
         notification = Notification.objects.filter(pk=pk, user=request.user).first()
@@ -88,7 +88,7 @@ class MarkAllReadView(APIView):
     created before that timestamp. Useful to avoid clearing a
     notification that arrived mid-request.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
         serializer = MarkAllReadSerializer(data=request.data)
@@ -112,7 +112,7 @@ class DeleteNotificationView(APIView):
     Hard delete. Notifications are not soft-deleted — they contain no
     audit-relevant information that isn't already on the content row.
     """
-    permission_classes = [permissions.IsAuthenticated, IsOwner]
+    permission_classes = [permissions.IsAuthenticated, IsOwner, IsEmailVerified]
 
     def delete(self, request, pk):
         notification = Notification.objects.filter(pk=pk, user=request.user).first()
@@ -128,7 +128,7 @@ class PreferenceView(APIView):
     """
     GET / PATCH /api/notifications/preferences/
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def _get(self):
         return NotificationPreference.objects.get_or_create_for_user(self.request.user)
