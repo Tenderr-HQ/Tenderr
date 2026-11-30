@@ -306,7 +306,7 @@ class EmailVerificationView(APIView):
             user.email_verified_at = timezone.now()
             user.save(update_fields=['email_verified_at'])
 
-         return Response({'detail': 'Email verified.'})
+        return Response({'detail': 'Email verified.'})
 
 
 class ResendEmailVerificationView(APIView):
