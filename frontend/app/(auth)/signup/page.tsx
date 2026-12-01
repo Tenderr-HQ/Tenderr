@@ -8,10 +8,6 @@ import { useRouter } from "next/navigation";
 import { register } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-).replace(/\/$/, "");
-
 export default function SignupPage() {
   const router = useRouter();
 
@@ -49,8 +45,7 @@ export default function SignupPage() {
         password_confirm: confirmPassword,
       });
 
-      // Next.js handles the authentication cookies.
-      router.replace("/home");
+      router.replace("/feed");
     } catch (err: unknown) {
       const apiError = toApiError(err);
       setError(apiError.message);
@@ -239,44 +234,6 @@ export default function SignupPage() {
             </button>
 
           </form>
-
-          {/* Divider */}
-          <div className="flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-[#30243c]" />
-
-            <span className="text-xs text-gray-500 uppercase tracking-wider">
-              Or continue with
-            </span>
-
-            <div className="flex-1 h-px bg-[#30243c]" />
-          </div>
-
-          {/* Google and Apple Signup */}
-          <div className="space-y-3">
-
-            {/* Google */}
-            <a
-              href={`${API_URL}/api/auth/google/`}
-              className="w-full flex items-center justify-center gap-3 bg-[#21172d] border border-[#30243c] hover:border-purple-500 rounded-xl px-4 py-3 text-white font-medium transition"
-            >
-              <span className="font-bold text-lg bg-gradient-to-r from-blue-500 via-green-500 to-red-500 bg-clip-text text-transparent">
-                G
-              </span>
-
-              Continue with Google
-            </a>
-
-            {/* Apple */}
-            <a
-              href={`${API_URL}/api/auth/apple/`}
-              className="w-full flex items-center justify-center gap-3 bg-[#21172d] border border-[#30243c] hover:border-purple-500 rounded-xl px-4 py-3 text-white font-medium transition"
-            >
-              <span className="text-xl"></span>
-
-              Continue with Apple
-            </a>
-
-          </div>
 
           {/* Login Link */}
           <p className="text-center text-sm text-gray-400 mt-7">

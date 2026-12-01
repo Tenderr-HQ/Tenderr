@@ -8,17 +8,15 @@ import { NextRequest, NextResponse } from "next/server";
 const DJANGO_API_URL = process.env.DJANGO_API_URL;
 
 const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE ||
-  process.env.NEXT_PUBLIC_JWT_COOKIE ||
-  "access_token";
+  process.env.JWT_ACCESS_COOKIE || "unheard_access";
 
 const REFRESH_COOKIE =
-  process.env.JWT_REFRESH_COOKIE ||
-  process.env.NEXT_PUBLIC_REFRESH_COOKIE ||
-  "refresh_token";
+  process.env.JWT_REFRESH_COOKIE || "unheard_refresh";
 
 const ACCESS_MAX_AGE = 30 * 60;
 const REFRESH_MAX_AGE = 14 * 24 * 60 * 60;
+
+const isProduction = process.env.NODE_ENV === "production";
 
 type TokenResponse = {
   access?: string;
@@ -29,47 +27,51 @@ type TokenResponse = {
 // COOKIE HELPERS
 // =====================================================
 
-function cookieOptions(maxAge: number) {
-  return {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge,
-  };
-}
+const accessCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: "lax" as const,
+  path: "/",
+};
 
-function clearAuthCookies(response: NextResponse) {
-  response.cookies.set(ACCESS_COOKIE, "", {
-    ...cookieOptions(0),
-    expires: new Date(0),
-  });
-
-  response.cookies.set(REFRESH_COOKIE, "", {
-    ...cookieOptions(0),
-    expires: new Date(0),
-  });
-}
+const refreshCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: "strict" as const,
+  path: "/api/",
+};
 
 function setAuthCookies(
   response: NextResponse,
   tokens: TokenResponse
 ) {
   if (tokens.access) {
-    response.cookies.set(
-      ACCESS_COOKIE,
-      tokens.access,
-      cookieOptions(ACCESS_MAX_AGE)
-    );
+    response.cookies.set(ACCESS_COOKIE, tokens.access, {
+      ...accessCookieOptions,
+      maxAge: ACCESS_MAX_AGE,
+    });
   }
 
   if (tokens.refresh) {
-    response.cookies.set(
-      REFRESH_COOKIE,
-      tokens.refresh,
-      cookieOptions(REFRESH_MAX_AGE)
-    );
+    response.cookies.set(REFRESH_COOKIE, tokens.refresh, {
+      ...refreshCookieOptions,
+      maxAge: REFRESH_MAX_AGE,
+    });
   }
+}
+
+function clearAuthCookies(response: NextResponse) {
+  response.cookies.set(ACCESS_COOKIE, "", {
+    ...accessCookieOptions,
+    maxAge: 0,
+    expires: new Date(0),
+  });
+
+  response.cookies.set(REFRESH_COOKIE, "", {
+    ...refreshCookieOptions,
+    maxAge: 0,
+    expires: new Date(0),
+  });
 }
 
 // =====================================================
@@ -101,91 +103,6 @@ function isSameOrigin(request: NextRequest): boolean {
 }
 
 // =====================================================
-// TOKEN REFRESH
-// =====================================================
-
-async function refreshAccessToken(
-  refreshToken: string
-): Promise<TokenResponse | null> {
-  if (!DJANGO_API_URL) {
-    return null;
-  }
-
-  try {
-    const response = await fetch(
-      `${DJANGO_API_URL.replace(/\/$/, "")}/api/auth/token/refresh/`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          refresh: refreshToken,
-        }),
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const data: unknown = await response.json();
-
-    if (!data || typeof data !== "object") {
-      return null;
-    }
-
-    const tokens = data as TokenResponse;
-
-    if (
-      typeof tokens.access !== "string" ||
-      !tokens.access
-    ) {
-      return null;
-    }
-
-    return tokens;
-  } catch {
-    return null;
-  }
-}
-
-// =====================================================
-// REQUEST HEADERS
-// =====================================================
-
-function getForwardHeaders(request: NextRequest): Headers {
-  const headers = new Headers();
-
-  const allowedHeaders = [
-    "accept",
-    "content-type",
-    "x-csrftoken",
-    "x-requested-with",
-  ];
-
-  for (const name of allowedHeaders) {
-    const value = request.headers.get(name);
-
-    if (value) {
-      headers.set(name, value);
-    }
-  }
-
-  headers.set(
-    "Accept",
-    headers.get("Accept") || "application/json"
-  );
-
-  // Do not forward browser Origin or Referer.
-  // This is a server-to-server request, not a browser CORS request.
-
-  return headers;
-}
-
-// =====================================================
 // RESPONSE HELPERS
 // =====================================================
 
@@ -211,9 +128,7 @@ function errorResponse(
   return response;
 }
 
-function copyResponseHeaders(
-  djangoResponse: Response
-): Headers {
+function copyResponseHeaders(djangoResponse: Response): Headers {
   const headers = new Headers();
 
   const allowedHeaders = [
@@ -237,6 +152,90 @@ function copyResponseHeaders(
 }
 
 // =====================================================
+// TOKEN REFRESH
+// =====================================================
+
+async function refreshAccessToken(
+  refreshToken: string
+): Promise<TokenResponse | null> {
+  if (!DJANGO_API_URL) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(
+      `${DJANGO_API_URL.replace(/\/$/, "")}/api/auth/token/refresh/`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          refresh: refreshToken,
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(30000),
+      }
+    );
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data: unknown = await response.json();
+
+    if (!data || typeof data !== "object") {
+      return null;
+    }
+
+    const tokens = data as TokenResponse;
+
+    if (
+      typeof tokens.access !== "string" ||
+      !tokens.access
+    ) {
+      return null;
+    }
+
+    return tokens;
+  } catch (error) {
+    console.error("[Tenderr Proxy] Token refresh failed:", error);
+    return null;
+  }
+}
+
+// =====================================================
+// REQUEST HELPERS
+// =====================================================
+
+function getForwardHeaders(request: NextRequest): Headers {
+  const headers = new Headers();
+
+  const allowedHeaders = [
+    "accept",
+    "content-type",
+    "x-csrftoken",
+    "x-requested-with",
+  ];
+
+  for (const name of allowedHeaders) {
+    const value = request.headers.get(name);
+
+    if (value) {
+      headers.set(name, value);
+    }
+  }
+
+  headers.set(
+    "Accept",
+    headers.get("Accept") || "application/json"
+  );
+
+  return headers;
+}
+
+// =====================================================
 // MAIN PROXY HANDLER
 // =====================================================
 
@@ -246,26 +245,19 @@ async function handleProxy(
     params: Promise<{ path: string[] }>;
   }
 ) {
-  // ---------- Check backend configuration ----------
+  // ---------- Backend configuration ----------
 
   if (!DJANGO_API_URL) {
-    return errorResponse(
-      "API server is not configured.",
-      500
-    );
+    return errorResponse("API server is not configured.", 500);
   }
 
   const method = request.method.toUpperCase();
-
   const isReadOnly = ["GET", "HEAD"].includes(method);
 
-  // ---------- Validate request origin ----------
+  // ---------- Origin validation ----------
 
   if (!isReadOnly && !isSameOrigin(request)) {
-    return errorResponse(
-      "Invalid request origin.",
-      403
-    );
+    return errorResponse("Invalid request origin.", 403);
   }
 
   // ---------- Resolve API path ----------
@@ -276,54 +268,47 @@ async function handleProxy(
     .map((segment) => encodeURIComponent(segment))
     .join("/");
 
-  // Authentication endpoints must use /api/auth/*.
   if (!apiPath || apiPath.split("/")[0] === "auth") {
-    return errorResponse(
-      "API endpoint not found.",
-      404
-    );
+    return errorResponse("API endpoint not found.", 404);
   }
 
   const djangoUrl =
     `${DJANGO_API_URL.replace(/\/$/, "")}/api/${apiPath}` +
     request.nextUrl.search;
 
-  // ---------- Read authentication cookies ----------
+  // ---------- Read cookies ----------
 
-  const refreshToken = request.cookies.get(
-    REFRESH_COOKIE
-  )?.value;
-
-  let accessToken = request.cookies.get(
-    ACCESS_COOKIE
-  )?.value;
+  let accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+  let currentRefreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
   let updatedTokens: TokenResponse | null = null;
 
-  // ---------- Refresh before request if access is missing ----------
+  // ---------- Refresh if access token is missing ----------
 
-  if (!accessToken && refreshToken) {
-    updatedTokens = await refreshAccessToken(refreshToken);
+  if (!accessToken && currentRefreshToken) {
+    const tokens = await refreshAccessToken(currentRefreshToken);
 
-    if (!updatedTokens) {
+    if (!tokens) {
       const response = errorResponse(
         "Session expired. Please log in again.",
         401
       );
 
       clearAuthCookies(response);
-
       return response;
     }
 
-    accessToken = updatedTokens.access;
+    updatedTokens = tokens;
+    accessToken = tokens.access;
+
+    // Important: use the rotated refresh token for any later retry.
+    currentRefreshToken = tokens.refresh || currentRefreshToken;
   }
 
   // ---------- Prepare request ----------
 
   const headers = getForwardHeaders(request);
 
-  // Buffer the body once so it can be reused for a retry.
   let body: ArrayBuffer | undefined;
 
   if (!isReadOnly) {
@@ -334,10 +319,7 @@ async function handleProxy(
     const requestHeaders = new Headers(headers);
 
     if (token) {
-      requestHeaders.set(
-        "Authorization",
-        `Bearer ${token}`
-      );
+      requestHeaders.set("Authorization", `Bearer ${token}`);
     } else {
       requestHeaders.delete("Authorization");
     }
@@ -357,7 +339,9 @@ async function handleProxy(
 
   try {
     djangoResponse = await sendRequest(accessToken);
-  } catch {
+  } catch (error) {
+    console.error("[Tenderr Proxy] API request failed:", error);
+
     return errorResponse(
       "Unable to reach the API server.",
       502,
@@ -369,9 +353,9 @@ async function handleProxy(
   // AUTOMATIC TOKEN REFRESH AND RETRY
   // =====================================================
 
-  if (djangoResponse.status === 401 && refreshToken) {
+  if (djangoResponse.status === 401 && currentRefreshToken) {
     const refreshedTokens = await refreshAccessToken(
-      refreshToken
+      currentRefreshToken
     );
 
     if (!refreshedTokens) {
@@ -381,18 +365,20 @@ async function handleProxy(
       );
 
       clearAuthCookies(response);
-
       return response;
     }
 
     updatedTokens = refreshedTokens;
 
-    // Retry the original request with the new access token.
+    // Update the refresh token before retrying.
+    currentRefreshToken =
+      refreshedTokens.refresh || currentRefreshToken;
+
     try {
-      djangoResponse = await sendRequest(
-        refreshedTokens.access
-      );
-    } catch {
+      djangoResponse = await sendRequest(refreshedTokens.access);
+    } catch (error) {
+      console.error("[Tenderr Proxy] Retry failed:", error);
+
       return errorResponse(
         "Unable to reach the API server.",
         502,
@@ -400,7 +386,7 @@ async function handleProxy(
       );
     }
 
-    // A second 401 means the refreshed session was rejected.
+    // A second 401 means the session is no longer valid.
     if (djangoResponse.status === 401) {
       const response = new NextResponse(
         await djangoResponse.arrayBuffer(),
@@ -416,7 +402,6 @@ async function handleProxy(
       );
 
       clearAuthCookies(response);
-
       return response;
     }
   }
@@ -425,11 +410,8 @@ async function handleProxy(
   // RETURN DJANGO RESPONSE
   // =====================================================
 
-  const responseHeaders = copyResponseHeaders(
-    djangoResponse
-  );
+  const responseHeaders = copyResponseHeaders(djangoResponse);
 
-  // HEAD, 204 and 304 responses must not contain a body.
   const hasNoBody =
     method === "HEAD" ||
     djangoResponse.status === 204 ||
@@ -448,7 +430,7 @@ async function handleProxy(
   if (updatedTokens) {
     setAuthCookies(response, {
       access: updatedTokens.access,
-      refresh: updatedTokens.refresh || refreshToken,
+      refresh: updatedTokens.refresh || currentRefreshToken,
     });
   }
 

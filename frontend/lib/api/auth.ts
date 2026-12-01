@@ -2,74 +2,95 @@
 /**
  * auth.ts
  *
- * Client for the Next.js /api/auth/* routes.
+ * Client for /api/auth/* — registration, login, OAuth, logout,
+ * email verification and password reset.
  *
- * AUTHENTICATION:
- * - JWT tokens are stored in httpOnly cookies by Next.js.
- * - Browser JavaScript never reads or stores JWT tokens.
- * - Authentication requests do not use the general API proxy.
+ * IMPORTANT:
+ *
+ * This file communicates ONLY with the Next.js authentication
+ * routes. It never communicates directly with Django.
+ *
+ * The Next.js proxy:
+ *   - forwards authentication requests to Django
+ *   - receives JWT tokens from Django
+ *   - stores tokens in httpOnly cookies
+ *   - returns safe user information to the browser
+ *
+ * Frontend JavaScript NEVER accesses JWT tokens.
+ * No localStorage. No tokenStore.
  */
 
-import axios, { AxiosError } from "axios";
-import { toApiError } from "./errors";
+import axios from "axios";
 
-import type {
-  LoginPayload,
-  OAuthPayload,
-  RegisterPayload,
-  TokenPair,
-} from "./types";
-
-// ---------- Auth client ----------
+// ---------- Axios Client ----------
 
 const authClient = axios.create({
   baseURL: "/api/auth/",
   headers: {
     "Content-Type": "application/json",
-    Accept: "application/json",
   },
-  timeout: 90_000,
   withCredentials: true,
+  timeout: 30_000,
 });
 
-// ---------- Response types ----------
+// ---------- Types ----------
 
-// The server stores access and refresh tokens in httpOnly cookies.
-// They are deliberately excluded from the browser response.
-export type AuthResponse = Omit<
-  TokenPair,
-  "access" | "refresh"
-> & {
-  email_verification_required?: boolean;
-};
-
-// ---------- Error handling ----------
-
-function handleAuthError(error: unknown): never {
-  throw toApiError(error as AxiosError);
+export interface AuthUser {
+  id: string;
+  email: string;
+  username: string;
+  display_name: string;
+  full_name: string;
+  is_verified_admin: boolean;
+  is_profile_private: boolean;
+  is_email_verified: boolean;
 }
 
-// ---------- Register ----------
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  full_name: string;
+  username: string;
+  email: string;
+  password: string;
+  password_confirm: string;
+}
+
+export interface OAuthPayload {
+  provider: "google" | "apple";
+  id_token: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+  email_verification_required?: boolean;
+}
+
+// ---------- Registration ----------
 
 /**
  * POST /api/auth/register/
  *
- * Creates an account and stores authentication cookies.
- * The backend also sends the verification email.
+ * Creates a new account.
+ *
+ * The proxy stores the authentication cookies and returns
+ * the user information.
+ *
+ * The caller should redirect to /verify-email when verification
+ * is required.
  */
 export async function register(
   payload: RegisterPayload
 ): Promise<AuthResponse> {
-  try {
-    const { data } = await authClient.post<AuthResponse>(
-      "register/",
-      payload
-    );
+  const { data } = await authClient.post<AuthResponse>(
+    "register",
+    payload
+  );
 
-    return data;
-  } catch (error) {
-    handleAuthError(error);
-  }
+  return data;
 }
 
 // ---------- Login ----------
@@ -77,22 +98,23 @@ export async function register(
 /**
  * POST /api/auth/login/
  *
- * Authenticates using email and password.
- * Next.js stores the returned JWTs in httpOnly cookies.
+ * Authenticates a user with email and password.
+ *
+ * The proxy stores the authentication cookies.
+ *
+ * The caller should redirect based on email verification:
+ *   - Verified: /feed
+ *   - Not verified: /verify-email
  */
 export async function login(
   payload: LoginPayload
 ): Promise<AuthResponse> {
-  try {
-    const { data } = await authClient.post<AuthResponse>(
-      "login/",
-      payload
-    );
+  const { data } = await authClient.post<AuthResponse>(
+    "login",
+    payload
+  );
 
-    return data;
-  } catch (error) {
-    handleAuthError(error);
-  }
+  return data;
 }
 
 // ---------- OAuth ----------
@@ -100,21 +122,29 @@ export async function login(
 /**
  * POST /api/auth/oauth/
  *
- * Exchanges a Google or Apple id_token for Tenderr authentication.
+ * Exchanges a Google or Apple ID token for session cookies.
+ *
+ * Google:
+ *   loginWithOAuth({
+ *     provider: "google",
+ *     id_token: credential
+ *   });
+ *
+ * Apple:
+ *   loginWithOAuth({
+ *     provider: "apple",
+ *     id_token: authorization.id_token
+ *   });
  */
 export async function loginWithOAuth(
   payload: OAuthPayload
 ): Promise<AuthResponse> {
-  try {
-    const { data } = await authClient.post<AuthResponse>(
-      "oauth/",
-      payload
-    );
+  const { data } = await authClient.post<AuthResponse>(
+    "oauth",
+    payload
+  );
 
-    return data;
-  } catch (error) {
-    handleAuthError(error);
-  }
+  return data;
 }
 
 // ---------- Logout ----------
@@ -122,104 +152,110 @@ export async function loginWithOAuth(
 /**
  * POST /api/auth/logout/
  *
- * Next.js reads the refresh token from its httpOnly cookie
- * and sends it to Django for blacklisting.
+ * Requests logout through the Next.js proxy.
  *
- * Next.js clears the authentication cookies after successful logout.
+ * The proxy asks Django to blacklist the refresh token
+ * and clears the authentication cookies.
+ *
+ * The caller should navigate to /login after success.
  */
 export async function logout(): Promise<void> {
-  try {
-    await authClient.post("logout/", {});
-  } catch (error) {
-    handleAuthError(error);
-  }
+  await authClient.post("logout");
 }
 
-// ---------- Refresh token ----------
+// ---------- Refresh ----------
 
 /**
- * POST /api/auth/token/refresh/
+ * POST /api/auth/refresh/
  *
  * Refreshes the session using the httpOnly refresh cookie.
- * Next.js updates the cookies automatically.
  *
- * No token is returned to browser JavaScript.
+ * The proxy handles the actual token exchange and cookie
+ * rotation. JavaScript never receives the JWT.
+ *
+ * Normally, the general API proxy handles refresh automatically.
  */
 export async function refreshToken(): Promise<void> {
-  try {
-    await authClient.post("token/refresh/", {});
-  } catch (error) {
-    handleAuthError(error);
-  }
+  await authClient.post("refresh");
 }
 
-// ---------- Verify token ----------
+// ---------- Token Verification ----------
 
 /**
  * POST /api/auth/token/verify/
  *
- * Checks whether the supplied access token is valid.
+ * Checks whether the current access cookie is valid.
+ *
+ * The Next.js proxy reads the httpOnly cookie and forwards
+ * the token to Django.
+ *
+ * Returns true when valid, false otherwise.
  */
-export async function verifyToken(
-  token: string
-): Promise<boolean> {
+export async function verifyToken(): Promise<boolean> {
   try {
-    await authClient.post("token/verify/", { token });
+    await authClient.post("token/verify");
     return true;
   } catch {
     return false;
   }
 }
 
-// ---------- Email verification ----------
+// ---------- Email Verification ----------
 
 /**
  * POST /api/auth/email/verify/
  *
- * Verifies the user's email using the verification token.
+ * Verifies the user's email using the token received
+ * from the verification email.
+ *
+ * After success, refetch the current user information.
  */
 export async function verifyEmail(
   token: string
 ): Promise<void> {
-  try {
-    await authClient.post("email/verify/", { token });
-  } catch (error) {
-    handleAuthError(error);
-  }
+  await authClient.post("email/verify", { token });
 }
 
-// ---------- Password reset request ----------
+/**
+ * POST /api/auth/email/resend/
+ *
+ * Resends the email verification link.
+ *
+ * IMPORTANT:
+ * This requires the backend endpoint and the matching
+ * Next.js proxy mapping to be implemented.
+ */
+export async function resendVerificationEmail(): Promise<void> {
+  await authClient.post("email/resend");
+}
+
+// ---------- Password Reset ----------
 
 /**
  * POST /api/auth/password/reset/
  *
- * Requests a password-reset email.
+ * Requests a password reset email.
+ *
+ * The UI should display a generic success message whether
+ * or not the supplied email exists.
  */
 export async function requestPasswordReset(
   email: string
 ): Promise<void> {
-  try {
-    await authClient.post("password/reset/", { email });
-  } catch (error) {
-    handleAuthError(error);
-  }
+  await authClient.post("password/reset", { email });
 }
-
-// ---------- Password reset confirmation ----------
 
 /**
  * POST /api/auth/password/reset/confirm/
  *
- * Resets the user's password.
+ * Completes password reset using the supplied token.
+ *
+ * The user should log in again after a successful reset.
  */
 export async function confirmPasswordReset(payload: {
   token: string;
   new_password: string;
   new_password_confirm: string;
 }): Promise<void> {
-  try {
-    await authClient.post("password/reset/confirm/", payload);
-  } catch (error) {
-    handleAuthError(error);
-  }
+  await authClient.post("password/reset/confirm", payload);
 }

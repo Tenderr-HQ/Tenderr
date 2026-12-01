@@ -1,12 +1,13 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
+// ---------- Configuration ----------
+
 const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE ||
-  process.env.NEXT_PUBLIC_JWT_COOKIE ||
-  "access_token";
+  process.env.JWT_ACCESS_COOKIE || "unheard_access";
 
 const PROTECTED_ROUTES = [
+  "/feed",
   "/home",
   "/profile",
   "/settings",
@@ -16,6 +17,8 @@ const PROTECTED_ROUTES = [
 
 const AUTH_ROUTES = ["/login", "/signup"];
 
+// ---------- Route Protection ----------
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -24,28 +27,37 @@ export function proxy(request: NextRequest) {
   );
 
   const isProtectedRoute = PROTECTED_ROUTES.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`)
+    (route) =>
+      pathname === route || pathname.startsWith(`${route}/`)
   );
 
   const isAuthRoute = AUTH_ROUTES.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`)
+    (route) =>
+      pathname === route || pathname.startsWith(`${route}/`)
   );
 
-  // Prevent unauthenticated users from accessing protected pages.
+  // Redirect unauthenticated users to login.
   if (isProtectedRoute && !hasAccessToken) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(
+      new URL("/login", request.url)
+    );
   }
 
-  // Prevent authenticated users from returning to login/signup.
+  // Redirect authenticated users away from login/signup.
   if (isAuthRoute && hasAccessToken) {
-    return NextResponse.redirect(new URL("/home", request.url));
+    return NextResponse.redirect(
+      new URL("/feed", request.url)
+    );
   }
 
   return NextResponse.next();
 }
 
+// ---------- Middleware Matcher ----------
+
 export const config = {
   matcher: [
+    "/feed/:path*",
     "/home/:path*",
     "/profile/:path*",
     "/settings/:path*",
