@@ -6,32 +6,38 @@ import { NextRequest, NextResponse } from "next/server";
 const DJANGO_API_URL = process.env.DJANGO_API_URL;
 
 const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE ||
-  process.env.NEXT_PUBLIC_JWT_COOKIE ||
-  "access_token";
+  process.env.JWT_ACCESS_COOKIE || "unheard_access";
 
 const REFRESH_COOKIE =
-  process.env.JWT_REFRESH_COOKIE ||
-  process.env.NEXT_PUBLIC_REFRESH_COOKIE ||
-  "refresh_token";
+  process.env.JWT_REFRESH_COOKIE || "unheard_refresh";
 
 const ACCESS_MAX_AGE = 30 * 60;
 const REFRESH_MAX_AGE = 14 * 24 * 60 * 60;
 
 const isProduction = process.env.NODE_ENV === "production";
 
-const cookieOptions = {
+const accessCookieOptions = {
   httpOnly: true,
   secure: isProduction,
   sameSite: "lax" as const,
   path: "/",
 };
 
+const refreshCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: "strict" as const,
+  // Must cover both /api/auth/ and /api/proxy/.
+  path: "/api/",
+};
+
+// Keep these mappings aligned with the existing Django URLs.
 const AUTH_ENDPOINTS: Record<string, string> = {
   register: "register/",
   login: "login/",
   oauth: "oauth/",
   logout: "logout/",
+  refresh: "token/refresh/",
   "token/refresh": "token/refresh/",
   "token/verify": "token/verify/",
   "email/verify": "email/verify/",
@@ -75,14 +81,14 @@ function setAuthCookies(
 ) {
   if (access) {
     response.cookies.set(ACCESS_COOKIE, access, {
-      ...cookieOptions,
+      ...accessCookieOptions,
       maxAge: ACCESS_MAX_AGE,
     });
   }
 
   if (refresh) {
     response.cookies.set(REFRESH_COOKIE, refresh, {
-      ...cookieOptions,
+      ...refreshCookieOptions,
       maxAge: REFRESH_MAX_AGE,
     });
   }
@@ -90,13 +96,13 @@ function setAuthCookies(
 
 function clearAuthCookies(response: NextResponse) {
   response.cookies.set(ACCESS_COOKIE, "", {
-    ...cookieOptions,
+    ...accessCookieOptions,
     maxAge: 0,
     expires: new Date(0),
   });
 
   response.cookies.set(REFRESH_COOKIE, "", {
-    ...cookieOptions,
+    ...refreshCookieOptions,
     maxAge: 0,
     expires: new Date(0),
   });
@@ -157,7 +163,7 @@ async function refreshDjangoTokens(
 } | null> {
   try {
     const response = await callDjango(
-      AUTH_ENDPOINTS["token/refresh"],
+      AUTH_ENDPOINTS.refresh,
       { refresh: refreshToken }
     );
 
@@ -167,7 +173,7 @@ async function refreshDjangoTokens(
       console.error(
         "[Tenderr Auth] Token refresh failed:",
         response.status,
-        data
+        data.detail || data.code || "Unknown refresh error"
       );
 
       return null;
@@ -255,7 +261,10 @@ async function handleAuthRequest(
 
   // ---------- Token Refresh ----------
 
-  if (actionPath === "token/refresh") {
+  if (
+    actionPath === "refresh" ||
+    actionPath === "token/refresh"
+  ) {
     if (!refreshCookie) {
       const response = jsonResponse(
         { detail: "Refresh token not found." },
@@ -378,7 +387,7 @@ async function handleAuthRequest(
     if (isLoginAction) {
       if (!data.access || !data.refresh) {
         console.error(
-          "[Tenderr Auth] Django returned an unexpected authentication response. Available fields:",
+          "[Tenderr Auth] Missing authentication tokens. Response fields:",
           Object.keys(data)
         );
 

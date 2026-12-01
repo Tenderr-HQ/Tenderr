@@ -25,14 +25,12 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // The Next.js server route handles authentication
-      // and stores the JWTs in httpOnly cookies.
       await login({
         email: email.trim(),
         password,
       });
 
-      router.replace("/home");
+      router.replace("/feed");
     } catch (err) {
       const apiError = toApiError(err);
       setError(apiError.message);
