@@ -132,7 +132,11 @@ class LoginView(APIView):
         )
 
         tokens = issue_tokens(user, request=request)
-        response = Response({'user': tokens['user']})
+        response = Response({
+            'user': tokens['user'],
+            'access': tokens['access'],      # ← proxy reads this
+            'refresh': tokens['refresh'],    # ← proxy reads this
+        })
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
 

@@ -124,6 +124,31 @@ class PostQuerySet(models.QuerySet):
             .order_by('-recommendation_score', '-created_at')
         )
 
+    def for_you(self):
+        """
+        The default "For you" feed.
+
+        For now this is the same as `order_by_latest()` — approved
+        posts from users you're not blocking, newest first. When we
+        add a real recommendation engine, only this method changes;
+        the view and URL stay the same.
+        """
+        return self.order_by('-created_at')
+
+    def latest_7_days(self):
+        """
+        "Latest" tab — only posts from the last 7 days. Newest first.
+
+        Why a 7-day window:
+          A "Latest" tab that shows a 2-month-old post is not latest.
+          This surfaces what's genuinely fresh.
+        """
+        from django.utils import timezone
+        import datetime
+        cutoff = timezone.now() - datetime.timedelta(days=7)
+        return self.filter(created_at__gte=cutoff).order_by('-created_at')
+
+
 
 
 class PostManager(models.Manager.from_queryset(PostQuerySet)):

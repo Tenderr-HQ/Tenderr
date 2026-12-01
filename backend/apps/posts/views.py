@@ -45,21 +45,44 @@ logger = logging.getLogger(__name__)
 class FeedListView(generics.ListAPIView):
     """
     GET /api/posts/
-    Returns the main feed — approved posts, filtered by category/intent.
 
-    Query parameters:
-      ?category=life|love|mental_health|family
+    The home feed. Four tabs share this endpoint:
+
+      ?tab=for_you         (default) — newest approved, block-aware
+      ?tab=most_discussed  — sorted by approved comment count, desc
+      ?tab=latest          — posts from the last 7 days, newest first
+      ?tab=recommended     — engagement-weighted, last 7 days
+
+    Optional filters combine with any tab:
+      ?category=love|life|mental_health|family
       ?intent=vent|advice|similar|talk
     """
     serializer_class = PostSerializer
     permission_classes = [permissions.AllowAny]
-    pagination_class = None  # use DRF's default PageNumberPagination via settings
 
     def get_queryset(self):
-        return build_feed(
-            viewer=self.request.user,
-            category=self.request.query_params.get('category'),
-            intent=self.request.query_params.get('intent'),
+        viewer = self.request.user
+        qs = Post.objects.approved().visible_to(viewer)
+
+        # Apply category / intent filters (shared by all tabs)
+        category = self.request.query_params.get('category')
+        intent = self.request.query_params.get('intent')
+        qs = qs.by_category(category).by_intent(intent)
+
+        # Pick the tab
+        tab = self.request.query_params.get('tab', 'for_you')
+        if tab == 'most_discussed':
+            qs = qs.order_by_most_discussed()
+        elif tab == 'latest':
+            qs = qs.latest_7_days()
+        elif tab == 'recommended':
+            qs = qs.order_by_recommended()
+        else:  # for_you (default)
+            qs = qs.for_you()
+
+        return (
+            qs.select_related('author')
+            .prefetch_related('reactions', 'saved_by')
         )
 
 
