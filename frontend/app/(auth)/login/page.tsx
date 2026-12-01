@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
@@ -18,19 +18,20 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setError("");
     setLoading(true);
 
     try {
+      // The Next.js server route handles authentication
+      // and stores the JWTs in httpOnly cookies.
       await login({
         email: email.trim(),
         password,
       });
 
-      // Tokens are automatically saved by login().
       router.replace("/home");
     } catch (err) {
       const apiError = toApiError(err);

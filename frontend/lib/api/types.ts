@@ -1,3 +1,4 @@
+
 /**
  * types.ts
  *
@@ -30,7 +31,7 @@ export interface Paginated<T> {
  *   - "public"    → avatar + username, clickable → /profile/<username>
  */
 export interface AuthorInfo {
-  type: 'anonymous' | 'private' | 'public' | 'system';
+  type: "anonymous" | "private" | "public" | "system";
   display: string;
   clickable: boolean;
   username: string | null;
@@ -67,7 +68,7 @@ export interface PublicUserDto {
   standing_with?: boolean;
   companion_status?: {
     id: number;
-    status: 'pending' | 'accepted' | 'declined';
+    status: "pending" | "accepted" | "declined";
     initiated_by_me: boolean;
   } | null;
   blocked_by_me?: boolean;
@@ -75,8 +76,6 @@ export interface PublicUserDto {
 }
 
 // Authentication (authentications/urls.py)
-
-
 
 export interface RegisterPayload {
   full_name: string;
@@ -86,19 +85,17 @@ export interface RegisterPayload {
   password_confirm: string;
 }
 
-
-
 export interface LoginPayload {
   email: string;
   password: string;
 }
 
 export interface OAuthPayload {
-  provider: 'google' | 'apple';
+  provider: "google" | "apple";
   id_token: string;
 }
 
-/** Returned by register, login, and oauth. */
+/** Returned internally by Django before Next.js removes the JWTs. */
 export interface TokenPair {
   access: string;
   refresh: string;
@@ -113,6 +110,12 @@ export interface TokenPair {
   };
   email_verification_required?: boolean;
 }
+
+/**
+ * Returned to browser JavaScript by Next.js authentication routes.
+ * Access and refresh tokens are stored in httpOnly cookies.
+ */
+export type AuthResponse = Omit<TokenPair, "access" | "refresh">;
 
 // Accounts (accounts/urls.py)
 
@@ -169,7 +172,7 @@ export interface StandWithItem {
 
 export interface CompanionItem {
   id: number;
-  status: 'pending' | 'accepted' | 'declined';
+  status: "pending" | "accepted" | "declined";
   initiated_by_me: boolean;
   peer: PublicUserDto;
   created_at: string;
@@ -188,9 +191,9 @@ export interface DeactivatePayload {
 
 // Posts (posts/urls.py)
 
-export type PostCategory = 'love' | 'life' | 'mental_health' | 'family';
-export type PostIntent = 'vent' | 'advice' | 'similar' | 'talk';
-export type ReactionType = 'love' | 'me_too';
+export type PostCategory = "love" | "life" | "mental_health" | "family";
+export type PostIntent = "vent" | "advice" | "similar" | "talk";
+export type ReactionType = "love" | "me_too";
 
 export interface ReactionSummary {
   love: number;
@@ -207,8 +210,8 @@ export interface PostDto {
   is_anonymous: boolean;
   author_info: AuthorInfo;
   reactions: ReactionSummary;
-  comments_count: number | null; // null when comments are disabled
-  letters_count: number;         // 0 for non-authors
+  comments_count: number | null;
+  letters_count: number;
   is_mine: boolean;
   is_saved: boolean;
   created_at: string;
@@ -284,11 +287,11 @@ export interface CommunityDetailDto extends CommunityDto {
 export interface MembershipDto {
   id: number;
   community: CommunityDto;
-  source: 'organic' | 'invite' | 'admin';
+  source: "organic" | "invite" | "admin";
   joined_at: string;
 }
 
-export type MediaType = 'none' | 'image' | 'video';
+export type MediaType = "none" | "image" | "video";
 
 export interface CommunityPostDto {
   id: string;
@@ -321,7 +324,7 @@ export interface DiscussionDto {
   description: string;
   is_sensitive: boolean;
   is_archived: boolean;
-  status: 'open' | 'closed';
+  status: "open" | "closed";
   close_at: string;
   is_active: boolean;
   seconds_remaining: number;
@@ -334,7 +337,7 @@ export interface CreateDiscussionPayload {
   title: string;
   description: string;
   is_sensitive: boolean;
-  close_at: string; // ISO datetime
+  close_at: string;
 }
 
 export interface DiscussionMessageDto {
@@ -348,12 +351,19 @@ export interface DiscussionMessageDto {
 
 // Moderation (moderation/urls.py)
 
-export type ContentType = 'post' | 'comment' | 'message' | 'user';
+export type ContentType = "post" | "comment" | "message" | "user";
+
 export type ReportReason =
-  | 'harassment' | 'hate' | 'self_harm' | 'violence'
-  | 'spam' | 'misinformation' | 'other';
-export type Severity = 'low' | 'medium' | 'critical';
-export type ContentStatus = 'approved' | 'flagged' | 'removed';
+  | "harassment"
+  | "hate"
+  | "self_harm"
+  | "violence"
+  | "spam"
+  | "misinformation"
+  | "other";
+
+export type Severity = "low" | "medium" | "critical";
+export type ContentStatus = "approved" | "flagged" | "removed";
 
 export interface ReportPayload {
   content_type: ContentType;
@@ -385,7 +395,7 @@ export interface ModerationFlagDto {
   severity_label: string;
   reason: string;
   score: number | null;
-  source: 'perspective' | 'crisis_keyword' | 'manual';
+  source: "perspective" | "crisis_keyword" | "manual";
   is_reviewed: boolean;
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -394,16 +404,16 @@ export interface ModerationFlagDto {
 
 // Settings (settings/urls.py)
 
-export type Theme = 'light' | 'dark' | 'system';
-export type FontSize = 'small' | 'medium' | 'large';
-export type LanguageCode = 'ar' | 'en' | 'es' | 'fr' | 'pt' | 'sw';
+export type Theme = "light" | "dark" | "system";
+export type FontSize = "small" | "medium" | "large";
+export type LanguageCode = "ar" | "en" | "es" | "fr" | "pt" | "sw";
 
 export interface AccountSettingsDto {
   email: string;
   username: string;
   display_name: string;
   full_name: string;
-  auth_provider: 'email' | 'google' | 'apple';
+  auth_provider: "email" | "google" | "apple";
   is_verified: boolean;
   date_joined: string;
   last_active: string | null;
@@ -461,8 +471,12 @@ export interface HelpSupportDto {
 // Notifications (notifications/urls.py)
 
 export type NotificationType =
-  | 'comment' | 'reaction' | 'letter'
-  | 'discussion' | 'moderation' | 'system';
+  | "comment"
+  | "reaction"
+  | "letter"
+  | "discussion"
+  | "moderation"
+  | "system";
 
 export interface NotificationDto {
   id: number;

@@ -4,7 +4,9 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+
 import { register } from "@/lib/api/auth";
+import { toApiError } from "@/lib/api/errors";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -39,7 +41,7 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const response = await register({
+      await register({
         full_name: fullName.trim(),
         username: username.trim(),
         email: email.trim(),
@@ -47,16 +49,11 @@ export default function SignupPage() {
         password_confirm: confirmPassword,
       });
 
-      console.log("Registration successful:", response);
-
+      // Next.js handles the authentication cookies.
       router.replace("/home");
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.";
-
-      setError(message);
+      const apiError = toApiError(err);
+      setError(apiError.message);
     } finally {
       setLoading(false);
     }
@@ -107,7 +104,8 @@ export default function SignupPage() {
                 placeholder="Enter your full name"
                 required
                 autoComplete="name"
-                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition"
+                disabled={loading}
+                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition disabled:opacity-60"
               />
             </div>
 
@@ -128,7 +126,8 @@ export default function SignupPage() {
                 placeholder="Choose a username"
                 required
                 autoComplete="username"
-                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition"
+                disabled={loading}
+                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition disabled:opacity-60"
               />
             </div>
 
@@ -149,7 +148,8 @@ export default function SignupPage() {
                 placeholder="Enter your email"
                 required
                 autoComplete="email"
-                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition"
+                disabled={loading}
+                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition disabled:opacity-60"
               />
             </div>
 
@@ -170,7 +170,8 @@ export default function SignupPage() {
                 placeholder="Create a password"
                 required
                 autoComplete="new-password"
-                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition"
+                disabled={loading}
+                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition disabled:opacity-60"
               />
 
               <p className="text-xs text-gray-500 mt-2">
@@ -195,7 +196,8 @@ export default function SignupPage() {
                 placeholder="Confirm your password"
                 required
                 autoComplete="new-password"
-                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition"
+                disabled={loading}
+                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition disabled:opacity-60"
               />
             </div>
 
