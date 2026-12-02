@@ -1,23 +1,54 @@
+"""
+Custom managers and querysets for the accounts app.
+
+The UserManager combines two responsibilities:
+  1. Factory helpers (create_user, create_superuser) from
+     BaseUserManager.
+  2. Every queryset method from UserQuerySet (public, active,
+     searchable) exposed as manager methods via
+     `.from_queryset()`.
+
+Without `.from_queryset()`, code like `User.objects.public()`
+fails with AttributeError — the method only exists on querysets,
+not managers.
+"""
+
 from django.contrib.auth.models import BaseUserManager
 from django.db import models
 
-
 class UserQuerySet(models.QuerySet):
+    """
+    Queryset helpers for User. Every public method here becomes
+    available on `User.objects` via UserManager's `.from_queryset()`.
+    """
+
     def active(self):
+        """Users whose accounts haven't been deactivated."""
         return self.filter(is_active=True)
 
     def public(self):
+        """
+        Users who can appear in public listings.
+
+        A "public" user has:
+          - an active account
+          - a non-private profile
+
+        Used by search, Explore suggestions, and any endpoint that
+        surfaces user discovery. /me/ and admin bypass this.
+        """
         return self.active().filter(is_profile_private=False)
 
     def searchable(self):
+        """Alias for `public()` — kept for readability at call sites."""
         return self.public()
 
-
-class UserManager(BaseUserManager):
+class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
+    """
+    Combines BaseUserManager (create_user/create_superuser) with
+    UserQuerySet (public/active/searchable).
+    """
     use_in_migrations = True
-
-    def get_queryset(self):
-        return UserQuerySet(self.model, using=self._db)
 
     def _create_user(self, email, username, password, **extra):
         if not email:
@@ -50,6 +81,3 @@ class UserManager(BaseUserManager):
 
     def get_by_natural_key(self, username):
         return self.get(email__iexact=username)
-
-    def public_by_username(self, username: str):
-        return self.get_queryset().public().filter(username__iexact=username).first()
