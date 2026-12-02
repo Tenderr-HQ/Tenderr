@@ -39,6 +39,28 @@ from .utils import (
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
+def _auth_response(user, tokens, *, status_code=status.HTTP_200_OK, **extra):
+    """
+    Build the response body every auth endpoint returns.
+
+    The contract is:
+      { "user": {...}, "access": "...", "refresh": "...", ...extra }
+
+    The Vercel proxy reads `access` and `refresh`, sets them as
+    httpOnly cookies on the frontend origin, and strips them from
+    the body before returning to the browser.
+
+    A single helper guarantees the shape can't drift between
+    login / register / oauth / refresh.
+    """
+    body = {
+        'user': tokens['user'],
+        'access': tokens['access'],
+        'refresh': tokens['refresh'],
+        **extra,
+    }
+    return Response(body, status=status_code)
+
 def _set_jwt_cookies(response, access: str, refresh: str) -> None:
     """
     Attach access + refresh JWT cookies to a Django response.
@@ -102,12 +124,11 @@ class RegisterView(APIView):
 
         # Issue tokens, set cookies, return ONLY the user object.
         tokens = issue_tokens(user, request=request)
-        response = Response(
-            {
-                **tokens['user'],
-                'email_verification_required': True,
-            },
-            status=status.HTTP_201_CREATED,
+        response = _auth_response(
+            user,
+            tokens,
+            status_code=status.HTTP_201_CREATED,
+            email_verification_required=True,
         )
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
@@ -132,11 +153,7 @@ class LoginView(APIView):
         )
 
         tokens = issue_tokens(user, request=request)
-        response = Response({
-            'user': tokens['user'],
-            'access': tokens['access'],      # ← proxy reads this
-            'refresh': tokens['refresh'],    # ← proxy reads this
-        })
+        response = _auth_response(user, tokens)
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
 
@@ -223,59 +240,72 @@ class OAuthLoginView(APIView):
 
         # Issue tokens, set cookies, return only the user object.
         tokens = issue_tokens(user, request=request)
-        response = Response({'user': tokens['user']})
+        response = _auth_response(user, tokens)
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
 
 # ---------- Refresh ----------
 class RefreshView(APIView):
     """
-    Custom refresh endpoint so we can read the refresh token from
-    the httpOnly cookie.
+    POST /api/auth/refresh/
 
-    Reads `tenderr_refresh` from the cookie (or falls back to the
-    request body for mobile clients). Returns a new access token and,
-    if ROTATE_REFRESH_TOKENS is enabled, a new refresh token.
+    Rotate the access token (and refresh token, if rotation is
+    enabled) using the httpOnly refresh cookie.
+
+    Reads `tenderr_refresh` from cookies, falls back to the JSON
+    body for mobile clients.
     """
     permission_classes = [AllowAny]
 
     def post(self, request):
-        refresh_token = request.COOKIES.get('tenderr_refresh') or request.data.get('refresh')
+        refresh_token = request.COOKIES.get('unheard_refresh') or request.data.get('refresh')
         if not refresh_token:
             return Response({'detail': 'No refresh token.'}, status=401)
 
         try:
             old_refresh = RefreshToken(refresh_token)
-            # Access the access token FIRST — this also verifies the
-            # refresh token hasn't been blacklisted.
+            # Accessing .access_token also verifies the refresh token
+            # hasn't been blacklisted.
             new_access = str(old_refresh.access_token)
 
-            # Manual rotation: rotate only if the settings say so.
+            # Rotate only if settings say so
             if getattr(settings, 'SIMPLE_JWT', {}).get('ROTATE_REFRESH_TOKENS', False):
                 old_refresh.set_jti()
                 old_refresh.set_exp()
                 old_refresh.set_iat()
                 new_refresh = str(old_refresh)
-                # Blacklist the old token immediately, since we've
-                # just rotated. This is the whole point of rotation —
-                # the old refresh can never be reused.
+
+                # Blacklist the previous one so it can't be replayed
                 if getattr(settings, 'SIMPLE_JWT', {}).get('BLACKLIST_AFTER_ROTATION', False):
                     try:
                         old_refresh.blacklist()
                     except AttributeError:
                         pass  # blacklist app not installed
             else:
-                new_refresh = refresh_token  # no rotation
+                new_refresh = refresh_token
 
         except TokenError:
             return Response({'detail': 'Invalid or expired refresh token.'}, status=401)
 
-        response = Response({'detail': 'Refreshed.'})
+        # Refresh response carries only tokens — no `user` because the
+        # proxy doesn't need it (the caller reads the user separately
+        # via /api/accounts/me/).
+        response = Response({
+            'access': new_access,
+            'refresh': new_refresh,
+        })
         _set_jwt_cookies(response, new_access, new_refresh)
         return response
 
+
 # ---------- Logout ----------
 class LogoutView(APIView):
+    """
+    POST /api/auth/logout/
+
+    Blacklist the current refresh token and clear both cookies.
+    Idempotent — logging out twice is a no-op the second time.
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -284,10 +314,12 @@ class LogoutView(APIView):
             if refresh_token:
                 RefreshToken(refresh_token).blacklist()
         except TokenError:
-            pass  # token already invalid
+            pass  # already invalid — treat as success
+
         response = Response({'detail': 'Logged out.'})
         _clear_jwt_cookies(response)
         return response
+
 
 # ---------- Email verification ----------
 class EmailVerificationView(APIView):
