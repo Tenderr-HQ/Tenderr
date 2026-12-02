@@ -30,7 +30,7 @@ export default function LoginPage() {
         password,
       });
 
-      router.replace("/feed");
+      router.replace("/home");
     } catch (err) {
       const apiError = toApiError(err);
       setError(apiError.message);
