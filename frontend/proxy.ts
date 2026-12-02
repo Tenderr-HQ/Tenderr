@@ -46,7 +46,7 @@ export function proxy(request: NextRequest) {
   // Redirect authenticated users away from login/signup.
   if (isAuthRoute && hasAccessToken) {
     return NextResponse.redirect(
-      new URL("/feed", request.url)
+      new URL("/home", request.url)
     );
   }
 
@@ -57,7 +57,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/feed/:path*",
     "/home/:path*",
     "/profile/:path*",
     "/settings/:path*",

@@ -272,8 +272,10 @@ async function handleProxy(
     return errorResponse("API endpoint not found.", 404);
   }
 
+  const normalizedApiPath = apiPath.replace(/\/+$/, "");
+
   const djangoUrl =
-    `${DJANGO_API_URL.replace(/\/$/, "")}/api/${apiPath}` +
+    `${DJANGO_API_URL.replace(/\/$/, "")}/api/${normalizedApiPath}/` +
     request.nextUrl.search;
 
   // ---------- Read cookies ----------

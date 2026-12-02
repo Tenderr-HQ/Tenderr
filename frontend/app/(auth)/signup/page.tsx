@@ -45,7 +45,7 @@ export default function SignupPage() {
         password_confirm: confirmPassword,
       });
 
-      router.replace("/feed");
+      router.replace("/home");
     } catch (err: unknown) {
       const apiError = toApiError(err);
       setError(apiError.message);
