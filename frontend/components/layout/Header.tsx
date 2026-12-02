@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Settings, Bell, UserRound } from "lucide-react";
+
 import Logo from "../ui/Logo";
 import { getMe } from "@/lib/api/accounts";
 import type { MeDto } from "@/lib/api/types";
@@ -54,7 +55,8 @@ export default function Header() {
       ? "Category"
       : pathname.startsWith("/post/")
         ? "Discussion"
-        : pathname.startsWith("/user/")
+        : pathname.startsWith("/user/") ||
+            pathname.startsWith("/profile/")
           ? "Profile"
           : "Your space");
 
@@ -108,7 +110,7 @@ export default function Header() {
           <Bell className="h-5 w-5" />
         </Link>
 
-        {/* User Profile Picture */}
+        {/* User Profile */}
         <Link
           href="/profile"
           aria-label="Your profile"

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home,
-  Compass,
   Plus,
   Bookmark,
   Users,
@@ -20,7 +19,6 @@ type NavItem = {
 
 const items: NavItem[] = [
   { label: "Home", href: "/home", icon: Home },
-  { label: "Explore", href: "/explore", icon: Compass },
   { label: "Create", href: "/create-post", icon: Plus },
   { label: "Saved", href: "/saved", icon: Bookmark },
   { label: "Communities", href: "/communities", icon: Users },

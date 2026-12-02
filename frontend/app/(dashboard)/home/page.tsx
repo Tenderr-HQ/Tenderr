@@ -5,7 +5,14 @@ import { useEffect, useState } from "react";
 import PostCard, {
   type PostCardData,
 } from "@/components/posts/PostCard";
-import { getFeed } from "@/lib/api/posts";
+
+import {
+  getFeed,
+  FEED_TABS,
+  FEED_TAB_LABELS,
+  type FeedTab,
+} from "@/lib/api/posts";
+
 import type { PostDto } from "@/lib/api/types";
 
 const categoryLabels: Record<string, string> = {
@@ -17,23 +24,31 @@ const categoryLabels: Record<string, string> = {
 
 export default function HomePage() {
   const [posts, setPosts] = useState<PostCardData[]>([]);
+  const [activeTab, setActiveTab] = useState<FeedTab>("for_you");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+
     const fetchPosts = async () => {
       try {
         setIsLoading(true);
         setError("");
 
-        const response = await getFeed();
+        const response = await getFeed({
+          tab: activeTab,
+          page: 1,
+        });
 
-        // Support both direct arrays and paginated responses.
-        const feedPosts: PostDto[] = Array.isArray(response)
-          ? response
-          : response.results ?? [];
+        if (!active) return;
 
-        console.log("Posts received from Django:", feedPosts);
+        const feedPosts: PostDto[] = response.results ?? [];
+
+        console.log(
+          `Posts received for ${activeTab}:`,
+          feedPosts
+        );
 
         const formattedPosts: PostCardData[] = feedPosts.map(
           (post) => {
@@ -78,17 +93,28 @@ export default function HomePage() {
         setPosts(formattedPosts);
       } catch (err) {
         console.error("Failed to fetch posts:", err);
-        setError("Unable to load posts. Please try again.");
+
+        if (active) {
+          setError("Unable to load posts. Please try again.");
+          setPosts([]);
+        }
       } finally {
-        setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchPosts();
-  }, []);
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+
       {/* Page heading */}
       <div>
         <h1 className="text-2xl font-bold text-white">
@@ -98,6 +124,36 @@ export default function HomePage() {
         <p className="mt-2 text-sm text-gray-400">
           Discover conversations and share what's on your mind.
         </p>
+      </div>
+
+      {/* Feed Tabs */}
+      <div className="border-b border-white/10">
+        <div
+          className="flex items-center gap-6 overflow-x-auto"
+          role="tablist"
+          aria-label="Feed categories"
+        >
+          {FEED_TABS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
+              onClick={() => setActiveTab(tab)}
+              className={`relative shrink-0 pb-3 text-sm font-medium transition-colors ${
+                activeTab === tab
+                  ? "text-purple-400"
+                  : "text-gray-500 hover:text-gray-200"
+              }`}
+            >
+              {FEED_TAB_LABELS[tab]}
+
+              {activeTab === tab && (
+                <span className="absolute bottom-0 left-0 h-0.5 w-full rounded-full bg-purple-500" />
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Loading state */}
@@ -122,7 +178,7 @@ export default function HomePage() {
           </p>
 
           <p className="mt-2 text-sm text-gray-400">
-            There are no posts available in your feed right now.
+            There are no posts available in this feed right now.
           </p>
         </div>
       )}

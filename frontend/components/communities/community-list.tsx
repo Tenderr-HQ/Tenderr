@@ -1,0 +1,188 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2, Users, RefreshCw } from "lucide-react";
+
+import CommunityCard from "./community-card";
+import { getCommunities } from "@/lib/api/communities";
+import { apiClient } from "@/lib/api/client";
+import type { CommunityDto, Paginated } from "@/lib/api/types";
+
+export default function CommunityList() {
+  const [communities, setCommunities] = useState<CommunityDto[]>([]);
+  const [nextPage, setNextPage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [error, setError] = useState("");
+
+  const fetchInitialCommunities = async () => {
+    try {
+      setIsLoading(true);
+      setError("");
+
+      const response = await getCommunities();
+
+      setCommunities(response.results);
+      setNextPage(response.next);
+    } catch {
+      setError("Unable to load communities. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchInitialCommunities();
+  }, []);
+
+  const loadMore = async () => {
+    if (!nextPage || isLoadingMore) return;
+
+    try {
+      setIsLoadingMore(true);
+      setError("");
+
+      const { data } = await apiClient.get<Paginated<CommunityDto>>(
+        nextPage,
+      );
+
+      setCommunities((previous) => [
+        ...previous,
+        ...data.results,
+      ]);
+
+      setNextPage(data.next);
+    } catch {
+      setError("Unable to load more communities. Please try again.");
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
+  const handleMembershipChange = (
+    slug: string,
+    isMember: boolean,
+  ) => {
+    setCommunities((previous) =>
+      previous.map((community) =>
+        community.slug === slug
+          ? {
+              ...community,
+              is_member: isMember,
+              member_count: Math.max(
+                0,
+                community.member_count + (isMember ? 1 : -1),
+              ),
+            }
+          : community,
+      ),
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[300px] items-center justify-center">
+        <Loader2
+          size={28}
+          className="animate-spin text-purple-400"
+        />
+      </div>
+    );
+  }
+
+  if (error && communities.length === 0) {
+    return (
+      <div className="rounded-2xl border border-white/[0.07] bg-[#15101f] px-6 py-12 text-center">
+        <p className="text-sm text-red-400">{error}</p>
+
+        <button
+          type="button"
+          onClick={fetchInitialCommunities}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-purple-500"
+        >
+          <RefreshCw size={15} />
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (communities.length === 0) {
+    return (
+      <div className="rounded-2xl border border-white/[0.07] bg-[#15101f] px-6 py-14 text-center">
+        <Users
+          size={32}
+          className="mx-auto text-white/30"
+        />
+
+        <h3 className="mt-4 text-base font-semibold text-white">
+          No communities yet
+        </h3>
+
+        <p className="mt-2 text-sm text-white/40">
+          Communities will appear here when they become available.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-white">
+            All communities
+          </h2>
+
+          <p className="mt-1 text-sm text-white/40">
+            Discover spaces and connect with people.
+          </p>
+        </div>
+
+        <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-300">
+          {communities.length} loaded
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {communities.map((community) => (
+          <CommunityCard
+            key={community.id}
+            community={community}
+            onMembershipChange={handleMembershipChange}
+          />
+        ))}
+      </div>
+
+      {error && (
+        <p className="mt-5 text-center text-sm text-red-400">
+          {error}
+        </p>
+      )}
+
+      {nextPage && (
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={isLoadingMore}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-6 py-3 text-sm font-medium text-white transition hover:border-purple-500/40 hover:bg-purple-500/10 disabled:opacity-50"
+          >
+            {isLoadingMore && (
+              <Loader2 size={16} className="animate-spin" />
+            )}
+
+            {isLoadingMore ? "Loading..." : "Load more communities"}
+          </button>
+        </div>
+      )}
+
+      {!nextPage && communities.length > 0 && (
+        <p className="mt-8 text-center text-xs text-white/30">
+          You've reached the end of the communities.
+        </p>
+      )}
+    </div>
+  );
+}
