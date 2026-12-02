@@ -2,7 +2,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { toApiError } from "./errors";
 
-// All browser requests go through Next.js.
 export const API_BASE = "/api/proxy";
 
 export const apiClient = axios.create({
@@ -15,8 +14,6 @@ export const apiClient = axios.create({
   withCredentials: true,
 });
 
-// Remove trailing slashes from the browser-facing URL.
-// The Next.js proxy will add the slash when forwarding to Django.
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     if (config.url) {
@@ -31,18 +28,18 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    const apiError = toApiError(error);
+    const sessionExpired =
+      error.response?.headers?.["x-auth-session-expired"] === "true";
 
     if (
-      error.response?.status === 401 &&
-      typeof window !== "undefined"
+      sessionExpired &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== "/login"
     ) {
-      if (window.location.pathname !== "/login") {
-        window.location.replace("/login");
-      }
+      window.location.replace("/login");
     }
 
-    return Promise.reject(apiError);
+    return Promise.reject(toApiError(error));
   }
 );
 

@@ -23,6 +23,11 @@ type TokenResponse = {
   refresh?: string;
 };
 
+type RefreshResult =
+  | { status: "success"; tokens: TokenResponse }
+  | { status: "invalid" }
+  | { status: "unavailable" };
+
 // =====================================================
 // COOKIE HELPERS
 // =====================================================
@@ -128,6 +133,23 @@ function errorResponse(
   return response;
 }
 
+function sessionExpiredResponse(): NextResponse {
+  const response = NextResponse.json(
+    { detail: "Session expired. Please log in again." },
+    {
+      status: 401,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Auth-Session-Expired": "true",
+      },
+    }
+  );
+
+  clearAuthCookies(response);
+
+  return response;
+}
+
 function copyResponseHeaders(djangoResponse: Response): Headers {
   const headers = new Headers();
 
@@ -157,9 +179,9 @@ function copyResponseHeaders(djangoResponse: Response): Headers {
 
 async function refreshAccessToken(
   refreshToken: string
-): Promise<TokenResponse | null> {
+): Promise<RefreshResult> {
   if (!DJANGO_API_URL) {
-    return null;
+    return { status: "unavailable" };
   }
 
   try {
@@ -180,13 +202,17 @@ async function refreshAccessToken(
     );
 
     if (!response.ok) {
-      return null;
+      if (response.status === 400 || response.status === 401) {
+        return { status: "invalid" };
+      }
+
+      return { status: "unavailable" };
     }
 
     const data: unknown = await response.json();
 
     if (!data || typeof data !== "object") {
-      return null;
+      return { status: "unavailable" };
     }
 
     const tokens = data as TokenResponse;
@@ -195,13 +221,17 @@ async function refreshAccessToken(
       typeof tokens.access !== "string" ||
       !tokens.access
     ) {
-      return null;
+      return { status: "unavailable" };
     }
 
-    return tokens;
+    return {
+      status: "success",
+      tokens,
+    };
   } catch (error) {
     console.error("[Tenderr Proxy] Token refresh failed:", error);
-    return null;
+
+    return { status: "unavailable" };
   }
 }
 
@@ -288,23 +318,23 @@ async function handleProxy(
   // ---------- Refresh if access token is missing ----------
 
   if (!accessToken && currentRefreshToken) {
-    const tokens = await refreshAccessToken(currentRefreshToken);
+    const result = await refreshAccessToken(currentRefreshToken);
 
-    if (!tokens) {
-      const response = errorResponse(
-        "Session expired. Please log in again.",
-        401
-      );
-
-      clearAuthCookies(response);
-      return response;
+    if (result.status === "invalid") {
+      return sessionExpiredResponse();
     }
 
-    updatedTokens = tokens;
-    accessToken = tokens.access;
+    if (result.status === "unavailable") {
+      return errorResponse(
+        "Unable to refresh your session. Please try again.",
+        503
+      );
+    }
 
-    // Important: use the rotated refresh token for any later retry.
-    currentRefreshToken = tokens.refresh || currentRefreshToken;
+    updatedTokens = result.tokens;
+    accessToken = result.tokens.access;
+    currentRefreshToken =
+      result.tokens.refresh || currentRefreshToken;
   }
 
   // ---------- Prepare request ----------
@@ -356,28 +386,27 @@ async function handleProxy(
   // =====================================================
 
   if (djangoResponse.status === 401 && currentRefreshToken) {
-    const refreshedTokens = await refreshAccessToken(
-      currentRefreshToken
-    );
+    const result = await refreshAccessToken(currentRefreshToken);
 
-    if (!refreshedTokens) {
-      const response = errorResponse(
-        "Session expired. Please log in again.",
-        401
-      );
-
-      clearAuthCookies(response);
-      return response;
+    if (result.status === "invalid") {
+      return sessionExpiredResponse();
     }
 
-    updatedTokens = refreshedTokens;
+    if (result.status === "unavailable") {
+      return errorResponse(
+        "Unable to refresh your session. Please try again.",
+        503,
+        updatedTokens
+      );
+    }
 
-    // Update the refresh token before retrying.
+    updatedTokens = result.tokens;
+
     currentRefreshToken =
-      refreshedTokens.refresh || currentRefreshToken;
+      result.tokens.refresh || currentRefreshToken;
 
     try {
-      djangoResponse = await sendRequest(refreshedTokens.access);
+      djangoResponse = await sendRequest(result.tokens.access);
     } catch (error) {
       console.error("[Tenderr Proxy] Retry failed:", error);
 
@@ -388,24 +417,8 @@ async function handleProxy(
       );
     }
 
-    // A second 401 means the session is no longer valid.
-    if (djangoResponse.status === 401) {
-      const response = new NextResponse(
-        await djangoResponse.arrayBuffer(),
-        {
-          status: 401,
-          headers: {
-            "Content-Type":
-              djangoResponse.headers.get("content-type") ||
-              "application/json",
-            "Cache-Control": "no-store",
-          },
-        }
-      );
-
-      clearAuthCookies(response);
-      return response;
-    }
+    // Do not clear authentication cookies just because
+    // the retried endpoint returned another 401.
   }
 
   // =====================================================
@@ -429,6 +442,7 @@ async function handleProxy(
   });
 
   // Save new access and rotated refresh tokens.
+
   if (updatedTokens) {
     setAuthCookies(response, {
       access: updatedTokens.access,

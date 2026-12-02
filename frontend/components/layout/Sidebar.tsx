@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,15 +13,22 @@ import {
   Users,
   ChevronLeft,
   ChevronRight,
+  BadgeCheck,
   type LucideIcon,
+  Settings,
+  Bell,
 } from "lucide-react";
+
 import Logo from "../ui/Logo";
+import { getMe } from "@/lib/api/accounts";
 
 type NavItem = {
   label: string;
   href: string;
   icon: LucideIcon;
 };
+
+type CurrentUser = Awaited<ReturnType<typeof getMe>>;
 
 interface SidebarProps {
   collapsed: boolean;
@@ -33,9 +41,10 @@ const navigation: NavItem[] = [
 ];
 
 const personal: NavItem[] = [
-  { label: "My Profile", href: "/profile", icon: User },
   { label: "My Posts", href: "/my-posts", icon: FileText },
   { label: "Saved Posts", href: "/saved", icon: Bookmark },
+  { label: "Notifications", href: "/notifications", icon: Bell },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export default function Sidebar({
@@ -43,12 +52,50 @@ export default function Sidebar({
   onToggle,
 }: SidebarProps) {
   const pathname = usePathname();
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadUser = async () => {
+      try {
+        const user = await getMe();
+
+        if (mounted) {
+          setCurrentUser(user);
+        }
+      } catch (error) {
+        console.error("Unable to load sidebar user:", error);
+      }
+    };
+
+    loadUser();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/home";
 
     return pathname === href || pathname.startsWith(`${href}/`);
   };
+
+  const displayName =
+    currentUser?.display_name || currentUser?.username || "Your Account";
+
+  const username = currentUser?.username
+    ? `@${currentUser.username}`
+    : "Personal profile";
+
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
 
   const renderLinks = (items: NavItem[]) =>
     items.map((item) => {
@@ -130,27 +177,51 @@ export default function Sidebar({
 
       {/* Account */}
       <div className="mt-auto border-t border-white/[0.07] pt-5">
-        <div
-          className={`mt-5 flex items-center ${
-            collapsed ? "justify-center" : "gap-3 px-3"
+        <Link
+          href="/profile"
+          title={
+            collapsed
+              ? `${displayName} (${username})`
+              : undefined
+          }
+          className={`mt-5 flex min-w-0 items-center rounded-xl py-2 transition hover:bg-white/5 ${
+            collapsed ? "justify-center" : "gap-3 px-2"
           }`}
-          title={collapsed ? "Your Account" : undefined}
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-600 font-semibold text-white">
-            U
+          {/* Avatar */}
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-purple-500/30 bg-purple-600 font-semibold text-white">
+            {currentUser?.avatar_url ? (
+              <img
+                src={currentUser.avatar_url}
+                alt={`${displayName}'s profile`}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              initials || "U"
+            )}
           </div>
 
           {!collapsed && (
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">
-                Your Account
-              </p>
-              <p className="text-xs text-gray-500">
-                Personal profile
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <p className="truncate text-sm font-semibold text-white">
+                  {displayName}
+                </p>
+
+                {currentUser?.is_verified_admin && (
+                  <BadgeCheck
+                    className="h-4 w-4 shrink-0 text-purple-400"
+                    fill="currentColor"
+                  />
+                )}
+              </div>
+
+              <p className="truncate text-xs text-gray-500">
+                {username}
               </p>
             </div>
           )}
-        </div>
+        </Link>
       </div>
 
       {/* Collapse toggle */}
