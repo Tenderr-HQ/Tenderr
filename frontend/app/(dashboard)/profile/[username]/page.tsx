@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { getPublicProfile, type PublicUserDto } from "@/lib/api/accounts";
+import { getPublicProfile } from "@/lib/api/accounts";
+import type { PublicUserDto } from "@/lib/api/types";
 
 export default function PublicProfilePage() {
   const params = useParams();
