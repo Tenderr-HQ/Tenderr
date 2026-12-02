@@ -24,6 +24,14 @@ from .views import (
     SavedPostsListView,
 )
 
+from .views_explore import (
+    ExploreTopicsView,
+    SuggestedCommunitiesView,
+    SuggestedUsersView,
+    TopSearchedTopicsView,
+    UniversalSearchView,  
+)
+
 app_name = 'posts'
 
 urlpatterns = [
@@ -46,8 +54,14 @@ urlpatterns = [
     path('<uuid:post_id>/react/', ReactionToggleView.as_view(), name='reaction-toggle'),
 
     # Save
-    path('<uuid:post_id>/save/', SaveToggleView.as_view(), name='save-toggle'),   # ← NEW
+    path('<uuid:post_id>/save/', SaveToggleView.as_view(), name='save-toggle'), 
 
+    # Explore page
+    path('explore/search/', UniversalSearchView.as_view(), name='explore-search'),
+    path('explore/top-topics/', TopSearchedTopicsView.as_view(), name='explore-top-topics'),
+    path('explore/topics/', ExploreTopicsView.as_view(), name='explore-topics'),
+    path('explore/communities/', SuggestedCommunitiesView.as_view(), name='explore-communities'),
+    path('explore/users/', SuggestedUsersView.as_view(), name='explore-users'),
 
     # Letters
     path('<uuid:post_id>/letters/', LetterSendView.as_view(), name='letter-send'),

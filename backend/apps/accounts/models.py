@@ -123,6 +123,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             models.Index(fields=['username']),
             models.Index(fields=['-date_joined']),
             models.Index(fields=['is_profile_private']),
+            models.Index(fields=['-last_active'], name='accounts_user_last_active_idx'),
         ]
 
     def __str__(self):

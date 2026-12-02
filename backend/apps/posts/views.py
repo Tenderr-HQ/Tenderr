@@ -452,3 +452,5 @@ class SavedPostsListView(generics.ListAPIView):
             .prefetch_related('reactions', 'saved_by')
             .order_by('-saved_by__created_at')
         )
+
+
