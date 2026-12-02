@@ -8,7 +8,9 @@ import {
   Plus,
   Bookmark,
   Users,
+  Search,
   type LucideIcon,
+  Compass,
 } from "lucide-react";
 
 type NavItem = {
@@ -19,6 +21,7 @@ type NavItem = {
 
 const items: NavItem[] = [
   { label: "Home", href: "/home", icon: Home },
+  { label: "Explore", href: "/explore", icon: Compass },
   { label: "Create", href: "/create-post", icon: Plus },
   { label: "Saved", href: "/saved", icon: Bookmark },
   { label: "Communities", href: "/communities", icon: Users },
