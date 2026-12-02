@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getMe } from "@/lib/api/accounts";
+import { getMe, getMyCompanions } from "@/lib/api/accounts";
 import { getMyPosts } from "@/lib/api/posts";
 import type { MeDto, PostDto } from "@/lib/api/types";
 
@@ -37,6 +37,7 @@ export default function ProfilePage() {
   const [user, setUser] = useState<MeDto | null>(null);
   const [posts, setPosts] = useState<PostDto[]>([]);
   const [postsCount, setPostsCount] = useState(0);
+  const [companionsCount, setCompanionsCount] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [postsLoading, setPostsLoading] = useState(true);
@@ -80,6 +81,20 @@ export default function ProfilePage() {
     }
 
     fetchMyPosts();
+  }, []);
+
+  // Fetch accepted companions
+  useEffect(() => {
+    async function fetchCompanions() {
+      try {
+        const response = await getMyCompanions();
+        setCompanionsCount(response.count);
+      } catch {
+        setCompanionsCount(null);
+      }
+    }
+
+    fetchCompanions();
   }, []);
 
   if (loading) {
@@ -175,7 +190,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Profile statistics */}
-          <div className="mt-7 grid grid-cols-3 border-t border-white/[0.07] pt-6">
+          <div className="mt-7 grid grid-cols-2 border-t border-white/[0.07] pt-6">
             <div>
               <p className="text-xl font-bold text-white">
                 {postsCount}
@@ -185,19 +200,17 @@ export default function ProfilePage() {
               </p>
             </div>
 
-            <div>
-              <p className="text-xl font-bold text-white">—</p>
-              <p className="mt-1 text-xs text-gray-500">
-                Followers
+            <Link
+              href="/profile/companions"
+              className="group rounded-lg transition hover:bg-purple-500/[0.05]"
+            >
+              <p className="text-xl font-bold text-white transition group-hover:text-purple-400">
+                {companionsCount === null ? "—" : companionsCount}
               </p>
-            </div>
-
-            <div>
-              <p className="text-xl font-bold text-white">—</p>
-              <p className="mt-1 text-xs text-gray-500">
-                Following
+              <p className="mt-1 text-xs text-gray-500 transition group-hover:text-purple-300">
+                Companions
               </p>
-            </div>
+            </Link>
           </div>
         </div>
       </section>
