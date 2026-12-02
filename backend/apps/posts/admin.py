@@ -10,7 +10,7 @@ read-only fields are chosen to make triage fast:
 """
 from django.contrib import admin
 from django.utils.html import format_html
-
+from django.utils.safestring import mark_safe
 from .models import AnonymousLetter, Comment, Post, Reaction, SavedPost
 
 
@@ -51,8 +51,12 @@ class PostAdmin(admin.ModelAdmin):
 
     def anonymity_badge(self, obj):
         if obj.is_anonymous:
-            return format_html('<span style="background:#5b2a86;color:#fff;padding:2px 6px;border-radius:4px;">anon</span>')
+            return mark_safe(
+                '<span style="background:#5b2a86;color:#fff;'
+                'padding:2px 6px;border-radius:4px;">anon</span>'
+            )
         return '—'
+    anonymity_badge.short_description = 'Anonymity'
 
     def status_badge(self, obj):
         colors = {
