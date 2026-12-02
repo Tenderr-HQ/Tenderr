@@ -34,10 +34,13 @@ POST_INTENTS = (
 # Categories allow filtering the feed. Keep this list small —
 # too many categories fragment the community.
 POST_CATEGORIES = (
-    ('love', 'Love'),
-    ('life', 'Life'),
-    ('mental_health', 'Mental Health'),
+    ('career', 'Career'),
     ('family', 'Family'),
+    ('education', 'Education'),
+    ('lifestyle', 'Lifestyle'),
+    ('relationship', 'Relationship'),
+    ('mental_wellbeing', 'Mental Wellbeing'),
+    ('personal_growth', 'Personal Growth'),
 )
 
 
