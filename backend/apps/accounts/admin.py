@@ -34,12 +34,12 @@ class UserAdmin(BaseUserAdmin):
     list_display = (
         'username', 'email', 'display_name', 'is_profile_private',
         'accepts_companion_requests', 'is_verified_admin',
-        'is_active', 'is_staff', 'date_joined',
+        'is_active', 'is_staff', 'date_joined', 'email_verified_at',
     )
     list_filter = (
         'is_active', 'is_staff', 'is_superuser',
         'is_profile_private', 'is_verified_admin',
-        'accepts_companion_requests',
+        'accepts_companion_requests', 'email_verified_at',
     )
     search_fields = ('email', 'username', 'display_name', 'first_name', 'last_name')
     readonly_fields = (
@@ -58,6 +58,9 @@ class UserAdmin(BaseUserAdmin):
             'is_profile_private', 'is_verified_admin',
             'accepts_companion_requests',
             'groups', 'user_permissions',
+        )}),
+        ('Verification', {'fields': (            
+            'email_verified_at',
         )}),
         ('Audit', {'fields': (
             'date_joined', 'last_login', 'last_active',
