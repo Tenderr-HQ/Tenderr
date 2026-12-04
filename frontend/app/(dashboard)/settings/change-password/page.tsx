@@ -40,7 +40,9 @@ export default function ChangePasswordPage() {
     }
 
     if (currentPassword === newPassword) {
-      setError("Your new password must be different from your current password.");
+      setError(
+        "Your new password must be different from your current password."
+      );
       return;
     }
 
@@ -68,7 +70,7 @@ export default function ChangePasswordPage() {
     <div>
       <label
         htmlFor={id}
-        className="mb-2 block text-sm font-medium text-gray-300"
+        className="mb-2 block text-sm font-medium text-foreground"
       >
         {label}
       </label>
@@ -80,14 +82,16 @@ export default function ChangePasswordPage() {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={placeholder}
-          autoComplete="new-password"
-          className="w-full rounded-xl border border-[#352744] bg-[#1d1629] px-4 py-3 pr-20 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-purple-500"
+          autoComplete={
+            id === "current-password" ? "current-password" : "new-password"
+          }
+          className="w-full rounded-xl border border-theme bg-surface-elevated px-4 py-3 pr-20 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500"
         />
 
         <button
           type="button"
           onClick={() => setVisible(!visible)}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-purple-400 hover:text-purple-300"
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-purple-500 hover:text-purple-400"
         >
           {visible ? "Hide" : "Show"}
         </button>
@@ -100,23 +104,23 @@ export default function ChangePasswordPage() {
       <div>
         <Link
           href="/settings"
-          className="mb-4 inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
+          className="mb-4 inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
         >
           <span>←</span> Back to settings
         </Link>
 
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">
+        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
           Change password
         </h1>
 
-        <p className="mt-2 text-sm text-gray-400">
+        <p className="mt-2 text-sm text-muted">
           Update your password to keep your account secure.
         </p>
       </div>
 
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
+      <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
         {success && (
-          <div className="mb-6 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-300">
+          <div className="mb-6 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600 dark:text-green-300">
             Password validation passed. Connect the Django API to save the
             password securely.
           </div>
@@ -125,7 +129,7 @@ export default function ChangePasswordPage() {
         {error && (
           <div
             role="alert"
-            className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300"
+            className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500"
           >
             {error}
           </div>
@@ -142,7 +146,7 @@ export default function ChangePasswordPage() {
             "Enter your current password"
           )}
 
-          <div className="border-t border-[#2b2038]" />
+          <div className="border-t border-theme" />
 
           {passwordField(
             "New password",
@@ -154,8 +158,8 @@ export default function ChangePasswordPage() {
             "Enter your new password"
           )}
 
-          <div className="rounded-xl bg-[#1d1629] p-4">
-            <p className="mb-3 text-xs font-semibold text-gray-300">
+          <div className="rounded-xl bg-surface-elevated p-4">
+            <p className="mb-3 text-xs font-semibold text-foreground">
               Your password should contain:
             </p>
 
@@ -181,7 +185,7 @@ export default function ChangePasswordPage() {
                 <div
                   key={rule.label}
                   className={`flex items-center gap-2 ${
-                    rule.valid ? "text-green-400" : "text-gray-500"
+                    rule.valid ? "text-green-500" : "text-muted"
                   }`}
                 >
                   <span>{rule.valid ? "✓" : "○"}</span>
@@ -205,8 +209,8 @@ export default function ChangePasswordPage() {
             <p
               className={`text-xs ${
                 confirmPassword === newPassword
-                  ? "text-green-400"
-                  : "text-red-400"
+                  ? "text-green-500"
+                  : "text-red-500"
               }`}
             >
               {confirmPassword === newPassword
@@ -224,11 +228,11 @@ export default function ChangePasswordPage() {
         </form>
       </section>
 
-      <div className="rounded-xl border border-[#2b2038] bg-[#15101e] p-5">
-        <h2 className="text-sm font-semibold text-white">
+      <div className="rounded-xl border border-theme bg-surface p-5">
+        <h2 className="text-sm font-semibold text-foreground">
           Security reminder
         </h2>
-        <p className="mt-2 text-sm leading-6 text-gray-400">
+        <p className="mt-2 text-sm leading-6 text-muted">
           Never share your password with anyone. Use a unique password for
           Tenderr and avoid saving it on shared devices.
         </p>

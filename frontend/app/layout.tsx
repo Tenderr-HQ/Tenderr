@@ -1,5 +1,6 @@
 
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,14 +12,51 @@ export const metadata: Metadata = {
     "A space where your voice matters. Share your thoughts, connect with others and feel heard.",
 };
 
+const appearanceScript = `
+(function () {
+  try {
+    const saved = localStorage.getItem("tenderr-appearance-settings");
+
+    if (!saved) return;
+
+    const settings = JSON.parse(saved);
+    const root = document.documentElement;
+
+    if (["light", "dark", "system"].includes(settings.theme)) {
+      root.dataset.theme = settings.theme;
+    }
+
+    if (["small", "medium", "large"].includes(settings.font_size)) {
+      root.dataset.fontSize = settings.font_size;
+    }
+
+    root.dataset.reduceMotion = String(
+      Boolean(settings.reduce_motion)
+    );
+  } catch (error) {
+    console.error("Unable to load appearance preferences:", error);
+  }
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <Script
+          id="appearance-settings"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: appearanceScript,
+          }}
+        />
+
+        {children}
+      </body>
     </html>
   );
 }

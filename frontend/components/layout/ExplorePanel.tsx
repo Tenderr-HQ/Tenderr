@@ -98,10 +98,10 @@ export default function ExplorePanel() {
     (results?.communities.count ?? 0) > 0;
 
   return (
-    <div className="flex min-h-full flex-col px-5 py-7">
+    <div className="flex min-h-full flex-col bg-background px-5 py-7 text-foreground transition-colors duration-200">
       <div className="mb-7">
-        <h2 className="text-lg font-semibold text-white">Explore</h2>
-        <p className="mt-1 text-sm text-white/40">
+        <h2 className="text-lg font-semibold text-foreground">Explore</h2>
+        <p className="mt-1 text-sm text-muted">
           Discover people, posts and communities.
         </p>
       </div>
@@ -110,7 +110,7 @@ export default function ExplorePanel() {
       <div className="relative">
         <Search
           size={17}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40"
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
         />
 
         <input
@@ -118,25 +118,25 @@ export default function ExplorePanel() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search Tenderr..."
-          className="w-full rounded-xl border border-white/[0.08] bg-white/[0.04] py-3 pl-11 pr-10 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-purple-500/60"
+          className="w-full rounded-xl border border-theme bg-surface-elevated py-3 pl-11 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500/60"
         />
 
         {isLoading && (
           <Loader2
             size={17}
-            className="absolute right-4 top-1/2 -translate-y-1/2 animate-spin text-purple-400"
+            className="absolute right-4 top-1/2 -translate-y-1/2 animate-spin text-purple-500"
           />
         )}
       </div>
 
       {/* Initial state */}
       {query.trim().length === 0 && (
-        <div className="mt-8 rounded-xl border border-dashed border-white/[0.08] px-4 py-8 text-center">
-          <Compass size={26} className="mx-auto text-white/30" />
-          <p className="mt-3 text-sm font-medium text-white/60">
+        <div className="mt-8 rounded-xl border border-dashed border-theme bg-surface px-4 py-8 text-center">
+          <Compass size={26} className="mx-auto text-muted" />
+          <p className="mt-3 text-sm font-medium text-foreground">
             Explore Tenderr
           </p>
-          <p className="mt-1 text-xs leading-5 text-white/35">
+          <p className="mt-1 text-xs leading-5 text-muted">
             Find people, discover conversations and join communities.
           </p>
         </div>
@@ -144,7 +144,7 @@ export default function ExplorePanel() {
 
       {/* Minimum characters */}
       {query.trim().length === 1 && (
-        <p className="mt-6 text-center text-xs text-white/40">
+        <p className="mt-6 text-center text-xs text-muted">
           Enter at least 2 characters to search.
         </p>
       )}
@@ -152,13 +152,13 @@ export default function ExplorePanel() {
       {/* Loading */}
       {query.trim().length >= 2 && isLoading && (
         <div className="flex justify-center py-10">
-          <Loader2 size={22} className="animate-spin text-purple-400" />
+          <Loader2 size={22} className="animate-spin text-purple-500" />
         </div>
       )}
 
       {/* Error */}
       {query.trim().length >= 2 && !isLoading && error && (
-        <p className="mt-6 rounded-lg bg-red-500/10 px-3 py-3 text-center text-xs text-red-400">
+        <p className="mt-6 rounded-lg bg-red-500/10 px-3 py-3 text-center text-xs text-red-500">
           {error}
         </p>
       )}
@@ -166,7 +166,7 @@ export default function ExplorePanel() {
       {/* Search results */}
       {results && !isLoading && !error && (
         <div className="mt-6">
-          <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl bg-white/[0.04] p-1">
+          <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl bg-surface-elevated p-1">
             {tabs.map((tab) => {
               const Icon = tab.icon;
 
@@ -176,8 +176,8 @@ export default function ExplorePanel() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs transition ${
                     activeTab === tab.id
-                      ? "bg-purple-500/20 text-purple-300"
-                      : "text-white/40 hover:text-white/70"
+                      ? "bg-purple-500/15 text-purple-500"
+                      : "text-muted hover:text-foreground"
                   }`}
                 >
                   <Icon size={15} />
@@ -192,8 +192,8 @@ export default function ExplorePanel() {
 
           {!hasResults ? (
             <div className="py-8 text-center">
-              <Search size={24} className="mx-auto text-white/25" />
-              <p className="mt-3 text-sm text-white/50">
+              <Search size={24} className="mx-auto text-muted" />
+              <p className="mt-3 text-sm text-muted">
                 No results for "{query}".
               </p>
             </div>
@@ -205,7 +205,7 @@ export default function ExplorePanel() {
                   <Link
                     key={user.id}
                     href={`/profile/${encodeURIComponent(user.username)}`}
-                    className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-white/[0.05]"
+                    className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-surface-elevated"
                   >
                     {user.avatar_url ? (
                       <img
@@ -214,7 +214,7 @@ export default function ExplorePanel() {
                         className="h-10 w-10 shrink-0 rounded-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-sm font-semibold text-purple-300">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-sm font-semibold text-purple-500">
                         {(user.display_name || user.username)
                           .charAt(0)
                           .toUpperCase()}
@@ -223,17 +223,17 @@ export default function ExplorePanel() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1">
-                        <p className="truncate text-sm font-medium text-white">
+                        <p className="truncate text-sm font-medium text-foreground">
                           {user.display_name || user.username}
                         </p>
                         {user.is_verified_admin && (
                           <BadgeCheck
                             size={14}
-                            className="shrink-0 text-purple-400"
+                            className="shrink-0 text-purple-500"
                           />
                         )}
                       </div>
-                      <p className="truncate text-xs text-white/40">
+                      <p className="truncate text-xs text-muted">
                         @{user.username}
                       </p>
                     </div>
@@ -246,22 +246,22 @@ export default function ExplorePanel() {
                   <Link
                     key={post.id}
                     href={`/posts/${post.id}`}
-                    className="block rounded-xl border border-white/[0.06] p-3 transition hover:bg-white/[0.04]"
+                    className="block rounded-xl border border-theme bg-surface p-3 transition hover:bg-surface-elevated"
                   >
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium capitalize text-purple-300">
+                      <span className="text-xs font-medium capitalize text-purple-500">
                         {post.category.replace("_", " ")}
                       </span>
-                      <span className="text-[10px] text-white/35">
+                      <span className="text-[10px] text-muted">
                         {post.author_info.display}
                       </span>
                     </div>
 
-                    <p className="line-clamp-3 text-sm leading-5 text-white/75">
+                    <p className="line-clamp-3 text-sm leading-5 text-foreground">
                       {post.content}
                     </p>
 
-                    <div className="mt-3 flex items-center gap-3 text-xs text-white/35">
+                    <div className="mt-3 flex items-center gap-3 text-xs text-muted">
                       <span>{post.reactions.love} reactions</span>
                       <span>{post.comments_count ?? 0} comments</span>
                     </div>
@@ -274,7 +274,7 @@ export default function ExplorePanel() {
                   <Link
                     key={community.id}
                     href={`/communities/${community.slug}`}
-                    className="block rounded-xl border border-white/[0.06] p-3 transition hover:bg-white/[0.04]"
+                    className="block rounded-xl border border-theme bg-surface p-3 transition hover:bg-surface-elevated"
                   >
                     <div className="flex items-center gap-3">
                       {community.banner_url ? (
@@ -285,21 +285,21 @@ export default function ExplorePanel() {
                         />
                       ) : (
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-purple-500/15">
-                          <Users size={19} className="text-purple-300" />
+                          <Users size={19} className="text-purple-500" />
                         </div>
                       )}
 
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-white">
+                        <p className="truncate text-sm font-medium text-foreground">
                           {community.name}
                         </p>
-                        <p className="text-xs text-white/40">
+                        <p className="text-xs text-muted">
                           {community.member_count} members
                         </p>
                       </div>
                     </div>
 
-                    <p className="mt-3 line-clamp-2 text-xs leading-5 text-white/45">
+                    <p className="mt-3 line-clamp-2 text-xs leading-5 text-muted">
                       {community.description}
                     </p>
                   </Link>

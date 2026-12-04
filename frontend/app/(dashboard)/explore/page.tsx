@@ -79,18 +79,18 @@ export default function ExplorePage() {
   }, [search, activeFilter]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-9">
+    <div className="mx-auto max-w-5xl space-y-9 text-foreground transition-colors duration-200">
       {/* Page heading */}
       <section>
-        <p className="text-sm font-medium text-purple-400">
+        <p className="text-sm font-medium text-purple-500">
           Discover something new
         </p>
 
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
           Explore
         </h1>
 
-        <p className="mt-2 max-w-xl text-sm leading-6 text-gray-400">
+        <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
           Find conversations, discover different perspectives and connect
           with people who understand.
         </p>
@@ -102,13 +102,13 @@ export default function ExplorePage() {
           Search conversations and topics
         </label>
 
-        <div className="flex items-center gap-3 rounded-2xl border border-[#352744] bg-[#15101e] px-4 py-4 transition focus-within:border-purple-500">
+        <div className="flex items-center gap-3 rounded-2xl border border-theme bg-surface px-4 py-4 transition focus-within:border-purple-500">
           <svg
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.8"
-            className="h-5 w-5 shrink-0 text-gray-500"
+            className="h-5 w-5 shrink-0 text-muted"
             aria-hidden="true"
           >
             <circle cx="11" cy="11" r="7" />
@@ -121,13 +121,13 @@ export default function ExplorePage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search topics, conversations..."
-            className="w-full bg-transparent text-sm text-white outline-none placeholder:text-gray-500"
+            className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted"
           />
 
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="text-xs text-gray-400 hover:text-white"
+              className="text-xs text-muted transition hover:text-foreground"
             >
               Clear
             </button>
@@ -138,13 +138,13 @@ export default function ExplorePage() {
       {/* Topics */}
       <section>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-foreground">
             Explore topics
           </h2>
 
           <Link
             href="/categories"
-            className="text-xs font-medium text-purple-400 hover:text-purple-300"
+            className="text-xs font-medium text-purple-500 hover:text-purple-400"
           >
             View all
           </Link>
@@ -160,8 +160,8 @@ export default function ExplorePage() {
               }}
               className={`rounded-full border px-4 py-2.5 text-xs font-medium transition ${
                 activeFilter === topic
-                  ? "border-purple-500 bg-purple-500/15 text-purple-300"
-                  : "border-[#352744] bg-[#15101e] text-gray-400 hover:border-purple-500/50 hover:text-white"
+                  ? "border-purple-500 bg-purple-500/10 text-purple-500"
+                  : "border-theme bg-surface text-muted hover:border-purple-500/50 hover:text-foreground"
               }`}
             >
               {topic}
@@ -174,15 +174,15 @@ export default function ExplorePage() {
       <section>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-foreground">
               Conversations worth exploring
             </h2>
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted">
               Discover what the community is talking about.
             </p>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl bg-[#15101e] p-1">
+          <div className="flex items-center gap-1 rounded-xl bg-surface-elevated p-1">
             {["All", "Most Discussed"].map((filter) => (
               <button
                 key={filter}
@@ -190,7 +190,7 @@ export default function ExplorePage() {
                 className={`rounded-lg px-3 py-2 text-xs font-medium transition ${
                   activeFilter === filter
                     ? "bg-purple-600 text-white"
-                    : "text-gray-400 hover:text-white"
+                    : "text-muted hover:text-foreground"
                 }`}
               >
                 {filter}
@@ -204,33 +204,32 @@ export default function ExplorePage() {
             filteredDiscussions.map((discussion) => (
               <article
                 key={discussion.id}
-                className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 transition hover:border-purple-500/40 sm:p-6"
+                className="rounded-2xl border border-theme bg-surface p-5 transition-colors duration-200 hover:border-purple-500/40 sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-[11px] font-medium text-purple-300">
+                  <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-[11px] font-medium text-purple-500">
                     {discussion.category}
                   </span>
 
                   {discussion.trending && (
-                    <span className="text-xs font-medium text-orange-300">
+                    <span className="text-xs font-medium text-orange-500">
                       ↗ Most Discussed
                     </span>
                   )}
                 </div>
 
-                <h3 className="mt-4 text-base font-semibold leading-6 text-white">
+                <h3 className="mt-4 text-base font-semibold leading-6 text-foreground">
                   {discussion.title}
                 </h3>
 
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
                   {discussion.description}
                 </p>
 
-                <div className="mt-5 flex items-center justify-between border-t border-white/08 pt-4">
-
+                <div className="mt-5 flex items-center justify-between border-t border-theme pt-4">
                   <Link
                     href={`/category/${discussion.category.toLowerCase().replaceAll(" ", "-")}`}
-                    className="text-xs font-semibold text-purple-400 transition hover:text-purple-300"
+                    className="text-xs font-semibold text-purple-500 transition hover:text-purple-400"
                   >
                     Explore topic →
                   </Link>
@@ -238,14 +237,14 @@ export default function ExplorePage() {
               </article>
             ))
           ) : (
-            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-14 text-center">
-              <div className="text-3xl text-gray-500">⌕</div>
+            <div className="rounded-2xl border border-theme bg-surface px-5 py-14 text-center">
+              <div className="text-3xl text-muted">⌕</div>
 
-              <h3 className="mt-3 font-semibold text-white">
+              <h3 className="mt-3 font-semibold text-foreground">
                 No conversations found
               </h3>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm text-muted">
                 Try another search or explore a different topic.
               </p>
 
@@ -254,7 +253,7 @@ export default function ExplorePage() {
                   setSearch("");
                   setActiveFilter("All");
                 }}
-                className="mt-5 text-sm font-medium text-purple-400 hover:text-purple-300"
+                className="mt-5 text-sm font-medium text-purple-500 hover:text-purple-400"
               >
                 Clear filters
               </button>

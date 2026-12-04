@@ -100,18 +100,18 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-4xl animate-pulse">
-        <div className="h-40 rounded-2xl bg-[#21172d]" />
-        <div className="mt-5 h-8 w-48 rounded bg-[#21172d]" />
-        <div className="mt-3 h-4 w-32 rounded bg-[#21172d]" />
-        <div className="mt-8 h-32 rounded-2xl bg-[#21172d]" />
+        <div className="h-40 rounded-2xl bg-surface-elevated" />
+        <div className="mt-5 h-8 w-48 rounded bg-surface-elevated" />
+        <div className="mt-3 h-4 w-32 rounded bg-surface-elevated" />
+        <div className="mt-8 h-32 rounded-2xl bg-surface-elevated" />
       </div>
     );
   }
 
   if (error || !user) {
     return (
-      <div className="mx-auto max-w-4xl rounded-2xl border border-[#2b2038] bg-[#15101e] p-8 text-center">
-        <p className="text-sm text-red-400">
+      <div className="mx-auto max-w-4xl rounded-2xl border border-theme bg-surface p-8 text-center">
+        <p className="text-sm text-red-500">
           {error || "Profile information is unavailable."}
         </p>
 
@@ -141,16 +141,16 @@ export default function ProfilePage() {
     "You haven't added a bio yet. Tell people a little about yourself.";
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-4xl text-foreground transition-colors duration-200">
       {/* Profile header */}
-      <section className="overflow-hidden rounded-2xl border border-[#2b2038] bg-[#15101e]">
+      <section className="overflow-hidden rounded-2xl border border-theme bg-surface">
         {/* Cover banner */}
         <div className="h-32 bg-gradient-to-r from-purple-950 via-purple-800 to-[#251437] sm:h-40" />
 
         <div className="px-5 pb-6 sm:px-7">
           {/* Avatar and edit button */}
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
-            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-[#15101e] bg-purple-600 text-3xl font-bold text-white">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--surface)] bg-purple-600 text-3xl font-bold text-white">
               {user.avatar_url ? (
                 <img
                   src={user.avatar_url}
@@ -164,7 +164,7 @@ export default function ProfilePage() {
 
             <Link
               href="/settings/edit-profile"
-              className="rounded-xl border border-[#49345e] px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-purple-500 hover:bg-purple-500/10"
+              className="rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-purple-500 hover:bg-purple-500/10"
             >
               Edit profile
             </Link>
@@ -172,30 +172,30 @@ export default function ProfilePage() {
 
           {/* User information */}
           <div className="mt-4">
-            <h1 className="text-2xl font-bold text-white">
+            <h1 className="text-2xl font-bold text-foreground">
               {displayName}
             </h1>
 
-            <p className="mt-1 text-sm text-purple-300">
+            <p className="mt-1 text-sm text-purple-500">
               @{user.username}
             </p>
 
-            <p className="mt-4 max-w-xl text-sm leading-7 text-gray-300">
+            <p className="mt-4 max-w-xl text-sm leading-7 text-foreground">
               {bio}
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-500">
+            <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
               <span>◷ Joined {formatDate(user.date_joined)}</span>
             </div>
           </div>
 
           {/* Profile statistics */}
-          <div className="mt-7 grid grid-cols-2 border-t border-white/[0.07] pt-6">
+          <div className="mt-7 grid grid-cols-2 border-t border-theme pt-6">
             <div>
-              <p className="text-xl font-bold text-white">
+              <p className="text-xl font-bold text-foreground">
                 {postsCount}
               </p>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-muted">
                 Posts
               </p>
             </div>
@@ -204,10 +204,10 @@ export default function ProfilePage() {
               href="/profile/companions"
               className="group rounded-lg transition hover:bg-purple-500/[0.05]"
             >
-              <p className="text-xl font-bold text-white transition group-hover:text-purple-400">
+              <p className="text-xl font-bold text-foreground transition group-hover:text-purple-500">
                 {companionsCount === null ? "—" : companionsCount}
               </p>
-              <p className="mt-1 text-xs text-gray-500 transition group-hover:text-purple-300">
+              <p className="mt-1 text-xs text-muted transition group-hover:text-purple-500">
                 Companions
               </p>
             </Link>
@@ -216,15 +216,15 @@ export default function ProfilePage() {
       </section>
 
       {/* Profile navigation */}
-      <div className="mt-7 flex gap-7 border-b border-white/[0.07]">
+      <div className="mt-7 flex gap-7 border-b border-theme">
         {["Posts", "About"].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={`relative pb-3 text-sm font-medium transition ${
               activeTab === tab
-                ? "text-purple-400"
-                : "text-gray-500 hover:text-white"
+                ? "text-purple-500"
+                : "text-muted hover:text-foreground"
             }`}
           >
             {tab}
@@ -243,26 +243,26 @@ export default function ProfilePage() {
             [1, 2].map((item) => (
               <div
                 key={item}
-                className="animate-pulse rounded-2xl border border-[#2b2038] bg-[#15101e] p-6"
+                className="animate-pulse rounded-2xl border border-theme bg-surface p-6"
               >
-                <div className="h-4 w-28 rounded bg-[#30243c]" />
-                <div className="mt-5 h-4 w-full rounded bg-[#30243c]" />
-                <div className="mt-3 h-4 w-3/4 rounded bg-[#30243c]" />
+                <div className="h-4 w-28 rounded bg-surface-elevated" />
+                <div className="mt-5 h-4 w-full rounded bg-surface-elevated" />
+                <div className="mt-3 h-4 w-3/4 rounded bg-surface-elevated" />
               </div>
             ))
           ) : postsError ? (
-            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-6 text-center">
-              <p className="text-sm text-red-400">
+            <div className="rounded-2xl border border-theme bg-surface p-6 text-center">
+              <p className="text-sm text-red-500">
                 {postsError}
               </p>
             </div>
           ) : posts.length === 0 ? (
-            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-12 text-center">
-              <h3 className="text-lg font-semibold text-white">
+            <div className="rounded-2xl border border-theme bg-surface px-5 py-12 text-center">
+              <h3 className="text-lg font-semibold text-foreground">
                 No posts yet
               </h3>
 
-              <p className="mt-2 text-sm text-gray-400">
+              <p className="mt-2 text-sm text-muted">
                 Your thoughts deserve to be heard. Create your first post!
               </p>
 
@@ -277,23 +277,23 @@ export default function ProfilePage() {
             posts.map((post) => (
               <article
                 key={post.id}
-                className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6"
+                className="rounded-2xl border border-theme bg-surface p-5 sm:p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-300">
+                  <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-500">
                     {categoryLabels[post.category] || post.category}
                   </span>
 
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-muted">
                     {formatPostDate(post.created_at)}
                   </span>
                 </div>
 
-                <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-gray-200">
+                <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-foreground">
                   {post.content}
                 </p>
 
-                <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-white/[0.07] pt-4 text-xs text-gray-500">
+                <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-theme pt-4 text-xs text-muted">
                   <span>
                     ♥ {post.reactions.love} likes
                   </span>
@@ -313,7 +313,7 @@ export default function ProfilePage() {
           {!postsLoading && !postsError && posts.length > 0 && (
             <Link
               href="/my-posts"
-              className="block py-3 text-center text-sm font-medium text-purple-400 hover:text-purple-300"
+              className="block py-3 text-center text-sm font-medium text-purple-500 hover:text-purple-400"
             >
               Manage all your posts →
             </Link>
@@ -323,62 +323,62 @@ export default function ProfilePage() {
 
       {/* About tab */}
       {activeTab === "About" && (
-        <section className="mt-5 rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-white">
+        <section className="mt-5 rounded-2xl border border-theme bg-surface p-5 sm:p-6">
+          <h2 className="text-base font-semibold text-foreground">
             About this profile
           </h2>
 
           <div className="mt-5 space-y-5">
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Display name
               </p>
-              <p className="mt-1 text-sm text-gray-200">
+              <p className="mt-1 text-sm text-foreground">
                 {displayName}
               </p>
             </div>
 
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Username
               </p>
-              <p className="mt-1 text-sm text-gray-200">
+              <p className="mt-1 text-sm text-foreground">
                 @{user.username}
               </p>
             </div>
 
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Email
               </p>
-              <p className="mt-1 text-sm text-gray-200">
+              <p className="mt-1 text-sm text-foreground">
                 {user.email}
               </p>
             </div>
 
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Bio
               </p>
-              <p className="mt-1 text-sm leading-6 text-gray-200">
+              <p className="mt-1 text-sm leading-6 text-foreground">
                 {bio}
               </p>
             </div>
 
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Member since
               </p>
-              <p className="mt-1 text-sm text-gray-200">
+              <p className="mt-1 text-sm text-foreground">
                 {formatDate(user.date_joined)}
               </p>
             </div>
 
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Profile visibility
               </p>
-              <p className="mt-1 text-sm text-gray-200">
+              <p className="mt-1 text-sm text-foreground">
                 {user.is_profile_private ? "Private" : "Public"}
               </p>
             </div>
@@ -386,7 +386,7 @@ export default function ProfilePage() {
 
           <Link
             href="/settings/edit-profile"
-            className="mt-7 inline-flex rounded-xl border border-[#49345e] px-4 py-2.5 text-sm font-semibold text-purple-300 transition hover:bg-purple-500/10"
+            className="mt-7 inline-flex rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10"
           >
             Edit your information
           </Link>

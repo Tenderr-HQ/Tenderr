@@ -43,19 +43,19 @@ export default function MyPostsPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-4xl text-foreground transition-colors duration-200">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-purple-400">
+          <p className="text-sm font-medium text-purple-500">
             Your activity
           </p>
 
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
             My Posts
           </h1>
 
-          <p className="mt-2 text-sm text-gray-400">
+          <p className="mt-2 text-sm text-muted">
             Manage your thoughts and conversations.
           </p>
         </div>
@@ -69,22 +69,22 @@ export default function MyPostsPage() {
       </div>
 
       {/* Posts heading */}
-      <div className="mt-8 border-b border-white/[0.07] pb-3">
-        <h2 className="text-sm font-semibold text-purple-400">
+      <div className="mt-8 border-b border-theme pb-3">
+        <h2 className="text-sm font-semibold text-purple-500">
           All posts ({posts.length})
         </h2>
       </div>
 
       {/* Loading */}
       {isLoading && (
-        <div className="py-14 text-center text-gray-400">
+        <div className="py-14 text-center text-muted">
           Loading your posts...
         </div>
       )}
 
       {/* Error */}
       {!isLoading && error && (
-        <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-400">
+        <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-500">
           {error}
         </div>
       )}
@@ -101,17 +101,17 @@ export default function MyPostsPage() {
               return (
                 <article
                   key={post.id}
-                  className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6"
+                  className="rounded-2xl border border-theme bg-surface p-5 transition-colors duration-200 sm:p-6"
                 >
                   {/* Category */}
                   <div className="flex items-center justify-between gap-3">
-                    <span className="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-300">
+                    <span className="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-500">
                       {categoryLabels[post.category] ?? post.category}
                     </span>
 
                     <Link
                       href={`/post/${post.id}`}
-                      className="text-xs text-purple-400 transition hover:text-purple-300"
+                      className="text-xs text-purple-500 transition hover:text-purple-400"
                     >
                       View post →
                     </Link>
@@ -120,14 +120,14 @@ export default function MyPostsPage() {
                   {/* Content */}
                   <Link
                     href={`/post/${post.id}`}
-                    className="mt-5 block whitespace-pre-line text-sm leading-7 text-gray-200 transition hover:text-white"
+                    className="mt-5 block whitespace-pre-line text-sm leading-7 text-foreground transition hover:opacity-80"
                   >
                     {post.content}
                   </Link>
 
                   {/* Footer */}
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-theme pt-4">
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
                       <span>
                         {anonymous
                           ? "Posted anonymously"
@@ -139,7 +139,7 @@ export default function MyPostsPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-4 text-xs text-gray-400">
+                    <div className="flex items-center gap-4 text-xs text-muted">
                       <span>
                         ♥ {post.reactions.love + post.reactions.me_too} reactions
                       </span>
@@ -153,12 +153,12 @@ export default function MyPostsPage() {
               );
             })
           ) : (
-            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-14 text-center">
-              <h2 className="font-semibold text-white">
+            <div className="rounded-2xl border border-theme bg-surface px-5 py-14 text-center">
+              <h2 className="font-semibold text-foreground">
                 You haven't created any posts yet.
               </h2>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm text-muted">
                 Share what's on your mind. Your posts will appear here.
               </p>
 
