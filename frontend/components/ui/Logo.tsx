@@ -31,13 +31,17 @@ export default function Logo({
       aria-label="Tenderr home"
       className="inline-flex items-center gap-2.5"
     >
+      {/* Logo icon */}
       <span
         className={`flex items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-700 font-bold text-white ${sizes[size].icon}`}
       >
         T
       </span>
 
-      <span className={`font-bold tracking-tight text-white ${sizes[size].text}`}>
+      {/* Theme-aware brand name */}
+      <span
+        className={`font-bold tracking-tight text-foreground transition-colors duration-200 ${sizes[size].text}`}
+      >
         Tenderr
       </span>
     </Link>
