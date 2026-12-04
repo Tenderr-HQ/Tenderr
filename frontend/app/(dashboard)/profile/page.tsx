@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getMe, getMyCompanions } from "@/lib/api/accounts";
 import { getMyPosts } from "@/lib/api/posts";
 import type { MeDto, PostDto } from "@/lib/api/types";
+import { BadgeCheck } from "lucide-react";
 
 const categoryLabels: Record<string, string> = {
   love: "Love",
@@ -172,9 +173,20 @@ export default function ProfilePage() {
 
           {/* User information */}
           <div className="mt-4">
-            <h1 className="text-2xl font-bold text-foreground">
-              {displayName}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-foreground">
+                {displayName}
+              </h1>
+
+              {user.is_verified_admin && (
+                <BadgeCheck
+                  className="h-5 w-5 shrink-0 text-purple-500"
+                  fill="currentColor"
+                  aria-label="Verified account"
+                  title="Verified account"
+                />
+              )}
+            </div>
 
             <p className="mt-1 text-sm text-purple-500">
               @{user.username}
