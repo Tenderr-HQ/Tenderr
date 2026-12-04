@@ -1,37 +1,23 @@
 """
-Perspective API wrapper.
+OpenAI Moderation wrapper (replaces Perspective API).
 
-The Jigsaw Perspective API scores content on:
-  - TOXICITY          (rude, disrespectful, or unreasonable)
-  - THREAT            (intent to inflict pain or harm)
-  - SEVERE_TOXICITY   (hateful / violent)
+We keep the module name and the PerspectiveResult shape so that
+existing imports in tasks.py and tests don't break. Internally,
+this now calls OpenAI's omni-moderation-latest model.
 
-The exact scores matter less than the shape of the decision:
-
-    threat      > THREAT_THRESHOLD_CRITICAL  → critical
-    toxicity    > TOXICITY_THRESHOLD_MEDIUM  → medium
-    otherwise                                → approve
-
-Fail-open policy:
-  If the API times out or errors, we APPROVE the content
-  (`severity=None`). Rationale:
-    - The crisis keyword scan already caught the highest-risk text.
-    - Blocking publishing on API failure would hide legitimate
-      posts during perspective-api outages.
-    - Moderation is *additional*, not a gate.
-
-If you want fail-closed instead (hold all content while the API is
-down), change the returned severity in `analyze()` — but note that
-this would make the feed empty for everyone during an outage.
+Key differences from Perspective:
+  - Free to use (no per-call cost).
+  - Uses `flagged` boolean + `category_scores` instead of attributeScores.
+  - Returns a broad set of categories; we map the highest-risk ones
+    to our existing 'critical' and 'medium' severities.
 """
 import logging
 
-import requests
 from django.conf import settings
+from openai import OpenAI
 
 from apps.moderation.constants import (
-    PERSPECTIVE_ATTRIBUTES,
-    PERSPECTIVE_TIMEOUT_SECONDS,
+    OPENAI_TIMEOUT_SECONDS,
     THREAT_THRESHOLD_CRITICAL,
     TOXICITY_THRESHOLD_MEDIUM,
 )
@@ -40,10 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 class PerspectiveResult:
-    """
-    Small value object so callers don't have to know the exact shape
-    of the API response. Populated in `analyze()` below.
-    """
+    """Kept for backward compatibility with tasks.py."""
     __slots__ = ('severity', 'reason', 'score', 'raw')
 
     def __init__(self, severity, reason, score, raw):
@@ -55,52 +38,67 @@ class PerspectiveResult:
 
 def analyze(text: str) -> PerspectiveResult:
     """
-    Call Perspective API and return a decision.
+    Call OpenAI's moderation endpoint and return a decision.
 
-    Always returns a result. Never raises. If the API is unavailable,
-    returns a result with `severity=None` (meaning "approve").
+    Always returns a result. Never raises. If the API is unavailable
+    or the key is missing, returns severity=None (approve).
     """
-    api_key = getattr(settings, 'PERSPECTIVE_API_KEY', '') or ''
+    api_key = getattr(settings, 'OPENAI_API_KEY', '') or ''
     if not api_key:
-        # No key configured → approve. Same as fail-open.
-        logger.warning('Perspective API key not configured; skipping toxicity analysis.')
+        logger.warning('OpenAI API key not configured; skipping moderation.')
         return PerspectiveResult(severity=None, reason='', score=None, raw=None)
 
-    url = (
-        'https://commentanalyzer.googleapis.com/v1alpha1/comments:analyze'
-        f'?key={api_key}'
-    )
-    payload = {
-        'comment': {'text': text},
-        'requestedAttributes': {attr: {} for attr in PERSPECTIVE_ATTRIBUTES},
-        'languages': ['en'],
-    }
+    client = OpenAI(api_key=api_key)
 
     try:
-        resp = requests.post(url, json=payload, timeout=PERSPECTIVE_TIMEOUT_SECONDS)
-        resp.raise_for_status()
-        data = resp.json()
+        response = client.moderations.create(
+            model='omni-moderation-latest',
+            input=text,
+        )
     except Exception:
-        logger.exception('Perspective API call failed; approving by fail-open policy.')
+        logger.exception('OpenAI moderation call failed; approving by fail-open policy.')
         return PerspectiveResult(severity=None, reason='', score=None, raw=None)
 
-    attributes = data.get('attributeScores', {})
-    toxicity = attributes.get('TOXICITY', {}).get('summaryScore', {}).get('value', 0.0) or 0.0
-    threat = attributes.get('THREAT', {}).get('summaryScore', {}).get('value', 0.0) or 0.0
+    result = response.results[0]
+    scores = result.category_scores
 
-    # Threat takes priority — a threat is more dangerous than toxicity.
-    if threat > THREAT_THRESHOLD_CRITICAL:
+    # Map OpenAI categories to our severity tiers.
+    # 'critical' = direct threats or severe harm
+    # 'medium'   = high toxicity/harassment
+    critical_categories = [
+        'violence', 'violence/graphic',
+        'hate/threatening', 'harassment/threatening',
+        'self-harm/intent', 'self-harm/instructions',
+    ]
+    medium_categories = [
+        'harassment', 'hate', 'self-harm',
+    ]
+
+    # Find the highest-risk category that exceeds thresholds.
+    # Use the max score across critical categories for the primary
+    # severity decision.
+    max_critical = max(
+        (getattr(scores, cat.replace('/', '_'), 0.0) for cat in critical_categories),
+        default=0.0,
+    )
+    if max_critical > THREAT_THRESHOLD_CRITICAL:
         return PerspectiveResult(
             severity='critical',
-            reason=f'Perspective: threat score {threat:.2f}',
-            score=threat,
-            raw=data,
+            reason=f'OpenAI moderation: high-risk category score {max_critical:.2f}',
+            score=max_critical,
+            raw=result,
         )
-    if toxicity > TOXICITY_THRESHOLD_MEDIUM:
+
+    max_medium = max(
+        (getattr(scores, cat, 0.0) for cat in medium_categories),
+        default=0.0,
+    )
+    if max_medium > TOXICITY_THRESHOLD_MEDIUM:
         return PerspectiveResult(
             severity='medium',
-            reason=f'Perspective: toxicity score {toxicity:.2f}',
-            score=toxicity,
-            raw=data,
+            reason=f'OpenAI moderation: toxicity score {max_medium:.2f}',
+            score=max_medium,
+            raw=result,
         )
-    return PerspectiveResult(severity=None, reason='', score=toxicity, raw=data)
+
+    return PerspectiveResult(severity=None, reason='', score=0.0, raw=result)

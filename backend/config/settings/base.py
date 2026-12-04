@@ -314,6 +314,9 @@ SOCIALACCOUNT_PROVIDERS = {
 
 GOOGLE_CLIENT_ID = _get_env('GOOGLE_CLIENT_ID', default='')
 
+# OPENAI (Moderation)
+OPENAI_API_KEY = _get_env('OPENAI_API_KEY', required=False, default='')
+
 
 # CORS
 
@@ -343,11 +346,6 @@ ADMINS = [_get_env('ADMINS', default='noc@unheard.app')]
 # FRONTEND (used in email links, OAuth redirects, absolute URLs)
 
 FRONTEND_URL = _get_env('FRONTEND_URL', default='http://localhost:3000')
-
-
-# PERSPECTIVE API (moderation)
-
-PERSPECTIVE_API_KEY = _get_env('PERSPECTIVE_API_KEY', default='')
 
 
 # STATIC & MEDIA
