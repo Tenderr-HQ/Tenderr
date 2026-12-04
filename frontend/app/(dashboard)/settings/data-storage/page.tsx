@@ -88,7 +88,14 @@ export default function DataStorageSettingsPage() {
 
     try {
       const updated = await updateDataStorageSettings({
-        [key]: nextValue,
+        auto_save_drafts:
+          key === "auto_save_drafts"
+            ? nextValue
+            : settings.auto_save_drafts,
+        keep_anonymous_history:
+          key === "keep_anonymous_history"
+            ? nextValue
+            : settings.keep_anonymous_history,
       });
 
       setSettings(updated);
