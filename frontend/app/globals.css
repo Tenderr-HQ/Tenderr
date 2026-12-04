@@ -172,3 +172,19 @@ a {
 .text-muted {
   color: var(--muted) !important;
 }
+
+@keyframes authFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-fade-in {
+  animation: authFadeIn 450ms ease-out both;
+}

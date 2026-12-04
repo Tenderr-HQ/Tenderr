@@ -2,10 +2,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+} from "lucide-react";
 
+import AuthModeToggle from "@/components/auth/AuthModeToggle";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { login } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
@@ -18,7 +26,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setError("");
@@ -31,153 +39,223 @@ export default function LoginPage() {
       });
 
       router.replace("/home");
-    } catch (err) {
+      router.refresh();
+    } catch (err: unknown) {
       const apiError = toApiError(err);
       setError(apiError.message);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-5 py-12 bg-[#0d0815]">
-      <div className="w-full max-w-md">
+    <main className="min-h-screen bg-background">
+      <div className="grid min-h-screen lg:grid-cols-2">
 
-        {/* Brand */}
-        <div className="text-center mb-10">
-          <Link href="/">
-            <h1 className="text-4xl font-bold tracking-wide text-purple-400">
-              Tenderr
-            </h1>
-          </Link>
-        </div>
+        {/* LEFT SIDE */}
+        <section className="relative hidden overflow-hidden bg-purple-950 lg:flex lg:items-end">
+          <div
+            className="absolute inset-0 bg-cover bg-center"
+            style={{
+              backgroundImage:
+                "url('https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1400&q=85')",
+            }}
+          />
 
-        {/* Login Card */}
-        <div className="bg-[#171020] border border-[#30243c] rounded-2xl p-7 sm:p-9 shadow-2xl">
+          <div className="absolute inset-0 bg-gradient-to-br from-purple-950/90 via-purple-900/65 to-black/80" />
 
-          {/* Heading */}
-          <div className="mb-8">
-            <h2 className="text-2xl font-semibold text-white">
-              Welcome back
-            </h2>
-
-            <p className="text-gray-400 text-sm mt-2">
-              Sign in to continue to your account.
-            </p>
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm"
-            >
-              {error}
-            </div>
-          )}
-
-          {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
-
-            {/* Email */}
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm text-gray-300 mb-2"
-              >
-                Email address
-              </label>
-
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email"
-                autoComplete="email"
-                required
-                disabled={loading}
-                className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition disabled:opacity-60"
-              />
-            </div>
-
-            {/* Password */}
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label
-                  htmlFor="password"
-                  className="text-sm text-gray-300"
-                >
-                  Password
-                </label>
-
-                <Link
-                  href="/forgot-password"
-                  className="text-sm text-purple-400 hover:text-purple-300"
-                >
-                  Forgot password?
-                </Link>
+          <div className="relative z-10 max-w-xl p-12 xl:p-16">
+            <div className="mb-8 flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-xl font-bold text-white backdrop-blur">
+                T
               </div>
 
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  id="password"
-                  name="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                  required
-                  disabled={loading}
-                  className="w-full bg-[#21172d] border border-[#30243c] rounded-xl px-4 py-3 pr-12 text-white placeholder:text-gray-500 outline-none focus:border-purple-500 transition disabled:opacity-60"
-                />
+              <span className="text-2xl font-bold tracking-tight text-white">
+                Tenderr
+              </span>
+            </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-400 transition"
+            <h1 className="text-4xl font-bold leading-tight text-white xl:text-5xl">
+              Your voice deserves to be heard.
+            </h1>
+
+            <p className="mt-5 max-w-md text-base leading-7 text-white/75">
+              A place to express yourself, share your thoughts, and connect
+              with people who understand.
+            </p>
+
+            <div className="mt-10 flex items-center gap-3 text-sm text-white/60">
+              <ShieldCheck size={18} />
+              <span>Your space. Your voice. Your story.</span>
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT SIDE */}
+        <section className="flex min-h-screen items-start justify-center px-5 py-10 sm:px-8">
+          <div className="w-full max-w-md pt-4 sm:pt-8">
+
+            {/* MOBILE BRAND */}
+            <div className="mb-8 flex items-center justify-center gap-3 lg:hidden">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-600 text-lg font-bold text-white">
+                T
+              </div>
+
+              <span className="text-2xl font-bold tracking-tight text-foreground">
+                Tenderr
+              </span>
+            </div>
+
+            {/* TOGGLE */}
+            <AuthModeToggle active="login" />
+
+            {/* ANIMATED CONTENT */}
+            <div className="auth-fade-in">
+
+              <div className="mb-8">
+                <h2 className="text-3xl font-bold tracking-tight text-foreground">
+                  Welcome back
+                </h2>
+
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  Sign in to continue your journey with Tenderr.
+                </p>
+              </div>
+
+              {/* ERROR */}
+              {error && (
+                <div
+                  role="alert"
+                  className="mb-5 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-500"
                 >
-                  {showPassword ? (
-                    <EyeOff size={20} />
+                  {error}
+                </div>
+              )}
+
+              {/* LOGIN FORM */}
+              <form onSubmit={handleSubmit} className="space-y-5">
+
+                {/* EMAIL */}
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="mb-2 block text-sm font-medium text-foreground"
+                  >
+                    Email address
+                  </label>
+
+                  <div className="relative">
+                    <Mail
+                      size={19}
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                    />
+
+                    <input
+                      id="email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      required
+                      className="w-full rounded-xl border border-theme bg-surface py-3.5 pl-12 pr-4 text-base text-foreground outline-none transition placeholder:text-muted/60 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/15"
+                    />
+                  </div>
+                </div>
+
+                {/* PASSWORD */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label
+                      htmlFor="password"
+                      className="block text-sm font-medium text-foreground"
+                    >
+                      Password
+                    </label>
+
+                    <Link
+                      href="/forgot-password"
+                      className="text-xs font-semibold text-purple-500 transition hover:text-purple-400"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+
+                  <div className="relative">
+                    <LockKeyhole
+                      size={19}
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                    />
+
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      required
+                      className="w-full rounded-xl border border-theme bg-surface py-3.5 pl-12 pr-12 text-base text-foreground outline-none transition placeholder:text-muted/60 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/15"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-muted transition hover:text-foreground"
+                    >
+                      {showPassword ? (
+                        <EyeOff size={19} />
+                      ) : (
+                        <Eye size={19} />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* SUBMIT */}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  aria-label={loading ? "Loading" : undefined}
+                  className="flex h-12 w-full items-center justify-center rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white shadow-lg shadow-purple-600/20 transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {loading ? (
+                    <LoadingSpinner size="sm" />
                   ) : (
-                    <Eye size={20} />
+                    "Sign in"
                   )}
                 </button>
+              </form>
+
+              {/* SECURITY */}
+              <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted">
+                <ShieldCheck size={15} />
+                <span>Your account and information are protected.</span>
               </div>
+
+              {/* FOOTER */}
+              <p className="mt-8 text-center text-xs leading-6 text-muted">
+                By continuing, you agree to our{" "}
+                <Link
+                  href="/help/terms"
+                  className="font-medium text-purple-500 hover:underline"
+                >
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/help/privacy-policy"
+                  className="font-medium text-purple-500 hover:underline"
+                >
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+
             </div>
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition duration-200"
-            >
-              {loading ? "Signing in..." : "Sign in"}
-            </button>
-
-          </form>
-
-          {/* Signup Link */}
-          <p className="text-center text-sm text-gray-400 mt-7">
-            Don't have an account?{" "}
-            <Link
-              href="/signup"
-              className="text-purple-400 font-semibold hover:text-purple-300"
-            >
-              Create account
-            </Link>
-          </p>
-
-        </div>
-
-        {/* Footer */}
-        <p className="text-center text-xs text-gray-500 mt-8">
-          Your voice deserves to be heard.
-        </p>
-
+          </div>
+        </section>
       </div>
     </main>
   );
