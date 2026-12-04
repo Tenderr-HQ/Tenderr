@@ -6,7 +6,7 @@ developer) can understand and adjust the system without reading
 much code.
 """
 
-# ---------- Severity tiers ----------
+# Severity tiers
 # How urgent a flag is. Critical flags are reviewed first.
 SEVERITY_CHOICES = (
     ('low', 'Low'),
@@ -14,7 +14,7 @@ SEVERITY_CHOICES = (
     ('critical', 'Critical'),
 )
 
-# ---------- Content types ----------
+# Content types
 # Which model the flag or report applies to.
 # `object_id` in the model is stored as a string so it can hold UUIDs
 # (posts, comments) or ints (future content types) without schema churn.
@@ -25,7 +25,7 @@ CONTENT_TYPE_CHOICES = (
     ('user', 'User'),
 )
 
-# ---------- Report reasons ----------
+# Report reasons
 # The set of reasons a user can pick when submitting a report.
 # Frontend renders these as a dropdown / radio list.
 REPORT_REASONS = (
@@ -38,7 +38,7 @@ REPORT_REASONS = (
     ('other', 'Other (explain below)'),
 )
 
-# ---------- Crisis keyword scan ----------
+# Crisis keyword scan
 # Fast, deterministic pre-filter. If any of these appear in the
 # content (case-insensitive substring match), we flag critical and
 # leave the content pending for immediate human review.
@@ -70,17 +70,12 @@ CRISIS_KEYWORDS = (
     'take my own life',
 )
 
-# ---------- Perspective API thresholds ----------
+# OpenAI API thresholds
 # Perspective returns scores in 0.0–1.0.
 # We auto-approve anything below these; flag above them.
 TOXICITY_THRESHOLD_MEDIUM = 0.70   # greater than this → medium flag
 THREAT_THRESHOLD_CRITICAL = 0.50   # greater than this → critical flag
-PERSPECTIVE_TIMEOUT_SECONDS = 5    # fail-open if the API is slow
+OPENAI_TIMEOUT_SECONDS = 5    # fail-open if the API is slow
 
-# ---------- Perspective requested attributes ----------
-# Perspective's `comments:analyze` endpoint lets you request a subset
-# of attributes. Each costs latency, so request only what we need.
-PERSPECTIVE_ATTRIBUTES = ('TOXICITY', 'THREAT', 'SEVERE_TOXICITY')
-
-# ---------- Queue pagination ----------
+# Queue pagination
 MODERATION_PAGE_SIZE = 50
