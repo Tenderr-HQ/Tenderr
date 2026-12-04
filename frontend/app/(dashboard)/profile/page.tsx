@@ -183,7 +183,6 @@ export default function ProfilePage() {
                   className="h-5 w-5 shrink-0 text-purple-500"
                   fill="currentColor"
                   aria-label="Verified account"
-                  title="Verified account"
                 />
               )}
             </div>
