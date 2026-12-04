@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home,
-  User,
   FileText,
   Bookmark,
   Plus,
@@ -52,7 +51,9 @@ export default function Sidebar({
   onToggle,
 }: SidebarProps) {
   const pathname = usePathname();
-  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+
+  const [currentUser, setCurrentUser] =
+    useState<CurrentUser | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -83,7 +84,9 @@ export default function Sidebar({
   };
 
   const displayName =
-    currentUser?.display_name || currentUser?.username || "Your Account";
+    currentUser?.display_name ||
+    currentUser?.username ||
+    "Your Account";
 
   const username = currentUser?.username
     ? `@${currentUser.username}`
@@ -112,8 +115,8 @@ export default function Sidebar({
             collapsed ? "justify-center px-2" : "gap-3 px-4"
           } rounded-xl py-3 text-sm font-medium transition ${
             active
-              ? "bg-purple-500/10 text-purple-400"
-              : "text-gray-400 hover:bg-white/5 hover:text-white"
+              ? "bg-purple-500/10 text-purple-500"
+              : "text-muted hover:bg-surface-elevated hover:text-foreground"
           }`}
         >
           <Icon className="h-5 w-5 shrink-0" />
@@ -125,14 +128,14 @@ export default function Sidebar({
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/[0.07] bg-[#110c19] py-7 transition-[width] duration-300 lg:flex ${
+      className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-theme bg-surface py-7 transition-[width] duration-300 lg:flex ${
         collapsed ? "w-20 px-3" : "w-64 px-5"
       }`}
     >
       {/* Logo */}
       <div className="flex items-center justify-center">
         {collapsed ? (
-          <span className="text-2xl font-bold text-purple-400">
+          <span className="text-2xl font-bold text-purple-500">
             T
           </span>
         ) : (
@@ -156,7 +159,7 @@ export default function Sidebar({
       {/* Main navigation */}
       <nav className="mt-9 space-y-2">
         {!collapsed && (
-          <p className="mb-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+          <p className="mb-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted">
             Menu
           </p>
         )}
@@ -167,7 +170,7 @@ export default function Sidebar({
       {/* Personal navigation */}
       <nav className="mt-9 space-y-2">
         {!collapsed && (
-          <p className="mb-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+          <p className="mb-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted">
             Personal
           </p>
         )}
@@ -176,7 +179,7 @@ export default function Sidebar({
       </nav>
 
       {/* Account */}
-      <div className="mt-auto border-t border-white/[0.07] pt-5">
+      <div className="mt-auto border-t border-theme pt-5">
         <Link
           href="/profile"
           title={
@@ -184,7 +187,7 @@ export default function Sidebar({
               ? `${displayName} (${username})`
               : undefined
           }
-          className={`mt-5 flex min-w-0 items-center rounded-xl py-2 transition hover:bg-white/5 ${
+          className={`mt-5 flex min-w-0 items-center rounded-xl py-2 transition hover:bg-surface-elevated ${
             collapsed ? "justify-center" : "gap-3 px-2"
           }`}
         >
@@ -204,19 +207,19 @@ export default function Sidebar({
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-center gap-1">
-                <p className="truncate text-sm font-semibold text-white">
+                <p className="truncate text-sm font-semibold text-foreground">
                   {displayName}
                 </p>
 
                 {currentUser?.is_verified_admin && (
                   <BadgeCheck
-                    className="h-4 w-4 shrink-0 text-purple-400"
+                    className="h-4 w-4 shrink-0 text-purple-500"
                     fill="currentColor"
                   />
                 )}
               </div>
 
-              <p className="truncate text-xs text-gray-500">
+              <p className="truncate text-xs text-muted">
                 {username}
               </p>
             </div>
@@ -230,7 +233,7 @@ export default function Sidebar({
         onClick={onToggle}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        className="absolute -right-3 top-24 flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#21172e] text-gray-400 shadow-lg transition hover:bg-purple-600 hover:text-white"
+        className="absolute -right-3 top-24 flex h-7 w-7 items-center justify-center rounded-full border border-theme bg-surface-elevated text-muted shadow-lg transition hover:bg-purple-600 hover:text-white"
       >
         {collapsed ? (
           <ChevronRight size={16} />

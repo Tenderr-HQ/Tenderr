@@ -1,211 +1,246 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Search,
+  UserRound,
+  Loader2,
+} from "lucide-react";
 
-type ToggleProps = {
+import {
+  getPrivacySettings,
+  updatePrivacySettings,
+} from "@/lib/api/settings";
+
+import type { PrivacySettingsDto } from "@/lib/api/types";
+
+type PrivacyKey = keyof PrivacySettingsDto;
+
+const privacyOptions: {
+  key: PrivacyKey;
   title: string;
   description: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-};
-
-function Toggle({
-  title,
-  description,
-  checked,
-  onChange,
-}: ToggleProps) {
-  return (
-    <div className="flex items-center justify-between gap-5 py-5">
-      <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-white">{title}</h3>
-        <p className="mt-1 max-w-xl text-sm leading-6 text-gray-400">
-          {description}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={title}
-        onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-          checked ? "bg-purple-600" : "bg-[#493b56]"
-        }`}
-      >
-        <span
-          className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${
-            checked ? "left-6" : "left-1"
-          }`}
-        />
-      </button>
-    </div>
-  );
-}
+  icon: typeof UserRound;
+}[] = [
+  {
+    key: "is_profile_private",
+    title: "Private account",
+    description:
+      "Make your profile private and limit the information other people can see.",
+    icon: EyeOff,
+  },
+  {
+    key: "show_in_search",
+    title: "Show profile in search",
+    description:
+      "Allow other users to discover your profile through Tenderr search.",
+    icon: Search,
+  },
+  {
+    key: "allow_profile_views",
+    title: "Allow profile views",
+    description:
+      "Allow other users to open and view your public profile.",
+    icon: Eye,
+  },
+];
 
 export default function PrivacySettingsPage() {
-  const [settings, setSettings] = useState({
-    privateProfile: false,
-    anonymousByDefault: false,
-    allowComments: true,
-    showActivity: true,
-    allowMentions: true,
-  });
+  const [settings, setSettings] = useState<PrivacySettingsDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState<PrivacyKey | null>(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    let mounted = true;
 
-  const updateSetting = (
-    key: keyof typeof settings,
-    value: boolean
-  ) => {
-    setSettings((previous) => ({
-      ...previous,
-      [key]: value,
-    }));
-    setSaved(false);
-  };
+    async function loadSettings() {
+      try {
+        const data = await getPrivacySettings();
 
-  const handleSave = () => {
-    // Demo only: send these preferences to your Django API later.
-    console.log("Privacy settings:", settings);
-    setSaved(true);
-  };
+        if (mounted) {
+          setSettings(data);
+        }
+      } catch {
+        if (mounted) {
+          setError("Unable to load your privacy settings. Please try again.");
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadSettings();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  async function handleToggle(key: PrivacyKey) {
+    if (!settings || saving) return;
+
+    const previousValue = settings[key];
+    const newValue = !previousValue;
+
+    setSettings((current) =>
+      current ? { ...current, [key]: newValue } : current
+    );
+
+    setSaving(key);
+    setError("");
+    setSuccess("");
+
+    try {
+      const updated = await updatePrivacySettings({
+        [key]: newValue,
+      });
+
+      setSettings(updated);
+      setSuccess("Your privacy settings have been saved.");
+    } catch {
+      setSettings((current) =>
+        current ? { ...current, [key]: previousValue } : current
+      );
+
+      setError("Unable to save this change. Please try again.");
+    } finally {
+      setSaving(null);
+    }
+  }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
-      <div>
-        <Link
-          href="/settings"
-          className="mb-4 inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
-        >
-          <span>←</span> Back to settings
-        </Link>
+    <div className="mx-auto max-w-3xl pb-10">
+      {/* Back navigation */}
+      <Link
+        href="/settings"
+        className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
+      >
+        <ArrowLeft size={17} />
+        Back to settings
+      </Link>
 
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">
+      {/* Heading */}
+      <div className="mt-7">
+        <p className="text-sm font-medium text-purple-500">
+          Privacy and security
+        </p>
+
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
           Privacy settings
         </h1>
 
-        <p className="mt-2 text-sm text-gray-400">
-          Choose how people interact with you and what they can see on Tenderr.
+        <p className="mt-2 text-sm leading-6 text-muted">
+          Control how your profile appears and how other people discover
+          and view your account on Tenderr.
         </p>
       </div>
 
-      {saved && (
-        <div
-          role="status"
-          className="rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-300"
-        >
-          Your privacy preferences have been saved in this demo.
-        </div>
+      {/* Settings */}
+      <div className="mt-8 overflow-hidden rounded-2xl border border-theme bg-surface">
+        {loading ? (
+          <div className="flex items-center justify-center gap-3 p-10 text-sm text-muted">
+            <Loader2 className="h-5 w-5 animate-spin text-purple-500" />
+            Loading privacy settings...
+          </div>
+        ) : settings ? (
+          privacyOptions.map((option, index) => {
+            const Icon = option.icon;
+            const checked = settings[option.key];
+
+            return (
+              <div
+                key={option.key}
+                className={`flex items-center gap-4 p-5 ${
+                  index !== privacyOptions.length - 1
+                    ? "border-b border-theme"
+                    : ""
+                }`}
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500">
+                  <Icon className="h-5 w-5" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {option.title}
+                  </h2>
+
+                  <p className="mt-1 text-xs leading-5 text-muted">
+                    {option.description}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={checked}
+                  aria-label={option.title}
+                  disabled={saving !== null}
+                  onClick={() => handleToggle(option.key)}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    checked ? "bg-purple-600" : "bg-surface-elevated border border-theme"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${
+                      checked ? "left-6" : "left-1"
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })
+        ) : (
+          <div className="p-6 text-sm text-muted">
+            Privacy settings are currently unavailable.
+          </div>
+        )}
+      </div>
+
+      {/* Feedback */}
+      {error && (
+        <p className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500">
+          {error}
+        </p>
       )}
 
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
-        <h2 className="font-semibold text-white">Profile visibility</h2>
-        <p className="mt-1 text-sm text-gray-400">
-          Control how your profile appears to other people.
+      {success && (
+        <p className="mt-4 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600">
+          {success}
         </p>
+      )}
 
-        <div className="mt-3 divide-y divide-[#2b2038]">
-          <Toggle
-            title="Private profile"
-            description="Limit access to your profile information and posts. Public posts may still be visible according to their individual visibility rules."
-            checked={settings.privateProfile}
-            onChange={(value) => updateSetting("privateProfile", value)}
-          />
-
-          <Toggle
-            title="Show my activity"
-            description="Allow other people to see activity displayed on your public profile."
-            checked={settings.showActivity}
-            onChange={(value) => updateSetting("showActivity", value)}
-          />
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
-        <h2 className="font-semibold text-white">Posting preferences</h2>
-        <p className="mt-1 text-sm text-gray-400">
-          Manage your default preferences when sharing thoughts.
+      {saving && (
+        <p className="mt-3 text-xs text-muted">
+          Saving your changes...
         </p>
+      )}
 
-        <div className="mt-3 divide-y divide-[#2b2038]">
-          <Toggle
-            title="Anonymous posting by default"
-            description="Preselect anonymous identity when creating a post. You can still choose your identity for each individual post."
-            checked={settings.anonymousByDefault}
-            onChange={(value) => updateSetting("anonymousByDefault", value)}
-          />
+      {/* Information */}
+      <div className="mt-6 rounded-xl border border-purple-500/15 bg-purple-500/[0.05] p-4">
+        <div className="flex gap-3">
+          <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-purple-500" />
 
-          <Toggle
-            title="Allow comments by default"
-            description="Preselect the option that allows people to comment on your new posts."
-            checked={settings.allowComments}
-            onChange={(value) => updateSetting("allowComments", value)}
-          />
-        </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">
+              Your privacy matters
+            </h3>
 
-        <div className="mt-4 rounded-xl border border-purple-500/20 bg-purple-500/[0.06] p-4">
-          <div className="flex gap-3">
-            <span className="text-lg">🛡️</span>
-            <div>
-              <h3 className="text-sm font-semibold text-purple-200">
-                About anonymous posts
-              </h3>
-              <p className="mt-1 text-xs leading-5 text-gray-400">
-                Anonymous posting hides your public identity from other users.
-                It does not mean your activity is completely untraceable to
-                Tenderr's systems. Account and security data may still be
-                processed according to the privacy policy.
-              </p>
-            </div>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              Changes to your privacy settings may affect how your profile
+              and posts appear to other people across Tenderr.
+            </p>
           </div>
         </div>
-      </section>
-
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
-        <h2 className="font-semibold text-white">Interactions</h2>
-        <p className="mt-1 text-sm text-gray-400">
-          Choose how other users can interact with you.
-        </p>
-
-        <div className="mt-3 divide-y divide-[#2b2038]">
-          <Toggle
-            title="Allow mentions"
-            description="Allow other users to mention your username in their posts and comments."
-            checked={settings.allowMentions}
-            onChange={(value) => updateSetting("allowMentions", value)}
-          />
-        </div>
-      </section>
-
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          onClick={() => {
-            setSettings({
-              privateProfile: false,
-              anonymousByDefault: false,
-              allowComments: true,
-              showActivity: true,
-              allowMentions: true,
-            });
-            setSaved(false);
-          }}
-          className="rounded-xl border border-[#49345e] px-5 py-3 text-sm font-semibold text-gray-300 transition hover:bg-white/5"
-        >
-          Reset changes
-        </button>
-
-        <button
-          type="button"
-          onClick={handleSave}
-          className="rounded-xl bg-purple-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-purple-500"
-        >
-          Save preferences
-        </button>
       </div>
     </div>
   );

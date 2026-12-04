@@ -28,7 +28,7 @@ const initialNotifications: Notification[] = [
     type: "comment",
     name: "Michael James",
     username: "@michaelj",
-    message: "commented: \"I completely understand how you feel.\"",
+    message: 'commented: "I completely understand how you feel."',
     time: "20 minutes ago",
     unread: true,
   },
@@ -97,17 +97,19 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl text-foreground transition-colors duration-200">
       {/* Heading */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-purple-400">
+          <p className="text-sm font-medium text-purple-500">
             Stay connected
           </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">
+
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
             Notifications
           </h1>
-          <p className="mt-2 text-sm text-gray-400">
+
+          <p className="mt-2 text-sm text-muted">
             Keep up with what's happening around you.
           </p>
         </div>
@@ -115,7 +117,7 @@ export default function NotificationsPage() {
         {unreadCount > 0 && (
           <button
             onClick={markAllAsRead}
-            className="text-xs font-semibold text-purple-400 hover:text-purple-300"
+            className="text-xs font-semibold text-purple-500 transition hover:text-purple-400"
           >
             Mark all as read
           </button>
@@ -123,34 +125,36 @@ export default function NotificationsPage() {
       </div>
 
       {/* Summary */}
-      <div className="mt-7 flex items-center justify-between rounded-xl border border-[#2b2038] bg-[#15101e] p-4">
+      <div className="mt-7 flex items-center justify-between rounded-xl border border-theme bg-surface p-4">
         <div>
-          <p className="text-sm font-medium text-white">
+          <p className="text-sm font-medium text-foreground">
             Your activity
           </p>
-          <p className="mt-1 text-xs text-gray-500">
+
+          <p className="mt-1 text-xs text-muted">
             {unreadCount} unread notifications
           </p>
         </div>
 
-        <span className="flex h-10 min-w-10 items-center justify-center rounded-xl bg-purple-500/10 px-3 text-sm font-semibold text-purple-400">
+        <span className="flex h-10 min-w-10 items-center justify-center rounded-xl bg-purple-500/10 px-3 text-sm font-semibold text-purple-500">
           {unreadCount}
         </span>
       </div>
 
       {/* Filters */}
-      <div className="mt-7 flex gap-6 border-b border-white/[0.07]">
+      <div className="mt-7 flex gap-6 border-b border-theme">
         {filters.map((filter) => (
           <button
             key={filter}
             onClick={() => setActiveFilter(filter)}
             className={`relative pb-3 text-sm font-medium transition ${
               activeFilter === filter
-                ? "text-purple-400"
-                : "text-gray-500 hover:text-white"
+                ? "text-purple-500"
+                : "text-muted hover:text-foreground"
             }`}
           >
             {filter}
+
             {activeFilter === filter && (
               <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-purple-500" />
             )}
@@ -167,23 +171,23 @@ export default function NotificationsPage() {
               onClick={() => markAsRead(notification.id)}
               className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition hover:border-purple-500/30 ${
                 notification.unread
-                  ? "border-purple-500/15 bg-purple-500/[0.05]"
-                  : "border-transparent bg-[#15101e] hover:bg-[#1b1427]"
+                  ? "border-purple-500/20 bg-purple-500/[0.05]"
+                  : "border-theme bg-surface hover:bg-surface-elevated"
               }`}
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-lg text-purple-400">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-lg text-purple-500">
                 {icons[notification.type]}
               </span>
 
               <span className="min-w-0 flex-1">
-                <span className="block text-sm leading-6 text-gray-300">
-                  <strong className="font-semibold text-white">
+                <span className="block text-sm leading-6 text-foreground">
+                  <strong className="font-semibold text-foreground">
                     {notification.name}
                   </strong>{" "}
                   {notification.message}
                 </span>
 
-                <span className="mt-1 block text-xs text-gray-500">
+                <span className="mt-1 block text-xs text-muted">
                   {notification.username} · {notification.time}
                 </span>
               </span>
@@ -197,11 +201,12 @@ export default function NotificationsPage() {
             </button>
           ))
         ) : (
-          <div className="rounded-xl border border-[#2b2038] bg-[#15101e] px-5 py-14 text-center">
-            <p className="font-medium text-white">
+          <div className="rounded-xl border border-theme bg-surface px-5 py-14 text-center">
+            <p className="font-medium text-foreground">
               Nothing to see here yet
             </p>
-            <p className="mt-2 text-sm text-gray-500">
+
+            <p className="mt-2 text-sm text-muted">
               {activeFilter === "Unread"
                 ? "You're all caught up."
                 : "You don't have any mentions yet."}

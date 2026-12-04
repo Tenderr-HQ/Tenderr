@@ -3,6 +3,8 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: dark;
+
   --background: #0d0914;
   --surface: #15101e;
   --surface-elevated: #1d1629;
@@ -24,6 +26,42 @@
   --font-sans: "Inter", Arial, Helvetica, sans-serif;
 }
 
+/* Light theme */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f8f7fc;
+  --surface: #ffffff;
+  --surface-elevated: #f0ebf8;
+  --border: #e4dbea;
+
+  --foreground: #20152b;
+  --muted: #756982;
+
+  --primary: #9333ea;
+  --primary-hover: #7e22ce;
+  --primary-soft: rgba(147, 51, 234, 0.1);
+}
+
+/* System theme */
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    color-scheme: light;
+
+    --background: #f8f7fc;
+    --surface: #ffffff;
+    --surface-elevated: #f0ebf8;
+    --border: #e4dbea;
+
+    --foreground: #20152b;
+    --muted: #756982;
+
+    --primary: #9333ea;
+    --primary-hover: #7e22ce;
+    --primary-soft: rgba(147, 51, 234, 0.1);
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -32,13 +70,38 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Font sizes */
+html[data-font-size="small"] {
+  font-size: 13px;
+}
+
+html[data-font-size="medium"] {
+  font-size: 14px;
+}
+
+html[data-font-size="large"] {
+  font-size: 16px;
+}
+
+/* Reduced motion */
+html[data-reduce-motion="true"],
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
   font-family: "Inter", Arial, Helvetica, sans-serif;
-  font-size: 14px;
+  font-size: 1rem;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 button,
@@ -84,8 +147,28 @@ a {
   border-radius: 20px;
 }
 
-@media (max-width: 640px) {
-  body {
-    font-size: 14px;
-  }
+
+/* Theme-aware background utilities */
+.bg-background {
+  background-color: var(--background) !important;
+}
+
+.bg-surface {
+  background-color: var(--surface) !important;
+}
+
+.bg-surface-elevated {
+  background-color: var(--surface-elevated) !important;
+}
+
+.border-theme {
+  border-color: var(--border) !important;
+}
+
+.text-foreground {
+  color: var(--foreground) !important;
+}
+
+.text-muted {
+  color: var(--muted) !important;
 }

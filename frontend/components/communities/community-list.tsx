@@ -85,7 +85,7 @@ export default function CommunityList() {
       <div className="flex min-h-[300px] items-center justify-center">
         <Loader2
           size={28}
-          className="animate-spin text-purple-400"
+          className="animate-spin text-purple-500"
         />
       </div>
     );
@@ -93,8 +93,8 @@ export default function CommunityList() {
 
   if (error && communities.length === 0) {
     return (
-      <div className="rounded-2xl border border-white/[0.07] bg-[#15101f] px-6 py-12 text-center">
-        <p className="text-sm text-red-400">{error}</p>
+      <div className="rounded-2xl border border-theme bg-surface px-6 py-12 text-center">
+        <p className="text-sm text-red-500">{error}</p>
 
         <button
           type="button"
@@ -110,17 +110,17 @@ export default function CommunityList() {
 
   if (communities.length === 0) {
     return (
-      <div className="rounded-2xl border border-white/[0.07] bg-[#15101f] px-6 py-14 text-center">
+      <div className="rounded-2xl border border-theme bg-surface px-6 py-14 text-center">
         <Users
           size={32}
-          className="mx-auto text-white/30"
+          className="mx-auto text-muted"
         />
 
-        <h3 className="mt-4 text-base font-semibold text-white">
+        <h3 className="mt-4 text-base font-semibold text-foreground">
           No communities yet
         </h3>
 
-        <p className="mt-2 text-sm text-white/40">
+        <p className="mt-2 text-sm text-muted">
           Communities will appear here when they become available.
         </p>
       </div>
@@ -128,23 +128,25 @@ export default function CommunityList() {
   }
 
   return (
-    <div>
+    <div className="text-foreground transition-colors duration-200">
+      {/* Community heading */}
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-foreground">
             All communities
           </h2>
 
-          <p className="mt-1 text-sm text-white/40">
+          <p className="mt-1 text-sm text-muted">
             Discover spaces and connect with people.
           </p>
         </div>
 
-        <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-300">
+        <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-500">
           {communities.length} loaded
         </span>
       </div>
 
+      {/* Community cards */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         {communities.map((community) => (
           <CommunityCard
@@ -155,19 +157,21 @@ export default function CommunityList() {
         ))}
       </div>
 
+      {/* Error message */}
       {error && (
-        <p className="mt-5 text-center text-sm text-red-400">
+        <p className="mt-5 text-center text-sm text-red-500">
           {error}
         </p>
       )}
 
+      {/* Load more */}
       {nextPage && (
         <div className="mt-8 flex justify-center">
           <button
             type="button"
             onClick={loadMore}
             disabled={isLoadingMore}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-6 py-3 text-sm font-medium text-white transition hover:border-purple-500/40 hover:bg-purple-500/10 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-theme bg-surface px-6 py-3 text-sm font-medium text-foreground transition hover:border-purple-500/40 hover:bg-surface-elevated disabled:opacity-50"
           >
             {isLoadingMore && (
               <Loader2 size={16} className="animate-spin" />
@@ -178,8 +182,9 @@ export default function CommunityList() {
         </div>
       )}
 
+      {/* End of list */}
       {!nextPage && communities.length > 0 && (
-        <p className="mt-8 text-center text-xs text-white/30">
+        <p className="mt-8 text-center text-xs text-muted">
           You've reached the end of the communities.
         </p>
       )}

@@ -95,20 +95,20 @@ function CustomDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((previous) => !previous)}
-        className={`flex w-full items-center justify-between rounded-xl border bg-[#110c19] px-4 py-3.5 text-left text-sm transition-all duration-200 ${
+        className={`flex w-full items-center justify-between rounded-xl border bg-surface-elevated px-4 py-3.5 text-left text-sm transition-all duration-200 ${
           open
             ? "border-purple-500 ring-2 ring-purple-500/10"
-            : "border-[#352744] hover:border-purple-500/60"
+            : "border-theme hover:border-purple-500/60"
         }`}
       >
-        <span className={selectedOption ? "text-white" : "text-gray-500"}>
+        <span className={selectedOption ? "text-foreground" : "text-muted"}>
           {selectedOption?.label || placeholder}
         </span>
 
         <ChevronDown
           size={18}
-          className={`text-gray-400 transition-transform duration-200 ${
-            open ? "rotate-180 text-purple-400" : ""
+          className={`text-muted transition-transform duration-200 ${
+            open ? "rotate-180 text-purple-500" : ""
           }`}
         />
       </button>
@@ -116,7 +116,7 @@ function CustomDropdown({
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 top-[calc(100%+8px)] z-50 max-h-64 w-full overflow-y-auto rounded-xl border border-[#3b2a50] bg-[#1a1225] p-2 shadow-2xl shadow-black/40 animate-in fade-in slide-in-from-top-2 duration-200"
+          className="absolute left-0 top-[calc(100%+8px)] z-50 max-h-64 w-full overflow-y-auto rounded-xl border border-theme bg-surface-elevated p-2 shadow-2xl shadow-black/20 animate-in fade-in slide-in-from-top-2 duration-200"
         >
           {options.map((option) => {
             const selected = value === option.value;
@@ -133,8 +133,8 @@ function CustomDropdown({
                 }}
                 className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors ${
                   selected
-                    ? "bg-purple-600/15 text-purple-300"
-                    : "text-gray-300 hover:bg-purple-500/10 hover:text-white"
+                    ? "bg-purple-500/10 text-purple-500"
+                    : "text-foreground hover:bg-purple-500/10 hover:text-purple-500"
                 }`}
               >
                 <span className="min-w-0">
@@ -143,7 +143,7 @@ function CustomDropdown({
                   </span>
 
                   {option.description && (
-                    <span className="mt-1 block text-xs text-gray-500">
+                    <span className="mt-1 block text-xs text-muted">
                       {option.description}
                     </span>
                   )}
@@ -152,7 +152,7 @@ function CustomDropdown({
                 {selected && (
                   <Check
                     size={17}
-                    className="shrink-0 text-purple-400"
+                    className="shrink-0 text-purple-500"
                   />
                 )}
               </button>
@@ -244,18 +244,18 @@ export default function CreatePostPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-7">
+    <div className="mx-auto max-w-3xl space-y-7 text-foreground transition-colors duration-200">
       {/* Page heading */}
       <div>
         <Link
           href="/home"
-          className="mb-5 inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-white"
+          className="mb-5 inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
         >
           ← Back to feed
         </Link>
 
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-white sm:text-3xl">
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
             Create a post
           </h1>
 
@@ -263,13 +263,13 @@ export default function CreatePostPage() {
             <button
               type="button"
               aria-label="Information about creating a post"
-              className="flex items-center justify-center rounded-full text-gray-500 transition hover:text-purple-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+              className="flex items-center justify-center rounded-full text-muted transition hover:text-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
             >
               <Info size={19} />
             </button>
 
-            <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-3 w-64 -translate-x-1/2 rounded-xl border border-[#49335d] bg-[#1a1225] p-4 text-left text-xs leading-6 text-gray-300 opacity-0 shadow-xl shadow-black/30 transition-all duration-200 group-hover:opacity-100 group-focus-within:opacity-100 sm:left-0 sm:translate-x-0">
-              <p className="mb-1 font-semibold text-purple-300">
+            <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-3 w-64 -translate-x-1/2 rounded-xl border border-theme bg-surface-elevated p-4 text-left text-xs leading-6 text-foreground opacity-0 shadow-xl shadow-black/20 transition-all duration-200 group-hover:opacity-100 group-focus-within:opacity-100 sm:left-0 sm:translate-x-0">
+              <p className="mb-1 font-semibold text-purple-500">
                 About creating posts
               </p>
 
@@ -277,12 +277,12 @@ export default function CreatePostPage() {
               Choose a category and tell the community what you need.
               You can publish using your profile or choose to remain anonymous.
 
-              <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-l border-t border-[#49335d] bg-[#1a1225] sm:left-2 sm:translate-x-0" />
+              <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-l border-t border-theme bg-surface-elevated sm:left-2 sm:translate-x-0" />
             </div>
           </div>
         </div>
 
-        <p className="mt-2 text-sm leading-6 text-gray-400">
+        <p className="mt-2 text-sm leading-6 text-muted">
           Share what's on your mind. Your voice matters.
         </p>
       </div>
@@ -291,7 +291,7 @@ export default function CreatePostPage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-400"
+          className="rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-500"
         >
           {success}
         </div>
@@ -299,16 +299,16 @@ export default function CreatePostPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7"
+        className="space-y-6 rounded-2xl border border-theme bg-surface p-5 sm:p-7"
       >
         {/* Post identity */}
         <div className="w-full space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-white">
+            <label className="block text-sm font-semibold text-foreground">
               Post as
             </label>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted">
               Choose how others will see your identity.
             </p>
           </div>
@@ -322,26 +322,26 @@ export default function CreatePostPage() {
             }
           />
 
-          <p className="text-xs leading-5 text-gray-500">
+          <p className="text-xs leading-5 text-muted">
             {anonymous
               ? "Your public profile identity will not be displayed with this post."
               : "Your public profile will be displayed as the author of this post."}
           </p>
         </div>
 
-        <div className="border-t border-[#2b2038]" />
+        <div className="border-t border-theme" />
 
         {/* Post content */}
         <div className="space-y-3">
           <div>
             <label
               htmlFor="post-content"
-              className="block text-sm font-semibold text-white"
+              className="block text-sm font-semibold text-foreground"
             >
               What's on your mind?
             </label>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted">
               Express yourself. Someone might need to hear your story.
             </p>
           </div>
@@ -353,15 +353,15 @@ export default function CreatePostPage() {
             placeholder="Start writing your thoughts..."
             rows={7}
             maxLength={maxCharacters}
-            className="w-full resize-y rounded-xl border border-[#352744] bg-[#110c19] px-4 py-4 text-sm leading-7 text-white outline-none transition placeholder:text-gray-600 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/10"
+            className="w-full resize-y rounded-xl border border-theme bg-surface-elevated px-4 py-4 text-sm leading-7 text-foreground outline-none transition placeholder:text-muted focus:border-purple-500 focus:ring-2 focus:ring-purple-500/10"
           />
 
           <div className="flex justify-end">
             <span
               className={`text-xs ${
                 content.length >= maxCharacters
-                  ? "text-red-400"
-                  : "text-gray-500"
+                  ? "text-red-500"
+                  : "text-muted"
               }`}
             >
               {content.length}/{maxCharacters}
@@ -372,11 +372,11 @@ export default function CreatePostPage() {
         {/* Category */}
         <div className="space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-white">
+            <label className="block text-sm font-semibold text-foreground">
               Choose a category
             </label>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted">
               Help people discover your post.
             </p>
           </div>
@@ -394,11 +394,11 @@ export default function CreatePostPage() {
         {/* Intent */}
         <div className="space-y-3">
           <div>
-            <label className="block text-sm font-semibold text-white">
+            <label className="block text-sm font-semibold text-foreground">
               What do you need right now?
             </label>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted">
               Let people understand how they can support you.
             </p>
           </div>
@@ -413,16 +413,16 @@ export default function CreatePostPage() {
           />
         </div>
 
-        <div className="border-t border-[#2b2038]" />
+        <div className="border-t border-theme" />
 
         {/* Allow comments */}
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-white">
+            <p className="text-sm font-semibold text-foreground">
               Allow comments
             </p>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted">
               Let people respond to your post.
             </p>
           </div>
@@ -436,7 +436,7 @@ export default function CreatePostPage() {
               setAllowComments((previous) => !previous)
             }
             className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-              allowComments ? "bg-purple-600" : "bg-gray-700"
+              allowComments ? "bg-purple-600" : "bg-gray-500"
             }`}
           >
             <span
@@ -451,7 +451,7 @@ export default function CreatePostPage() {
         {error && (
           <p
             role="alert"
-            className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400"
+            className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500"
           >
             {error}
           </p>
@@ -461,7 +461,7 @@ export default function CreatePostPage() {
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <Link
             href="/home"
-            className="flex items-center justify-center rounded-xl border border-[#352744] px-6 py-3 text-sm font-semibold text-gray-400 transition hover:bg-white/5 hover:text-white"
+            className="flex items-center justify-center rounded-xl border border-theme px-6 py-3 text-sm font-semibold text-muted transition hover:bg-surface-elevated hover:text-foreground"
           >
             Cancel
           </Link>
@@ -479,8 +479,8 @@ export default function CreatePostPage() {
 
       {/* Privacy note */}
       <div className="rounded-xl border border-purple-500/15 bg-purple-500/5 p-4">
-        <p className="text-xs leading-6 text-gray-400">
-          <span className="font-semibold text-purple-300">
+        <p className="text-xs leading-6 text-muted">
+          <span className="font-semibold text-purple-500">
             Your privacy matters.
           </span>{" "}
           Choosing Anonymous hides your public identity on the post.

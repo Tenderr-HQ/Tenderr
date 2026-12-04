@@ -1,75 +1,127 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import {
+  createComment,
+  getComments,
+  getPost,
+  toggleReaction,
+  toggleSavePost,
+} from "@/lib/api/posts";
+import type { CommentDto, PostDto } from "@/lib/api/types";
 
-type Comment = {
-  id: number;
-  author: string;
-  username: string;
-  content: string;
-  time: string;
-  anonymous: boolean;
-};
+function formatDate(date: string) {
+  const value = new Date(date);
 
-const initialComments: Comment[] = [
-  {
-    id: 1,
-    author: "Sarah Johnson",
-    username: "@sarahj",
-    content:
-      "I completely understand this feeling. Sometimes having someone who listens without judging makes a huge difference.",
-    time: "2 hours ago",
-    anonymous: false,
-  },
-  {
-    id: 2,
-    author: "Anonymous",
-    username: "",
-    content:
-      "I went through something similar. Give yourself time. You don't have to figure everything out today.",
-    time: "1 hour ago",
-    anonymous: true,
-  },
-  {
-    id: 3,
-    author: "David",
-    username: "@davidwrites",
-    content:
-      "Thank you for sharing this. I hope things get better for you.",
-    time: "30 minutes ago",
-    anonymous: false,
-  },
-];
+  if (Number.isNaN(value.getTime())) return "";
 
-const demoPost = {
-  author: "Anonymous",
-  username: "",
-  category: "Mental Wellbeing",
-  time: "3 hours ago",
-  content:
-    "Sometimes I feel like I'm doing everything right, but somehow nothing seems to be working out. I keep showing up every day, smiling and pretending everything is fine, but deep down I'm exhausted. I wish I had someone I could talk to without feeling like I'm being judged.",
-  likes: 128,
-  comments: 24,
+  return value.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+const categoryLabels: Record<string, string> = {
+  love: "Love",
+  life: "Life",
+  mental_health: "Mental Health",
+  family: "Family",
 };
 
 export default function PostDetailsPage() {
-  const params = useParams();
+  const params = useParams<{ id: string }>();
   const router = useRouter();
   const postId = params.id;
 
-  const [liked, setLiked] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [comments, setComments] = useState(initialComments);
+  const [post, setPost] = useState<PostDto | null>(null);
+  const [comments, setComments] = useState<CommentDto[]>([]);
   const [commentText, setCommentText] = useState("");
   const [anonymous, setAnonymous] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [reactionLoading, setReactionLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState("");
+  const [pageError, setPageError] = useState("");
   const [showShareNotice, setShowShareNotice] = useState(false);
 
-  const handleComment = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const loadPost = useCallback(async () => {
+    if (!postId) return;
+
+    try {
+      setLoading(true);
+      setPageError("");
+
+      const result = await getPost(postId);
+      setPost(result);
+    } catch {
+      setPageError("We couldn't load this post. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [postId]);
+
+  const loadComments = useCallback(async () => {
+    if (!postId) return;
+
+    try {
+      setCommentsLoading(true);
+
+      const result = await getComments(postId);
+      setComments(result.results);
+    } catch {
+      setError("We couldn't load the comments. Please refresh the page.");
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, [postId]);
+
+  useEffect(() => {
+    loadPost();
+    loadComments();
+  }, [loadPost, loadComments]);
+
+  const handleReaction = async () => {
+    if (!post || reactionLoading) return;
+
+    setReactionLoading(true);
+
+    try {
+      await toggleReaction(post.id, "love");
+      await loadPost();
+    } catch {
+      setError("We couldn't update your reaction. Please try again.");
+    } finally {
+      setReactionLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!post || saving) return;
+
+    setSaving(true);
+
+    try {
+      const result = await toggleSavePost(post.id);
+
+      setPost((current) =>
+        current ? { ...current, is_saved: result.saved } : current
+      );
+    } catch {
+      setError("We couldn't update your saved posts. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleComment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setError("");
 
     if (!commentText.trim()) {
@@ -77,18 +129,23 @@ export default function PostDetailsPage() {
       return;
     }
 
-    const newComment: Comment = {
-      id: Date.now(),
-      author: anonymous ? "Anonymous" : "You",
-      username: anonymous ? "" : "@yourusername",
-      content: commentText.trim(),
-      time: "Just now",
-      anonymous,
-    };
+    if (!post || !post.allow_comments) return;
 
-    // Demo only: connect this to your Django comments endpoint.
-    setComments((previous) => [...previous, newComment]);
-    setCommentText("");
+    try {
+      setSubmitting(true);
+
+      await createComment(post.id, {
+        content: commentText.trim(),
+        is_anonymous: anonymous,
+      });
+
+      setCommentText("");
+      await Promise.all([loadComments(), loadPost()]);
+    } catch {
+      setError("Your comment couldn't be posted. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleShare = async () => {
@@ -104,79 +161,131 @@ export default function PostDetailsPage() {
       } else {
         await navigator.clipboard.writeText(url);
         setShowShareNotice(true);
-        setTimeout(() => setShowShareNotice(false), 2500);
+        window.setTimeout(() => setShowShareNotice(false), 2500);
       }
     } catch {
       // Sharing was cancelled or unavailable.
     }
   };
 
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-3xl py-20 text-center text-muted">
+        Loading conversation...
+      </div>
+    );
+  }
+
+  if (pageError || !post) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
+        <p className="text-sm text-red-400">
+          {pageError || "This post could not be found."}
+        </p>
+
+        <button
+          onClick={() => loadPost()}
+          className="rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white hover:bg-purple-500"
+        >
+          Try again
+        </button>
+
+        <div>
+          <button
+            onClick={() => router.back()}
+            className="text-sm text-muted hover:text-foreground"
+          >
+            Go back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const hasReacted = post.reactions.mine.includes("love");
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <button
         onClick={() => router.back()}
-        className="inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
+        className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
       >
         <span>←</span> Back
       </button>
 
       {/* Post */}
-      <article className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
+      <article className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-lg">
-              👤
+              {post.author_info.type === "anonymous" ? "?" : "👤"}
             </div>
 
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white">
-                {demoPost.author}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                {demoPost.time}
+              {post.author_info.clickable && post.author_info.username ? (
+                <Link
+                  href={`/profile/${post.author_info.username}`}
+                  className="text-sm font-semibold text-foreground hover:text-purple-400"
+                >
+                  {post.author_info.display}
+                </Link>
+              ) : (
+                <p className="text-sm font-semibold text-foreground">
+                  {post.author_info.display}
+                </p>
+              )}
+
+              <p className="mt-1 text-xs text-muted">
+                {formatDate(post.created_at)}
               </p>
             </div>
           </div>
 
-          <span className="rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-300">
-            {demoPost.category}
+          <span className="rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-400">
+            {categoryLabels[post.category] || post.category}
           </span>
         </div>
 
-        <p className="mt-6 whitespace-pre-wrap text-sm leading-8 text-gray-200 sm:text-base">
-          {demoPost.content}
+        <p className="mt-6 whitespace-pre-wrap text-sm leading-8 text-foreground sm:text-base">
+          {post.content}
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#2b2038] pb-5 text-xs text-gray-500">
-          <span>{demoPost.likes + (liked ? 1 : 0)} people found this meaningful</span>
-          <span>{comments.length} comments shown</span>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-theme pb-5 text-xs text-muted">
+          <span>
+            {post.reactions.love} people found this meaningful
+          </span>
+          <span>
+            {post.comments_count ?? comments.length} comments
+          </span>
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-4">
           <button
-            onClick={() => setLiked(!liked)}
-            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition hover:bg-white/5 ${
-              liked ? "text-purple-400" : "text-gray-400"
+            onClick={handleReaction}
+            disabled={reactionLoading}
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition hover:bg-purple-500/10 disabled:opacity-50 ${
+              hasReacted ? "text-purple-400" : "text-muted"
             }`}
           >
-            <span>{liked ? "♥" : "♡"}</span>
-            <span>{liked ? "Liked" : "Like"}</span>
+            <span>{hasReacted ? "♥" : "♡"}</span>
+            <span>{hasReacted ? "Liked" : "Like"}</span>
           </button>
 
           <button
             onClick={handleShare}
-            className="rounded-lg px-3 py-2 text-sm text-gray-400 transition hover:bg-white/5 hover:text-white"
+            className="rounded-lg px-3 py-2 text-sm text-muted transition hover:bg-purple-500/10 hover:text-foreground"
           >
             ↗ Share
           </button>
 
           <button
-            onClick={() => setSaved(!saved)}
-            className={`rounded-lg px-3 py-2 text-sm transition hover:bg-white/5 ${
-              saved ? "text-purple-400" : "text-gray-400"
+            onClick={handleSave}
+            disabled={saving}
+            className={`rounded-lg px-3 py-2 text-sm transition hover:bg-purple-500/10 disabled:opacity-50 ${
+              post.is_saved ? "text-purple-400" : "text-muted"
             }`}
           >
-            {saved ? "★ Saved" : "☆ Save"}
+            {post.is_saved ? "★ Saved" : "☆ Save"}
           </button>
         </div>
 
@@ -188,105 +297,135 @@ export default function PostDetailsPage() {
       </article>
 
       {/* Comments */}
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
+      <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-white">Comments</h2>
-            <p className="mt-1 text-xs text-gray-500">
+            <h2 className="text-lg font-bold text-foreground">Comments</h2>
+            <p className="mt-1 text-xs text-muted">
               Join the conversation.
             </p>
           </div>
 
-          <span className="rounded-lg bg-[#1d1629] px-3 py-2 text-xs text-gray-400">
-            {comments.length} comments
+          <span className="rounded-lg bg-surface-elevated px-3 py-2 text-xs text-muted">
+            {post.comments_count ?? comments.length} comments
           </span>
         </div>
 
-        <form onSubmit={handleComment} className="mt-6">
-          <div className="rounded-xl border border-[#352744] bg-[#1d1629] p-4">
-            <textarea
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Share your thoughts..."
-              rows={4}
-              maxLength={1000}
-              className="w-full resize-none bg-transparent text-sm leading-6 text-white outline-none placeholder:text-gray-600"
-            />
+        {post.allow_comments ? (
+          <form onSubmit={handleComment} className="mt-6">
+            <div className="rounded-xl border border-theme bg-surface-elevated p-4">
+              <textarea
+                value={commentText}
+                onChange={(event) => setCommentText(event.target.value)}
+                placeholder="Share your thoughts..."
+                rows={4}
+                maxLength={1000}
+                className="w-full resize-none bg-transparent text-sm leading-6 text-foreground outline-none placeholder:text-muted"
+              />
 
-            <div className="mt-3 flex flex-col gap-3 border-t border-[#352744] pt-3 sm:flex-row sm:items-center sm:justify-between">
-              <label className="flex items-center gap-2 text-xs text-gray-400">
-                <input
-                  type="checkbox"
-                  checked={anonymous}
-                  onChange={(e) => setAnonymous(e.target.checked)}
-                  className="accent-purple-500"
-                />
-                Comment anonymously
-              </label>
+              <div className="mt-3 flex flex-col gap-3 border-t border-theme pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <label className="flex items-center gap-2 text-xs text-muted">
+                  <input
+                    type="checkbox"
+                    checked={anonymous}
+                    onChange={(event) => setAnonymous(event.target.checked)}
+                    className="accent-purple-500"
+                  />
+                  Comment anonymously
+                </label>
 
-              <span className="text-xs text-gray-500">
-                {commentText.length}/1000
-              </span>
+                <span className="text-xs text-muted">
+                  {commentText.length}/1000
+                </span>
+              </div>
             </div>
+
+            {error && (
+              <p role="alert" className="mt-2 text-xs text-red-400">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-4 w-full rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              {submitting ? "Posting..." : "Post comment"}
+            </button>
+          </form>
+        ) : (
+          <div className="mt-6 rounded-xl border border-theme bg-surface-elevated p-4 text-sm text-muted">
+            Comments have been turned off for this post.
           </div>
+        )}
 
-          {error && (
-            <p role="alert" className="mt-2 text-xs text-red-400">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="mt-4 w-full rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-500 sm:w-auto"
-          >
-            Post comment
-          </button>
-        </form>
-
-        <div className="mt-8 space-y-6">
-          {comments.map((comment) => (
-            <article key={comment.id} className="flex gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2b2038] text-sm text-purple-300">
-                {comment.anonymous
-                  ? "?"
-                  : comment.author.charAt(0).toUpperCase()}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-white">
-                    {comment.author}
-                  </p>
-
-                  {comment.username && (
-                    <span className="text-xs text-gray-500">
-                      {comment.username}
-                    </span>
-                  )}
-
-                  <span className="text-xs text-gray-600">
-                    · {comment.time}
-                  </span>
-                </div>
-
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-gray-400">
-                  {comment.content}
-                </p>
-
-                <button className="mt-3 text-xs font-medium text-gray-500 transition hover:text-purple-400">
-                  Reply
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-
-        {comments.length === 0 && (
-          <p className="py-10 text-center text-sm text-gray-500">
-            No comments yet. Be the first to join the conversation.
+        {error && !post.allow_comments && (
+          <p role="alert" className="mt-3 text-xs text-red-400">
+            {error}
           </p>
         )}
+
+        <div className="mt-8 space-y-6">
+          {commentsLoading ? (
+            <p className="py-6 text-center text-sm text-muted">
+              Loading comments...
+            </p>
+          ) : comments.length > 0 ? (
+            comments.map((comment) => (
+              <article key={comment.id} className="flex gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-sm text-purple-400">
+                  {comment.author_info.type === "anonymous"
+                    ? "?"
+                    : comment.author_info.display.charAt(0).toUpperCase()}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {comment.author_info.clickable &&
+                    comment.author_info.username ? (
+                      <Link
+                        href={`/profile/${comment.author_info.username}`}
+                        className="text-sm font-semibold text-foreground hover:text-purple-400"
+                      >
+                        {comment.author_info.display}
+                      </Link>
+                    ) : (
+                      <p className="text-sm font-semibold text-foreground">
+                        {comment.author_info.display}
+                      </p>
+                    )}
+
+                    {comment.is_op && (
+                      <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] text-purple-400">
+                        Original poster
+                      </span>
+                    )}
+
+                    <span className="text-xs text-muted">
+                      · {formatDate(comment.created_at)}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-muted">
+                    {comment.content}
+                  </p>
+
+                  {comment.replies_count > 0 && (
+                    <p className="mt-2 text-xs text-muted">
+                      {comment.replies_count}{" "}
+                      {comment.replies_count === 1 ? "reply" : "replies"}
+                    </p>
+                  )}
+                </div>
+              </article>
+            ))
+          ) : (
+            <p className="py-10 text-center text-sm text-muted">
+              No comments yet. Be the first to join the conversation.
+            </p>
+          )}
+        </div>
       </section>
 
       <div className="pb-4 text-center">

@@ -113,21 +113,20 @@ export default function HomePage() {
   }, [activeTab]);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-
+    <div className="mx-auto max-w-3xl space-y-5 text-foreground transition-colors duration-200">
       {/* Page heading */}
       <div>
-        <h1 className="text-2xl font-bold text-white">
+        <h1 className="text-2xl font-bold text-foreground">
           Your Feed
         </h1>
 
-        <p className="mt-2 text-sm text-gray-400">
+        <p className="mt-2 text-sm text-muted">
           Discover conversations and share what's on your mind.
         </p>
       </div>
 
       {/* Feed Tabs */}
-      <div className="border-b border-white/10">
+      <div className="border-b border-theme">
         <div
           className="flex items-center gap-6 overflow-x-auto"
           role="tablist"
@@ -142,8 +141,8 @@ export default function HomePage() {
               onClick={() => setActiveTab(tab)}
               className={`relative shrink-0 pb-3 text-sm font-medium transition-colors ${
                 activeTab === tab
-                  ? "text-purple-400"
-                  : "text-gray-500 hover:text-gray-200"
+                  ? "text-purple-500"
+                  : "text-muted hover:text-foreground"
               }`}
             >
               {FEED_TAB_LABELS[tab]}
@@ -158,26 +157,26 @@ export default function HomePage() {
 
       {/* Loading state */}
       {isLoading && (
-        <div className="py-10 text-center text-gray-400">
+        <div className="py-10 text-center text-muted">
           Loading posts...
         </div>
       )}
 
       {/* Error state */}
       {!isLoading && error && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
+        <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
           {error}
         </div>
       )}
 
       {/* Empty state */}
       {!isLoading && !error && posts.length === 0 && (
-        <div className="rounded-lg border border-white/10 bg-white/5 p-8 text-center">
-          <p className="font-medium text-white">
+        <div className="rounded-lg border border-theme bg-surface p-8 text-center">
+          <p className="font-medium text-foreground">
             No posts yet
           </p>
 
-          <p className="mt-2 text-sm text-gray-400">
+          <p className="mt-2 text-sm text-muted">
             There are no posts available in this feed right now.
           </p>
         </div>

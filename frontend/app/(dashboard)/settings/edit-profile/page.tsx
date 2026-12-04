@@ -210,42 +210,42 @@ export default function EditProfilePage() {
     return (
       <div className="mx-auto max-w-3xl">
         <div className="animate-pulse space-y-6">
-          <div className="h-8 w-48 rounded-lg bg-[#2b2038]" />
-          <div className="h-4 w-72 rounded-lg bg-[#2b2038]" />
+          <div className="h-8 w-48 rounded-lg bg-surface-elevated" />
+          <div className="h-4 w-72 rounded-lg bg-surface-elevated" />
 
-          <div className="h-40 rounded-2xl bg-[#15101e]" />
-          <div className="h-96 rounded-2xl bg-[#15101e]" />
+          <div className="h-40 rounded-2xl bg-surface" />
+          <div className="h-96 rounded-2xl bg-surface" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl text-foreground transition-colors duration-200">
       {/* Heading */}
       <div>
-        <p className="text-sm font-medium text-purple-400">
+        <p className="text-sm font-medium text-purple-500">
           Personal information
         </p>
 
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
           Edit Profile
         </h1>
 
-        <p className="mt-2 text-sm text-gray-400">
+        <p className="mt-2 text-sm text-muted">
           Keep your profile up to date so people can get to know you.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-6">
         {/* Profile picture */}
-        <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
-          <h2 className="text-base font-semibold text-white">
+        <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
+          <h2 className="text-base font-semibold text-foreground">
             Profile picture
           </h2>
 
           <div className="mt-5 flex flex-wrap items-center gap-5">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#49345e] bg-purple-600 text-2xl font-bold text-white">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-purple-500/30 bg-purple-600 text-2xl font-bold text-white">
               {avatar ? (
                 <img
                   src={avatar}
@@ -262,12 +262,12 @@ export default function EditProfilePage() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={saving}
-                className="rounded-xl border border-[#49345e] px-4 py-2.5 text-sm font-semibold text-purple-300 transition hover:bg-purple-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl border border-purple-500/30 px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Upload photo
               </button>
 
-              <p className="mt-2 text-xs text-gray-500">
+              <p className="mt-2 text-xs text-muted">
                 JPG, PNG or WebP. Maximum size 5MB.
               </p>
 
@@ -284,8 +284,8 @@ export default function EditProfilePage() {
         </section>
 
         {/* Personal details */}
-        <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
-          <h2 className="text-base font-semibold text-white">
+        <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
+          <h2 className="text-base font-semibold text-foreground">
             Personal information
           </h2>
 
@@ -294,7 +294,7 @@ export default function EditProfilePage() {
             <div>
               <label
                 htmlFor="name"
-                className="text-sm font-medium text-gray-200"
+                className="text-sm font-medium text-foreground"
               >
                 Display name
               </label>
@@ -306,7 +306,7 @@ export default function EditProfilePage() {
                 maxLength={60}
                 required
                 disabled={saving}
-                className="mt-2 w-full rounded-xl border border-[#352744] bg-[#110c19] px-4 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-purple-500 disabled:opacity-50"
+                className="mt-2 w-full rounded-xl border border-theme bg-surface-elevated px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted focus:border-purple-500 disabled:opacity-50"
                 placeholder="Enter your display name"
               />
             </div>
@@ -315,13 +315,13 @@ export default function EditProfilePage() {
             <div>
               <label
                 htmlFor="username"
-                className="text-sm font-medium text-gray-200"
+                className="text-sm font-medium text-foreground"
               >
                 Username
               </label>
 
-              <div className="mt-2 flex items-center rounded-xl border border-[#352744] bg-[#110c19] focus-within:border-purple-500">
-                <span className="pl-4 text-sm text-gray-500">@</span>
+              <div className="mt-2 flex items-center rounded-xl border border-theme bg-surface-elevated focus-within:border-purple-500">
+                <span className="pl-4 text-sm text-muted">@</span>
 
                 <input
                   id="username"
@@ -336,12 +336,12 @@ export default function EditProfilePage() {
                   maxLength={30}
                   required
                   disabled={saving}
-                  className="w-full bg-transparent px-2 py-3 text-sm text-white outline-none disabled:opacity-50"
+                  className="w-full bg-transparent px-2 py-3 text-sm text-foreground outline-none placeholder:text-muted disabled:opacity-50"
                   placeholder="yourusername"
                 />
               </div>
 
-              <p className="mt-2 text-xs text-gray-500">
+              <p className="mt-2 text-xs text-muted">
                 Use letters, numbers and underscores. At least 3 characters.
               </p>
             </div>
@@ -351,12 +351,12 @@ export default function EditProfilePage() {
               <div className="flex items-center justify-between gap-3">
                 <label
                   htmlFor="bio"
-                  className="text-sm font-medium text-gray-200"
+                  className="text-sm font-medium text-foreground"
                 >
                   Bio
                 </label>
 
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-muted">
                   {bio.length}/160
                 </span>
               </div>
@@ -368,7 +368,7 @@ export default function EditProfilePage() {
                 maxLength={160}
                 rows={4}
                 disabled={saving}
-                className="mt-2 w-full resize-y rounded-xl border border-[#352744] bg-[#110c19] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-gray-600 focus:border-purple-500 disabled:opacity-50"
+                className="mt-2 w-full resize-y rounded-xl border border-theme bg-surface-elevated px-4 py-3 text-sm leading-6 text-foreground outline-none placeholder:text-muted focus:border-purple-500 disabled:opacity-50"
                 placeholder="Tell people a little about yourself..."
               />
             </div>
@@ -376,12 +376,12 @@ export default function EditProfilePage() {
         </section>
 
         {/* Privacy note */}
-        <div className="rounded-xl border border-purple-500/15 bg-purple-500/[0.06] p-4">
-          <p className="text-sm font-medium text-purple-300">
+        <div className="rounded-xl border border-purple-500/20 bg-purple-500/[0.06] p-4">
+          <p className="text-sm font-medium text-purple-500">
             A note about your profile
           </p>
 
-          <p className="mt-2 text-xs leading-6 text-gray-400">
+          <p className="mt-2 text-xs leading-6 text-muted">
             Your profile information is separate from your anonymous posts.
             Changing your display name does not change the identity settings
             of posts you've already published.
@@ -395,8 +395,8 @@ export default function EditProfilePage() {
             aria-live="polite"
             className={`rounded-xl border px-4 py-3 text-sm ${
               messageType === "success"
-                ? "border-green-500/20 bg-green-500/10 text-green-300"
-                : "border-red-500/20 bg-red-500/10 text-red-300"
+                ? "border-green-500/20 bg-green-500/10 text-green-600 dark:text-green-300"
+                : "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-300"
             }`}
           >
             {message}
@@ -409,7 +409,7 @@ export default function EditProfilePage() {
             type="button"
             onClick={() => window.history.back()}
             disabled={saving}
-            className="rounded-xl border border-[#49345e] px-6 py-3 text-sm font-semibold text-gray-300 transition hover:bg-white/[0.04] disabled:opacity-50"
+            className="rounded-xl border border-theme px-6 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-elevated disabled:opacity-50"
           >
             Cancel
           </button>

@@ -21,7 +21,7 @@ export default function DashboardLayout({
   };
 
   return (
-    <div className="min-h-screen bg-[#0d0914]">
+    <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
       {/* Left sidebar */}
       <Sidebar
         collapsed={sidebarCollapsed}
@@ -36,7 +36,7 @@ export default function DashboardLayout({
       >
         <div className="flex min-h-screen">
           {/* Main content */}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 bg-background">
             <Header />
 
             <main
@@ -49,7 +49,7 @@ export default function DashboardLayout({
           </div>
 
           {/* Right Explore section */}
-          <aside className="hidden w-[400px] shrink-0 border-l border-white/[0.07] xl:block">
+          <aside className="hidden w-[400px] shrink-0 border-l border-theme bg-background xl:block">
             <div className="sticky top-0 h-screen overflow-y-auto">
               <ExplorePanel />
             </div>

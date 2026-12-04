@@ -56,7 +56,7 @@ export default function CommunityCard({
   };
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#15101f] transition hover:border-purple-500/30">
+    <article className="overflow-hidden rounded-2xl border border-theme bg-surface transition-colors duration-200 hover:border-purple-500/30">
       {/* Community banner */}
       <Link
         href={`/communities/${community.slug}`}
@@ -86,17 +86,17 @@ export default function CommunityCard({
           href={`/communities/${community.slug}`}
           className="inline-block"
         >
-          <h3 className="text-base font-semibold text-white transition hover:text-purple-300">
+          <h3 className="text-base font-semibold text-foreground transition hover:text-purple-500">
             {community.name}
           </h3>
         </Link>
 
-        <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-white/50">
+        <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-muted">
           {community.description}
         </p>
 
         {/* Community statistics */}
-        <div className="mt-4 flex items-center gap-5 text-xs text-white/40">
+        <div className="mt-4 flex items-center gap-5 text-xs text-muted">
           <span className="flex items-center gap-1.5">
             <Users size={15} />
             {memberCount.toLocaleString()} members
@@ -116,7 +116,7 @@ export default function CommunityCard({
             disabled={isLoading}
             className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
               isMember
-                ? "border border-white/10 bg-white/[0.05] text-white/75 hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-300"
+                ? "border border-theme bg-surface-elevated text-foreground hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-500"
                 : "bg-purple-600 text-white hover:bg-purple-500"
             }`}
           >
@@ -132,7 +132,7 @@ export default function CommunityCard({
           </button>
 
           {error && (
-            <p className="mt-2 text-center text-xs text-red-400">
+            <p className="mt-2 text-center text-xs text-red-500">
               {error}
             </p>
           )}

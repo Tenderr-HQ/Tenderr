@@ -27,53 +27,54 @@ export default function AccountSecurityPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto max-w-4xl space-y-8 text-foreground transition-colors duration-200">
+      {/* Heading */}
       <div>
         <Link
           href="/settings"
-          className="mb-4 inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
+          className="mb-4 inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
         >
           <span>←</span> Back to settings
         </Link>
 
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">
+        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
           Account security
         </h1>
 
-        <p className="mt-2 text-sm text-gray-400">
+        <p className="mt-2 text-sm text-muted">
           Manage your account details and keep your Tenderr account secure.
         </p>
       </div>
 
       {showNotice && (
-        <div className="rounded-xl border border-purple-500/20 bg-purple-500/10 p-4 text-sm text-purple-200">
+        <div className="rounded-xl border border-purple-500/20 bg-purple-500/10 p-4 text-sm text-purple-600 dark:text-purple-300">
           Your email was updated in this demo. Connect the verification
           endpoint before using this in production.
         </div>
       )}
 
       {/* Email address */}
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
+      <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-foreground">
               Email address
             </h2>
-            <p className="mt-1 text-sm text-gray-400">
+            <p className="mt-1 text-sm text-muted">
               Your email is used for account access and important updates.
             </p>
           </div>
 
-          <span className="w-fit rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
+          <span className="w-fit rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-600 dark:text-amber-300">
             Verification not connected
           </span>
         </div>
 
-        <div className="mt-6 rounded-xl border border-[#352744] bg-[#1d1629] p-4">
-          <p className="text-xs text-gray-500">Current email address</p>
+        <div className="mt-6 rounded-xl border border-theme bg-surface-elevated p-4">
+          <p className="text-xs text-muted">Current email address</p>
 
           <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="break-all text-sm font-medium text-white">
+            <p className="break-all text-sm font-medium text-foreground">
               {email}
             </p>
 
@@ -82,7 +83,7 @@ export default function AccountSecurityPage() {
                 setEditingEmail(!editingEmail);
                 setShowNotice(false);
               }}
-              className="w-fit text-sm font-semibold text-purple-400 transition hover:text-purple-300"
+              className="w-fit text-sm font-semibold text-purple-500 transition hover:text-purple-400"
             >
               {editingEmail ? "Cancel" : "Change email"}
             </button>
@@ -94,7 +95,7 @@ export default function AccountSecurityPage() {
             <div>
               <label
                 htmlFor="new-email"
-                className="mb-2 block text-sm font-medium text-gray-300"
+                className="mb-2 block text-sm font-medium text-foreground"
               >
                 New email address
               </label>
@@ -106,7 +107,7 @@ export default function AccountSecurityPage() {
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="Enter your new email"
-                className="w-full rounded-xl border border-[#352744] bg-[#1d1629] px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-purple-500"
+                className="w-full rounded-xl border border-theme bg-surface-elevated px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500"
               />
             </div>
 
@@ -119,27 +120,27 @@ export default function AccountSecurityPage() {
           </form>
         )}
 
-        <p className="mt-4 text-xs leading-5 text-gray-500">
+        <p className="mt-4 text-xs leading-5 text-muted">
           Email changes should require confirmation through a verification
           link sent to the new address.
         </p>
       </section>
 
       {/* Password */}
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
+      <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-foreground">
               Password
             </h2>
-            <p className="mt-1 text-sm text-gray-400">
+            <p className="mt-1 text-sm text-muted">
               Keep your account protected with a strong, unique password.
             </p>
           </div>
 
           <Link
             href="/settings/change-password"
-            className="w-fit rounded-xl border border-[#49345e] px-4 py-2.5 text-sm font-semibold text-purple-300 transition hover:bg-purple-500/10"
+            className="w-fit rounded-xl border border-purple-500/30 px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10"
           >
             Change password
           </Link>
@@ -147,20 +148,20 @@ export default function AccountSecurityPage() {
       </section>
 
       {/* Active sessions */}
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
+      <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-foreground">
               Active sessions
             </h2>
-            <p className="mt-1 text-sm text-gray-400">
+            <p className="mt-1 text-sm text-muted">
               Review devices that are signed in to your account.
             </p>
           </div>
 
           <Link
             href="/settings/active-sessions"
-            className="w-fit rounded-xl border border-[#49345e] px-4 py-2.5 text-sm font-semibold text-purple-300 transition hover:bg-purple-500/10"
+            className="w-fit rounded-xl border border-purple-500/30 px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10"
           >
             Manage sessions
           </Link>
@@ -168,8 +169,8 @@ export default function AccountSecurityPage() {
       </section>
 
       {/* Security tips */}
-      <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-white">
+      <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-6">
+        <h2 className="text-base font-semibold text-foreground">
           Security recommendations
         </h2>
 
@@ -192,15 +193,15 @@ export default function AccountSecurityPage() {
             },
           ].map((tip, index) => (
             <div key={tip.title} className="flex gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-sm font-semibold text-purple-400">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-sm font-semibold text-purple-500">
                 {index + 1}
               </div>
 
               <div>
-                <h3 className="text-sm font-medium text-white">
+                <h3 className="text-sm font-medium text-foreground">
                   {tip.title}
                 </h3>
-                <p className="mt-1 text-sm leading-6 text-gray-400">
+                <p className="mt-1 text-sm leading-6 text-muted">
                   {tip.description}
                 </p>
               </div>
