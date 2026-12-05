@@ -2,7 +2,9 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+
 import DashboardLayout from "../../components/layout/DashboardLayout";
+import AppearanceInitializer from "../../components/AppearanceInitializer";
 
 const ACCESS_COOKIE =
   process.env.JWT_ACCESS_COOKIE || "unheard_access";
@@ -25,5 +27,13 @@ export default async function DashboardRootLayout({
     redirect("/login");
   }
 
-  return <DashboardLayout>{children}</DashboardLayout>;
+  return (
+    <>
+      <AppearanceInitializer />
+
+      <DashboardLayout>
+        {children}
+      </DashboardLayout>
+    </>
+  );
 }

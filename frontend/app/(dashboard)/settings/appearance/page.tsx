@@ -77,11 +77,11 @@ const fontSizes: {
 ];
 
 function applyAppearance(settings: AppearanceSettingsDto) {
-  document.documentElement.dataset.theme = settings.theme;
-  document.documentElement.dataset.fontSize = settings.font_size;
-  document.documentElement.dataset.reduceMotion = String(
-    settings.reduce_motion
-  );
+  const root = document.documentElement;
+
+  root.dataset.theme = settings.theme;
+  root.dataset.fontSize = settings.font_size;
+  root.dataset.reduceMotion = String(settings.reduce_motion);
 
   localStorage.setItem(
     "tenderr-appearance-settings",
@@ -111,7 +111,9 @@ export default function AppearanceSettingsPage() {
         }
       } catch {
         if (mounted) {
-          setError("Unable to load appearance settings. Please try again.");
+          setError(
+            "Unable to load appearance settings. Please try again."
+          );
         }
       } finally {
         if (mounted) {
@@ -140,6 +142,7 @@ export default function AppearanceSettingsPage() {
       [key]: value,
     } as AppearanceSettingsDto;
 
+    // Apply immediately for a responsive experience.
     setSettings(updatedSettings);
     applyAppearance(updatedSettings);
 
@@ -156,10 +159,13 @@ export default function AppearanceSettingsPage() {
 
       setSettings(response);
       applyAppearance(response);
+
       setSuccess("Your appearance preferences have been saved.");
     } catch {
+      // Restore the previous preference if saving fails.
       setSettings(previousSettings);
       applyAppearance(previousSettings);
+
       setError("Unable to save your changes. Please try again.");
     } finally {
       setSaving(null);
@@ -168,6 +174,8 @@ export default function AppearanceSettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl pb-10">
+
+      {/* Back navigation */}
       <Link
         href="/settings"
         className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
@@ -176,6 +184,7 @@ export default function AppearanceSettingsPage() {
         Back to settings
       </Link>
 
+      {/* Heading */}
       <div className="mt-7">
         <p className="text-sm font-medium text-purple-400">
           Make Tenderr yours
@@ -311,9 +320,13 @@ export default function AppearanceSettingsPage() {
                 );
               })}
             </div>
+
+            <p className="mt-3 text-xs leading-5 text-muted">
+              Your selected font size also controls the reading size of posts.
+            </p>
           </section>
 
-          {/* Reduce motion */}
+          {/* Accessibility */}
           <section className="mt-9">
             <div className="mb-4 flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400">
@@ -348,10 +361,15 @@ export default function AppearanceSettingsPage() {
                 aria-label="Reduce motion"
                 disabled={saving !== null}
                 onClick={() =>
-                  saveSetting("reduce_motion", !settings.reduce_motion)
+                  saveSetting(
+                    "reduce_motion",
+                    !settings.reduce_motion
+                  )
                 }
                 className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                  settings.reduce_motion ? "bg-purple-600" : "bg-gray-500"
+                  settings.reduce_motion
+                    ? "bg-purple-600"
+                    : "bg-gray-500"
                 } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <span
@@ -369,12 +387,14 @@ export default function AppearanceSettingsPage() {
         </div>
       )}
 
+      {/* Error */}
       {error && (
         <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500">
           {error}
         </div>
       )}
 
+      {/* Success */}
       {success && (
         <div className="mt-5 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600">
           {success}
@@ -387,13 +407,13 @@ export default function AppearanceSettingsPage() {
         </p>
       )}
 
+      {/* Information */}
       <div className="mt-6 flex gap-3 rounded-xl border border-theme bg-surface p-4">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
 
         <p className="text-xs leading-5 text-muted">
-          Your preferences are saved to your account. Some visual changes
-          may require your app's theme and accessibility styles to support
-          the selected options.
+          Your preferences are saved to your account and restored when you
+          reopen Tenderr. Font-size preferences also apply to post content.
         </p>
       </div>
     </div>
