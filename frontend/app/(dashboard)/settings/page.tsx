@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,6 +15,7 @@ import {
   LifeBuoy,
   ChevronRight,
   BadgeCheck,
+  Pencil,
 } from "lucide-react";
 
 import { getMe } from "@/lib/api/accounts";
@@ -192,7 +192,7 @@ export default function SettingsPage() {
           Manage your account
         </p>
 
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           Settings
         </h1>
 
@@ -202,8 +202,8 @@ export default function SettingsPage() {
       </div>
 
       {/* Account overview */}
-      <div className="mt-8 flex items-center gap-4 rounded-2xl border border-theme bg-surface p-5">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-purple-500/30 bg-purple-600 text-xl font-bold text-white">
+      <div className="mt-8 flex items-center gap-4 rounded-2xl border border-theme bg-gradient-to-br from-purple-500/10 via-surface to-surface p-5 shadow-sm">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-xl font-bold text-white ring-2 ring-purple-500/30 ring-offset-2 ring-offset-transparent">
           {user?.avatar_url ? (
             <img
               src={user.avatar_url}
@@ -222,7 +222,10 @@ export default function SettingsPage() {
             </h2>
 
             {user?.is_verified_admin && (
-              <BadgeCheck className="h-4 w-4 shrink-0 text-purple-500" />
+              <BadgeCheck
+                className="h-4 w-4 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
+                fill="currentColor"
+              />
             )}
           </div>
 
@@ -233,18 +236,19 @@ export default function SettingsPage() {
 
         <Link
           href="/settings/edit-profile"
-          className="shrink-0 text-xs font-semibold text-purple-500 transition hover:text-purple-400"
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-theme bg-surface px-3.5 py-2 text-xs font-semibold text-foreground shadow-sm outline-none transition-all duration-200 hover:-translate-y-0.5 hover:border-purple-500 hover:bg-purple-500/10 hover:text-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/60"
         >
+          <Pencil size={13} />
           Edit profile
         </Link>
       </div>
 
       {/* Settings groups */}
-      <div className="mt-9 space-y-9">
+      <div className="mt-10 space-y-10">
         {settingsGroups.map((group) => (
           <section key={group.title}>
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-foreground">
+            <div className="mb-4 px-1">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
                 {group.title}
               </h2>
 
@@ -253,7 +257,7 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-theme bg-surface">
+            <div className="overflow-hidden rounded-2xl border border-theme bg-surface shadow-sm">
               {group.items.map((item, index) => {
                 const Icon = item.icon;
 
@@ -261,13 +265,13 @@ export default function SettingsPage() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-4 p-5 transition hover:bg-surface-elevated ${
+                    className={`group flex items-center gap-4 p-4 outline-none transition-colors duration-200 hover:bg-surface-elevated focus-visible:bg-surface-elevated focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500/60 sm:p-5 ${
                       index !== group.items.length - 1
                         ? "border-b border-theme"
                         : ""
                     }`}
                   >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500 ring-1 ring-inset ring-purple-500/20 transition-all duration-200 group-hover:bg-gradient-to-br group-hover:from-purple-500 group-hover:to-purple-700 group-hover:text-white group-hover:shadow-lg group-hover:shadow-purple-600/25">
                       <Icon className="h-5 w-5" />
                     </div>
 
@@ -281,7 +285,7 @@ export default function SettingsPage() {
                       </p>
                     </div>
 
-                    <ChevronRight className="h-5 w-5 shrink-0 text-muted" />
+                    <ChevronRight className="h-5 w-5 shrink-0 text-muted transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-purple-500" />
                   </Link>
                 );
               })}
@@ -290,7 +294,7 @@ export default function SettingsPage() {
         ))}
       </div>
 
-      <p className="mt-10 text-center text-xs text-muted">
+      <p className="mt-12 text-center text-xs text-muted">
         Tenderr · A space where your voice matters.
       </p>
     </div>

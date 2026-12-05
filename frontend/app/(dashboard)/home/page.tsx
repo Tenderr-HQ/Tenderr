@@ -1,7 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+import { AlertCircle, Inbox } from "lucide-react";
 import PostCard, {
   type PostCardData,
 } from "@/components/posts/PostCard";
@@ -114,17 +114,6 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 text-foreground transition-colors duration-200">
-      {/* Page heading */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">
-          Your Feed
-        </h1>
-
-        <p className="mt-2 text-sm text-muted">
-          Discover conversations and share what's on your mind.
-        </p>
-      </div>
-
       {/* Feed Tabs */}
       <div className="border-b border-theme">
         <div
@@ -156,23 +145,41 @@ export default function HomePage() {
       </div>
 
       {/* Loading state */}
-      {isLoading && (
-        <div className="py-10 text-center text-muted">
-          Loading posts...
-        </div>
-      )}
+      {isLoading &&
+        [1, 2, 3].map((item) => (
+          <div
+            key={item}
+            className="animate-pulse rounded-2xl border border-theme bg-surface p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-full bg-surface-elevated" />
+              <div className="space-y-2">
+                <div className="h-3.5 w-28 rounded-lg bg-surface-elevated" />
+                <div className="h-3 w-20 rounded-lg bg-surface-elevated" />
+              </div>
+            </div>
+            <div className="mt-5 h-4 w-full rounded-lg bg-surface-elevated" />
+            <div className="mt-3 h-4 w-11/12 rounded-lg bg-surface-elevated" />
+            <div className="mt-3 h-4 w-2/3 rounded-lg bg-surface-elevated" />
+          </div>
+        ))}
 
       {/* Error state */}
       {!isLoading && error && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
+        <div className="flex items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
+          <AlertCircle size={18} className="shrink-0" />
           {error}
         </div>
       )}
 
       {/* Empty state */}
       {!isLoading && !error && posts.length === 0 && (
-        <div className="rounded-lg border border-theme bg-surface p-8 text-center">
-          <p className="font-medium text-foreground">
+        <div className="rounded-2xl border border-dashed border-theme bg-surface px-6 py-14 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500 ring-1 ring-inset ring-purple-500/20">
+            <Inbox size={22} />
+          </div>
+
+          <p className="mt-4 font-semibold text-foreground">
             No posts yet
           </p>
 

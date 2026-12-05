@@ -1,103 +1,211 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 
-type Notification = {
-  id: number;
-  type: "like" | "comment" | "follow" | "mention";
-  name: string;
-  username: string;
-  message: string;
-  time: string;
-  unread: boolean;
-};
+import {
+  getNotifications,
+  getUnreadCount,
+  markNotificationRead,
+  markAllNotificationsRead,
+} from "@/lib/api/notifications";
 
-const initialNotifications: Notification[] = [
-  {
-    id: 1,
-    type: "like",
-    name: "Sarah Johnson",
-    username: "@sarahj",
-    message: "reacted to your post.",
-    time: "5 minutes ago",
-    unread: true,
-  },
-  {
-    id: 2,
-    type: "comment",
-    name: "Michael James",
-    username: "@michaelj",
-    message: 'commented: "I completely understand how you feel."',
-    time: "20 minutes ago",
-    unread: true,
-  },
-  {
-    id: 3,
-    type: "follow",
-    name: "Grace Williams",
-    username: "@gracew",
-    message: "started following you.",
-    time: "1 hour ago",
-    unread: true,
-  },
-  {
-    id: 4,
-    type: "mention",
-    name: "Daniel Smith",
-    username: "@danielsmith",
-    message: "mentioned you in a conversation.",
-    time: "3 hours ago",
-    unread: false,
-  },
-  {
-    id: 5,
-    type: "like",
-    name: "Emma Brown",
-    username: "@emmab",
-    message: "reacted to your post.",
-    time: "Yesterday",
-    unread: false,
-  },
+import type {
+  NotificationDto,
+  NotificationType,
+} from "@/lib/api/types";
+
+type Filter = "All" | "Unread" | "Comments" | "Reactions";
+
+const filters: Filter[] = [
+  "All",
+  "Unread",
+  "Comments",
+  "Reactions",
 ];
 
-const filters = ["All", "Unread", "Mentions"];
-
-const icons = {
-  like: "♥",
+const icons: Record<NotificationType, string> = {
   comment: "▤",
-  follow: "+",
-  mention: "@",
+  reaction: "♥",
+  letter: "✉",
+  discussion: "◉",
+  moderation: "⚑",
+  system: "✦",
 };
 
-export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const [activeFilter, setActiveFilter] = useState("All");
+function formatTime(dateString: string) {
+  const date = new Date(dateString);
+  const now = new Date();
 
-  const unreadCount = notifications.filter((item) => item.unread).length;
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+  if (Number.isNaN(seconds) || seconds < 0) return "Just now";
+  if (seconds < 60) return "Just now";
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days}d ago`;
+
+  return date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: date.getFullYear() !== now.getFullYear()
+      ? "numeric"
+      : undefined,
+  });
+}
+
+export default function NotificationsPage() {
+  const router = useRouter();
+
+  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const [activeFilter, setActiveFilter] = useState<Filter>("All");
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
+  const [error, setError] = useState("");
+
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+
+  const loadNotifications = useCallback(async (pageNumber = 1) => {
+    try {
+      setError("");
+
+      if (pageNumber === 1) {
+        setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
+
+      const [notificationData, unreadData] = await Promise.all([
+        getNotifications({ page: pageNumber }),
+        getUnreadCount(),
+      ]);
+
+      setNotifications((current) =>
+        pageNumber === 1
+          ? notificationData.results
+          : [
+              ...current,
+              ...notificationData.results.filter(
+                (item) =>
+                  !current.some((existing) => existing.id === item.id)
+              ),
+            ]
+      );
+
+      setUnreadCount(unreadData.count);
+      setPage(pageNumber);
+      setHasMore(Boolean(notificationData.next));
+    } catch {
+      setError("We couldn't load your notifications. Please try again.");
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
 
   const filteredNotifications = notifications.filter((item) => {
-    if (activeFilter === "Unread") return item.unread;
-    if (activeFilter === "Mentions") return item.type === "mention";
+    if (activeFilter === "Unread") {
+      return !item.is_read;
+    }
+
+    if (activeFilter === "Comments") {
+      return item.type === "comment";
+    }
+
+    if (activeFilter === "Reactions") {
+      return item.type === "reaction";
+    }
+
     return true;
   });
 
-  function markAsRead(id: number) {
+  async function markAsRead(id: number) {
+    const notification = notifications.find((item) => item.id === id);
+
+    if (!notification || notification.is_read) return;
+
+    // Update the UI immediately.
     setNotifications((current) =>
       current.map((item) =>
-        item.id === id ? { ...item, unread: false } : item
+        item.id === id ? { ...item, is_read: true } : item
       )
     );
+
+    setUnreadCount((current) => Math.max(0, current - 1));
+
+    try {
+      await markNotificationRead(id);
+    } catch {
+      // Restore the unread state if the request fails.
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === id ? { ...item, is_read: false } : item
+        )
+      );
+
+      setUnreadCount((current) => current + 1);
+      setError("Couldn't update this notification. Please try again.");
+    }
   }
 
-  function markAllAsRead() {
+  async function markAllAsRead() {
+    if (unreadCount === 0 || markingAll) return;
+
+    setMarkingAll(true);
+
+    const previousNotifications = notifications;
+    const previousCount = unreadCount;
+
     setNotifications((current) =>
-      current.map((item) => ({ ...item, unread: false }))
+      current.map((item) => ({ ...item, is_read: true }))
     );
+    setUnreadCount(0);
+
+    try {
+      await markAllNotificationsRead();
+    } catch {
+      setNotifications(previousNotifications);
+      setUnreadCount(previousCount);
+      setError("Couldn't mark all notifications as read.");
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
+  async function handleNotificationClick(notification: NotificationDto) {
+    await markAsRead(notification.id);
+
+    if (notification.link) {
+      router.push(notification.link);
+    }
+  }
+
+  function loadMore() {
+    if (!loadingMore && hasMore) {
+      loadNotifications(page + 1);
+    }
   }
 
   return (
     <div className="mx-auto max-w-3xl text-foreground transition-colors duration-200">
+
       {/* Heading */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -117,9 +225,10 @@ export default function NotificationsPage() {
         {unreadCount > 0 && (
           <button
             onClick={markAllAsRead}
-            className="text-xs font-semibold text-purple-500 transition hover:text-purple-400"
+            disabled={markingAll}
+            className="text-xs font-semibold text-purple-500 transition hover:text-purple-400 disabled:opacity-50"
           >
-            Mark all as read
+            {markingAll ? "Updating..." : "Mark all as read"}
           </button>
         )}
       </div>
@@ -142,12 +251,12 @@ export default function NotificationsPage() {
       </div>
 
       {/* Filters */}
-      <div className="mt-7 flex gap-6 border-b border-theme">
+      <div className="mt-7 flex gap-6 overflow-x-auto border-b border-theme">
         {filters.map((filter) => (
           <button
             key={filter}
             onClick={() => setActiveFilter(filter)}
-            className={`relative pb-3 text-sm font-medium transition ${
+            className={`relative shrink-0 pb-3 text-sm font-medium transition ${
               activeFilter === filter
                 ? "text-purple-500"
                 : "text-muted hover:text-foreground"
@@ -162,44 +271,115 @@ export default function NotificationsPage() {
         ))}
       </div>
 
+      {/* Error */}
+      {error && (
+        <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-500">
+          {error}
+
+          <button
+            onClick={() => loadNotifications()}
+            className="ml-2 font-semibold underline"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Notification list */}
       <div className="mt-4 space-y-2">
-        {filteredNotifications.length > 0 ? (
-          filteredNotifications.map((notification) => (
-            <button
-              key={notification.id}
-              onClick={() => markAsRead(notification.id)}
-              className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition hover:border-purple-500/30 ${
-                notification.unread
-                  ? "border-purple-500/20 bg-purple-500/[0.05]"
-                  : "border-theme bg-surface hover:bg-surface-elevated"
-              }`}
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-lg text-purple-500">
-                {icons[notification.type]}
-              </span>
 
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm leading-6 text-foreground">
-                  <strong className="font-semibold text-foreground">
-                    {notification.name}
-                  </strong>{" "}
-                  {notification.message}
+        {loading ? (
+          <div className="rounded-xl border border-theme bg-surface px-5 py-14 text-center">
+            <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-purple-500 border-t-transparent" />
+            <p className="mt-3 text-sm text-muted">
+              Loading notifications...
+            </p>
+          </div>
+        ) : filteredNotifications.length > 0 ? (
+          filteredNotifications.map((notification) => {
+            const actor = notification.actor_info;
+            const isAnonymous = actor.type === "anonymous";
+            const isSystem = actor.type === "system";
+
+            return (
+              <button
+                key={notification.id}
+                onClick={() => handleNotificationClick(notification)}
+                className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition hover:border-purple-500/30 ${
+                  !notification.is_read
+                    ? "border-purple-500/20 bg-purple-500/[0.05]"
+                    : "border-theme bg-surface hover:bg-surface-elevated"
+                }`}
+              >
+                {/* Avatar / Icon */}
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-lg text-purple-500">
+                  {isAnonymous ? (
+                    <Image
+                      src="/anonymous-avatar.png"
+                      alt="Anonymous"
+                      fill
+                      sizes="44px"
+                      className="object-cover"
+                    />
+                  ) : isSystem ? (
+                    "✦"
+                  ) : actor.avatar_url ? (
+                    <Image
+                      src={actor.avatar_url}
+                      alt={actor.display}
+                      fill
+                      sizes="44px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    actor.display?.charAt(0)?.toUpperCase() || "?"
+                  )}
                 </span>
 
-                <span className="mt-1 block text-xs text-muted">
-                  {notification.username} · {notification.time}
-                </span>
-              </span>
+                {/* Notification content */}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {notification.masked_title}
+                  </span>
 
-              {notification.unread && (
-                <span
-                  className="mt-2 h-2 w-2 shrink-0 rounded-full bg-purple-500"
-                  aria-label="Unread"
-                />
-              )}
-            </button>
-          ))
+                  {notification.body && (
+                    <span className="mt-1 block text-sm leading-6 text-muted">
+                      {notification.body}
+                    </span>
+                  )}
+
+                  <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                    {!isSystem && (
+                      <span>
+                        {actor.display}
+                        {actor.type === "public" && actor.username
+                          ? ` · @${actor.username}`
+                          : ""}
+                      </span>
+                    )}
+
+                    {isSystem && <span> Tenderr </span>}
+
+                    <span>·</span>
+                    <span>{formatTime(notification.created_at)}</span>
+                  </span>
+                </span>
+
+                {/* Type icon */}
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-sm text-purple-500">
+                  {icons[notification.type]}
+                </span>
+
+                {/* Unread indicator */}
+                {!notification.is_read && (
+                  <span
+                    className="mt-2 h-2 w-2 shrink-0 rounded-full bg-purple-500"
+                    aria-label="Unread"
+                  />
+                )}
+              </button>
+            );
+          })
         ) : (
           <div className="rounded-xl border border-theme bg-surface px-5 py-14 text-center">
             <p className="font-medium text-foreground">
@@ -209,9 +389,24 @@ export default function NotificationsPage() {
             <p className="mt-2 text-sm text-muted">
               {activeFilter === "Unread"
                 ? "You're all caught up."
-                : "You don't have any mentions yet."}
+                : `You don't have any ${
+                    activeFilter === "All"
+                      ? "notifications"
+                      : activeFilter.toLowerCase()
+                  } yet.`}
             </p>
           </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && hasMore && (
+          <button
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="w-full rounded-xl border border-theme bg-surface py-3 text-sm font-semibold text-purple-500 transition hover:bg-surface-elevated disabled:opacity-50"
+          >
+            {loadingMore ? "Loading..." : "Load more"}
+          </button>
         )}
       </div>
     </div>

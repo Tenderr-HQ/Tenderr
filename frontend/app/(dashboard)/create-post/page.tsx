@@ -1,9 +1,16 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Check, Info } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Info,
+  ShieldCheck,
+} from "lucide-react";
 import { createPost } from "@/lib/api/posts";
 import type { PostCategory, PostIntent } from "@/lib/api/types";
 
@@ -95,9 +102,9 @@ function CustomDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((previous) => !previous)}
-        className={`flex w-full items-center justify-between rounded-xl border bg-surface-elevated px-4 py-3.5 text-left text-sm transition-all duration-200 ${
+        className={`flex w-full items-center justify-between rounded-xl border bg-surface-elevated px-4 py-3.5 text-left text-sm shadow-sm outline-none transition-all duration-200 focus-visible:ring-4 focus-visible:ring-purple-500/15 ${
           open
-            ? "border-purple-500 ring-2 ring-purple-500/10"
+            ? "border-purple-500 ring-4 ring-purple-500/15"
             : "border-theme hover:border-purple-500/60"
         }`}
       >
@@ -116,7 +123,7 @@ function CustomDropdown({
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 top-[calc(100%+8px)] z-50 max-h-64 w-full overflow-y-auto rounded-xl border border-theme bg-surface-elevated p-2 shadow-2xl shadow-black/20 animate-in fade-in slide-in-from-top-2 duration-200"
+          className="absolute left-0 top-[calc(100%+8px)] z-50 max-h-64 w-full space-y-0.5 overflow-y-auto rounded-xl border border-theme bg-surface p-2 shadow-2xl shadow-black/25 animate-in fade-in slide-in-from-top-2 duration-200"
         >
           {options.map((option) => {
             const selected = value === option.value;
@@ -131,10 +138,10 @@ function CustomDropdown({
                   onChange(option.value);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors ${
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left outline-none transition-colors duration-150 focus-visible:bg-purple-500/10 ${
                   selected
-                    ? "bg-purple-500/10 text-purple-500"
-                    : "text-foreground hover:bg-purple-500/10 hover:text-purple-500"
+                    ? "bg-purple-500/10 text-purple-500 ring-1 ring-inset ring-purple-500/20"
+                    : "text-foreground hover:bg-surface-elevated hover:text-purple-500"
                 }`}
               >
                 <span className="min-w-0">
@@ -247,15 +254,8 @@ export default function CreatePostPage() {
     <div className="mx-auto max-w-3xl space-y-7 text-foreground transition-colors duration-200">
       {/* Page heading */}
       <div>
-        <Link
-          href="/home"
-          className="mb-5 inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
-        >
-          ← Back to feed
-        </Link>
-
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">
             Create a post
           </h1>
 
@@ -291,15 +291,16 @@ export default function CreatePostPage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-500"
+          className="flex items-start gap-3 rounded-2xl border border-green-500/20 bg-green-500/10 p-4 text-sm leading-6 text-green-500"
         >
+          <CheckCircle2 size={18} className="mt-1 shrink-0" />
           {success}
         </div>
       )}
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-2xl border border-theme bg-surface p-5 sm:p-7"
+        className="space-y-7 rounded-2xl border border-theme bg-surface p-5 shadow-sm sm:p-8"
       >
         {/* Post identity */}
         <div className="w-full space-y-3">
@@ -353,12 +354,12 @@ export default function CreatePostPage() {
             placeholder="Start writing your thoughts..."
             rows={7}
             maxLength={maxCharacters}
-            className="w-full resize-y rounded-xl border border-theme bg-surface-elevated px-4 py-4 text-sm leading-7 text-foreground outline-none transition placeholder:text-muted focus:border-purple-500 focus:ring-2 focus:ring-purple-500/10"
+            className="w-full resize-y rounded-xl border border-theme bg-surface-elevated px-4 py-4 text-[15px] leading-7 text-foreground shadow-sm outline-none transition-all duration-200 placeholder:text-muted hover:border-purple-500/60 focus:border-purple-500 focus:ring-4 focus:ring-purple-500/15"
           />
 
           <div className="flex justify-end">
             <span
-              className={`text-xs ${
+              className={`rounded-full bg-surface-elevated px-2.5 py-1 text-xs font-medium tabular-nums ${
                 content.length >= maxCharacters
                   ? "text-red-500"
                   : "text-muted"
@@ -435,13 +436,15 @@ export default function CreatePostPage() {
             onClick={() =>
               setAllowComments((previous) => !previous)
             }
-            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-              allowComments ? "bg-purple-600" : "bg-gray-500"
+            className={`relative h-6 w-11 shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-purple-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent ${
+              allowComments
+                ? "bg-gradient-to-br from-purple-500 to-purple-700 shadow-md shadow-purple-600/30"
+                : "bg-gray-400/50 dark:bg-gray-600"
             }`}
           >
             <span
-              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${
-                allowComments ? "left-6" : "left-1"
+              className={`absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${
+                allowComments ? "translate-x-5" : "translate-x-0"
               }`}
             />
           </button>
@@ -451,8 +454,9 @@ export default function CreatePostPage() {
         {error && (
           <p
             role="alert"
-            className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500"
+            className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500"
           >
+            <AlertCircle size={16} className="shrink-0" />
             {error}
           </p>
         )}
@@ -461,7 +465,7 @@ export default function CreatePostPage() {
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <Link
             href="/home"
-            className="flex items-center justify-center rounded-xl border border-theme px-6 py-3 text-sm font-semibold text-muted transition hover:bg-surface-elevated hover:text-foreground"
+            className="flex items-center justify-center rounded-xl border border-theme px-6 py-3 text-sm font-semibold text-muted outline-none transition-all duration-200 hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-purple-500/60"
           >
             Cancel
           </Link>
@@ -469,16 +473,22 @@ export default function CreatePostPage() {
           <button
             type="submit"
             disabled={isPublishing}
-            className="flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-7 py-3 text-sm font-semibold text-white transition hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-purple-600/25 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-purple-600/40 focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-lg"
           >
             {isPublishing ? "Publishing..." : "Publish post"}
-            {!isPublishing && <span>→</span>}
+            {!isPublishing && (
+              <ArrowRight
+                size={16}
+                className="transition-transform duration-200 group-hover:translate-x-0.5"
+              />
+            )}
           </button>
         </div>
       </form>
 
       {/* Privacy note */}
-      <div className="rounded-xl border border-purple-500/15 bg-purple-500/5 p-4">
+      <div className="flex items-start gap-3 rounded-2xl border border-purple-500/15 bg-purple-500/5 p-4">
+        <ShieldCheck size={18} className="mt-0.5 shrink-0 text-purple-500" />
         <p className="text-xs leading-6 text-muted">
           <span className="font-semibold text-purple-500">
             Your privacy matters.
