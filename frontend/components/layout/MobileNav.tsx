@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -38,7 +37,7 @@ export default function MobileNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-theme bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] pt-2 text-foreground backdrop-blur-xl transition-colors duration-200 lg:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 rounded-2xl border border-theme bg-surface/85 px-2 pb-2 pt-2 text-foreground shadow-xl shadow-black/20 backdrop-blur-xl transition-colors duration-200 lg:hidden"
     >
       <div className="mx-auto flex max-w-lg items-center justify-around">
         {items.map((item) => {
@@ -52,22 +51,23 @@ export default function MobileNav() {
               href={item.href}
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-1 py-1.5 text-[10px] font-medium transition ${
+              className={`group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-medium outline-none transition-all duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 ${
                 active ? "text-purple-500" : "text-muted"
               }`}
             >
               <span
-                className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                className={`flex items-center justify-center transition-all duration-200 ${
                   isCreate
-                    ? "bg-purple-600 text-white shadow-lg shadow-purple-900/30"
+                    ? "-mt-5 h-12 w-12 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-700 text-white shadow-lg shadow-purple-600/40 ring-4 ring-[var(--surface)] group-active:shadow-md"
                     : active
-                      ? "bg-purple-500/10"
-                      : "hover:bg-surface-elevated"
+                      ? "h-9 w-9 rounded-xl bg-purple-500/15 ring-1 ring-inset ring-purple-500/25"
+                      : "h-9 w-9 rounded-xl group-hover:bg-surface-elevated"
                 }`}
               >
                 <Icon
                   className={isCreate ? "h-6 w-6" : "h-5 w-5"}
                   strokeWidth={isCreate ? 2.5 : 2}
+                  fill={active && item.label === "Saved" ? "currentColor" : "none"}
                 />
               </span>
 
