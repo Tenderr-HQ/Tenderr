@@ -1,25 +1,21 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getMe, getMyCompanions } from "@/lib/api/accounts";
 import { getMyPosts } from "@/lib/api/posts";
 import type { MeDto, PostDto } from "@/lib/api/types";
-import {
-  ArrowRight,
-  BadgeCheck,
-  CalendarDays,
-  Heart,
-  MessageCircle,
-  Pencil,
-  Sparkles,
-} from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 
 const categoryLabels: Record<string, string> = {
-  love: "Love",
-  life: "Life",
-  mental_health: "Mental Health",
+  career: "Career",
   family: "Family",
+  education: "Education",
+  lifestyle: "Lifestyle",
+  relationship: "Relationship",
+  mental_wellbeing: "Mental Wellbeing",
+  personal_growth: "Personal Growth",
 };
 
 function formatDate(date: string) {
@@ -39,78 +35,206 @@ function formatPostDate(date: string) {
   });
 }
 
+function formatPostTime(date: string) {
+  return new Date(date).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState("Posts");
 
   const [user, setUser] = useState<MeDto | null>(null);
   const [posts, setPosts] = useState<PostDto[]>([]);
-  const [postsCount, setPostsCount] = useState(0);
   const [companionsCount, setCompanionsCount] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [postsLoading, setPostsLoading] = useState(true);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
 
   const [error, setError] = useState("");
   const [postsError, setPostsError] = useState("");
+  const [loadMoreError, setLoadMoreError] = useState("");
+
+  const [page, setPage] = useState(2);
+  const [hasMorePosts, setHasMorePosts] = useState(false);
+
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreRef = useRef(false);
 
   // Fetch current user's profile
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchProfile() {
       try {
         setError("");
 
         const data = await getMe();
-        setUser(data);
+
+        if (!cancelled) {
+          setUser(data);
+        }
       } catch {
-        setError("We couldn't load your profile. Please try again.");
+        if (!cancelled) {
+          setError("We couldn't load your profile. Please try again.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
     fetchProfile();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Fetch current user's posts
+  // Fetch the first page of the current user's posts
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchMyPosts() {
       try {
         setPostsError("");
 
-        const response = await getMyPosts();
+        const response = await getMyPosts(1);
+
+        if (cancelled) return;
 
         setPosts(response.results);
-        setPostsCount(response.count);
+        setHasMorePosts(Boolean(response.next));
+        setPage(2);
       } catch {
-        setPostsError("Couldn't load your posts. Please try again.");
+        if (!cancelled) {
+          setPostsError("Couldn't load your posts. Please try again.");
+        }
       } finally {
-        setPostsLoading(false);
+        if (!cancelled) {
+          setPostsLoading(false);
+        }
       }
     }
 
     fetchMyPosts();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Fetch accepted companions
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchCompanions() {
       try {
         const response = await getMyCompanions();
-        setCompanionsCount(response.count);
+
+        if (!cancelled) {
+          setCompanionsCount(response.count);
+        }
       } catch {
-        setCompanionsCount(null);
+        if (!cancelled) {
+          setCompanionsCount(null);
+        }
       }
     }
 
     fetchCompanions();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  // Load the next page of posts
+  const fetchNextPosts = useCallback(async () => {
+    if (
+      loadingMoreRef.current ||
+      loadingMorePosts ||
+      postsLoading ||
+      !hasMorePosts
+    ) {
+      return;
+    }
+
+    loadingMoreRef.current = true;
+    setLoadingMorePosts(true);
+    setLoadMoreError("");
+
+    try {
+      const response = await getMyPosts(page);
+
+      setPosts((currentPosts) => {
+        // Avoid adding posts that are already in the list
+        const existingIds = new Set(currentPosts.map((post) => post.id));
+
+        const newPosts = response.results.filter(
+          (post) => !existingIds.has(post.id)
+        );
+
+        return [...currentPosts, ...newPosts];
+      });
+
+      setHasMorePosts(Boolean(response.next));
+      setPage((currentPage) => currentPage + 1);
+    } catch {
+      setLoadMoreError("Couldn't load more posts. Please try again.");
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMorePosts(false);
+    }
+  }, [page, hasMorePosts, loadingMorePosts, postsLoading]);
+
+  // Automatically load more posts when the bottom loader becomes visible
+  useEffect(() => {
+    const target = loadMoreRef.current;
+
+    if (
+      !target ||
+      !hasMorePosts ||
+      postsLoading ||
+      loadingMorePosts ||
+      loadMoreError
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void fetchNextPosts();
+        }
+      },
+      {
+        rootMargin: "300px",
+      }
+    );
+
+    observer.observe(target);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    fetchNextPosts,
+    hasMorePosts,
+    postsLoading,
+    loadingMorePosts,
+    loadMoreError,
+  ]);
 
   if (loading) {
     return (
       <div className="mx-auto max-w-4xl animate-pulse">
-        <div className="h-44 rounded-2xl bg-surface-elevated" />
-        <div className="mt-5 h-8 w-48 rounded-lg bg-surface-elevated" />
-        <div className="mt-3 h-4 w-32 rounded-lg bg-surface-elevated" />
+        <div className="h-40 rounded-2xl bg-surface-elevated" />
+        <div className="mt-5 h-8 w-48 rounded bg-surface-elevated" />
+        <div className="mt-3 h-4 w-32 rounded bg-surface-elevated" />
         <div className="mt-8 h-32 rounded-2xl bg-surface-elevated" />
       </div>
     );
@@ -118,14 +242,14 @@ export default function ProfilePage() {
 
   if (error || !user) {
     return (
-      <div className="mx-auto max-w-4xl rounded-2xl border border-theme bg-surface p-8 text-center shadow-sm">
+      <div className="mx-auto max-w-4xl rounded-2xl border border-theme bg-surface p-8 text-center">
         <p className="text-sm text-red-500">
           {error || "Profile information is unavailable."}
         </p>
 
         <button
           onClick={() => window.location.reload()}
-          className="mt-4 rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-600/25 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-purple-600/40 focus-visible:ring-2 focus-visible:ring-purple-400 active:translate-y-0"
+          className="mt-4 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700"
         >
           Try again
         </button>
@@ -151,14 +275,14 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-4xl text-foreground transition-colors duration-200">
       {/* Profile header */}
-      <section className="overflow-hidden rounded-2xl border border-theme bg-surface shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-theme bg-surface">
         {/* Cover banner */}
-        <div className="h-36 bg-gradient-to-br from-purple-950 via-purple-700 to-[#251437] sm:h-44" />
+        <div className="h-32 bg-gradient-to-r from-purple-950 via-purple-800 to-[#251437] sm:h-40" />
 
-        <div className="px-5 pb-6 sm:px-8">
+        <div className="px-5 pb-6 sm:px-7">
           {/* Avatar and edit button */}
-          <div className="-mt-14 flex flex-wrap items-end justify-between gap-4">
-            <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--surface)] bg-gradient-to-br from-purple-500 to-purple-700 text-3xl font-bold text-white shadow-xl shadow-purple-900/30 ring-2 ring-purple-500/30">
+          <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--surface)] bg-purple-600 text-3xl font-bold text-white">
               {user.avatar_url ? (
                 <img
                   src={user.avatar_url}
@@ -172,17 +296,16 @@ export default function ProfilePage() {
 
             <Link
               href="/settings/edit-profile"
-              className="flex items-center gap-2 rounded-xl border border-theme bg-surface px-4 py-2.5 text-sm font-semibold text-foreground shadow-sm outline-none transition-all duration-200 hover:-translate-y-0.5 hover:border-purple-500 hover:bg-purple-500/10 hover:text-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/60"
+              className="rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-purple-500 hover:bg-purple-500/10"
             >
-              <Pencil size={15} />
               Edit profile
             </Link>
           </div>
 
           {/* User information */}
-          <div className="mt-5">
+          <div className="mt-4">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h1 className="text-2xl font-bold text-foreground">
                 {displayName}
               </h1>
 
@@ -195,41 +318,30 @@ export default function ProfilePage() {
               )}
             </div>
 
-            <p className="mt-1 text-sm font-medium text-purple-500">
+            <p className="mt-1 text-sm text-purple-500">
               @{user.username}
             </p>
 
-            <p className="mt-4 max-w-xl text-[15px] leading-7 text-foreground">
+            <p className="mt-4 max-w-xl text-sm leading-7 text-foreground">
               {bio}
             </p>
 
             <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
-              <span className="flex items-center gap-1.5">
-                <CalendarDays size={14} />
-                Joined {formatDate(user.date_joined)}
-              </span>
+              <span>◷ Joined {formatDate(user.date_joined)}</span>
             </div>
           </div>
 
-          {/* Profile statistics */}
-          <div className="mt-7 grid grid-cols-2 gap-3 border-t border-theme pt-6">
-            <div className="rounded-xl bg-surface-elevated px-4 py-3">
-              <p className="text-xl font-bold text-foreground">
-                {postsCount}
-              </p>
-              <p className="mt-1 text-xs text-muted">
-                Posts
-              </p>
-            </div>
-
+          {/* Companions statistic */}
+          <div className="mt-7 border-t border-theme pt-6">
             <Link
               href="/profile/companions"
-              className="group rounded-xl bg-surface-elevated px-4 py-3 outline-none ring-1 ring-inset ring-transparent transition-all duration-200 hover:-translate-y-0.5 hover:bg-purple-500/10 hover:ring-purple-500/30 focus-visible:ring-2 focus-visible:ring-purple-500/60"
+              className="group inline-block rounded-lg transition"
             >
-              <p className="text-xl font-bold text-foreground transition-colors group-hover:text-purple-500">
+              <p className="text-xl font-bold text-foreground transition group-hover:text-purple-500">
                 {companionsCount === null ? "—" : companionsCount}
               </p>
-              <p className="mt-1 text-xs text-muted transition-colors group-hover:text-purple-500">
+
+              <p className="mt-1 text-xs text-muted transition group-hover:text-purple-500">
                 Companions
               </p>
             </Link>
@@ -238,12 +350,12 @@ export default function ProfilePage() {
       </section>
 
       {/* Profile navigation */}
-      <div className="mt-7 flex gap-8 border-b border-theme px-1">
+      <div className="mt-7 flex gap-7 border-b border-theme">
         {["Posts", "About"].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`relative pb-3 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:text-purple-500 ${
+            className={`relative pb-3 text-sm font-medium transition ${
               activeTab === tab
                 ? "text-purple-500"
                 : "text-muted hover:text-foreground"
@@ -252,7 +364,7 @@ export default function ProfilePage() {
             {tab}
 
             {activeTab === tab && (
-              <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-purple-500" />
+              <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-purple-500" />
             )}
           </button>
         ))}
@@ -267,19 +379,24 @@ export default function ProfilePage() {
                 key={item}
                 className="animate-pulse rounded-2xl border border-theme bg-surface p-6"
               >
-                <div className="h-4 w-28 rounded-lg bg-surface-elevated" />
-                <div className="mt-5 h-4 w-full rounded-lg bg-surface-elevated" />
-                <div className="mt-3 h-4 w-3/4 rounded-lg bg-surface-elevated" />
+                <div className="h-10 w-40 rounded bg-surface-elevated" />
+                <div className="mt-5 h-4 w-full rounded bg-surface-elevated" />
+                <div className="mt-3 h-4 w-3/4 rounded bg-surface-elevated" />
               </div>
             ))
           ) : postsError ? (
             <div className="rounded-2xl border border-theme bg-surface p-6 text-center">
-              <p className="text-sm text-red-500">
-                {postsError}
-              </p>
+              <p className="text-sm text-red-500">{postsError}</p>
+
+              <button
+                onClick={() => window.location.reload()}
+                className="mt-4 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700"
+              >
+                Try again
+              </button>
             </div>
           ) : posts.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-theme bg-surface px-5 py-14 text-center">
+            <div className="rounded-2xl border border-theme bg-surface px-5 py-12 text-center">
               <h3 className="text-lg font-semibold text-foreground">
                 No posts yet
               </h3>
@@ -290,120 +407,193 @@ export default function ProfilePage() {
 
               <Link
                 href="/create-post"
-                className="mt-6 inline-flex rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-600/25 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-purple-600/40 focus-visible:ring-2 focus-visible:ring-purple-400 active:translate-y-0"
+                className="mt-5 inline-flex rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700"
               >
                 Create a post
               </Link>
             </div>
           ) : (
-            posts.map((post) => (
-              <article
-                key={post.id}
-                className="rounded-2xl border border-theme bg-surface p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-purple-500/40 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-500 ring-1 ring-inset ring-purple-500/20">
-                    {categoryLabels[post.category] || post.category}
-                  </span>
+            <>
+              {posts.map((post) => {
+                const author = post.author_info;
+                const isAnonymous =
+                  post.is_anonymous || author.type === "anonymous";
 
-                  <span className="text-xs text-muted">
-                    {formatPostDate(post.created_at)}
-                  </span>
+                const authorName = isAnonymous
+                  ? "Anonymous"
+                  : author.display || displayName;
+
+                const authorInitials = authorName
+                  .trim()
+                  .split(/\s+/)
+                  .map((part) => part[0])
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase();
+
+                return (
+                  <article
+                    key={post.id}
+                    className="rounded-2xl border border-theme bg-surface p-5 sm:p-6"
+                  >
+                    {/* Author information */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-sm font-bold text-purple-500">
+                          {isAnonymous ? (
+                            <img
+                              src="/anonymous-avatar.png"
+                              alt="Anonymous"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : author.avatar_url ? (
+                            <img
+                              src={author.avatar_url}
+                              alt={authorName}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            authorInitials
+                          )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-foreground">
+                              {authorName}
+                            </span>
+
+                            {!isAnonymous && user.is_verified_admin && (
+                              <BadgeCheck
+                                className="h-5 w-5 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
+                                fill="currentColor"
+                                aria-label="Verified account"
+                              />
+                            )}
+                          </div>
+
+                          {!isAnonymous && author.username && (
+                            <p className="truncate text-xs text-muted">
+                              @{author.username}
+                            </p>
+                          )}
+
+                          <p className="mt-0.5 text-xs text-muted">
+                            {formatPostDate(post.created_at)} ·{" "}
+                            {formatPostTime(post.created_at)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span className="shrink-0 rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-500">
+                        {categoryLabels[post.category] || post.category}
+                      </span>
+                    </div>
+
+                    {/* Post content */}
+                    <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-foreground">
+                      {post.content}
+                    </p>
+
+                    {/* Post reactions */}
+                    <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-theme pt-4 text-xs text-muted">
+                      <span>♥ {post.reactions.love} likes</span>
+
+                      <span>✨ {post.reactions.me_too} me too</span>
+
+                      <span>▤ {post.comments_count ?? 0} comments</span>
+                    </div>
+                  </article>
+                );
+              })}
+
+              {/* Infinite scroll trigger */}
+              {hasMorePosts && (
+                <div
+                  ref={loadMoreRef}
+                  className="flex min-h-16 items-center justify-center py-4"
+                >
+                  {loadingMorePosts && (
+                    <p className="text-sm text-muted">
+                      Loading more posts...
+                    </p>
+                  )}
                 </div>
+              )}
 
-                <p className="mt-5 whitespace-pre-wrap text-[15px] leading-7 text-foreground">
-                  {post.content}
+              {/* Load-more error and retry */}
+              {loadMoreError && (
+                <div className="py-4 text-center">
+                  <p className="text-sm text-red-500">
+                    {loadMoreError}
+                  </p>
+
+                  <button
+                    onClick={() => void fetchNextPosts()}
+                    disabled={loadingMorePosts}
+                    className="mt-3 rounded-xl border border-theme px-4 py-2 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10 disabled:opacity-50"
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {/* End of posts */}
+              {!hasMorePosts && (
+                <p className="py-5 text-center text-xs text-muted">
+                  You're all caught up.
                 </p>
-
-                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-theme pt-3 text-xs font-medium text-muted">
-                  <span className="flex items-center gap-2 rounded-full px-3 py-2">
-                    <Heart size={16} />
-                    {post.reactions.love} likes
-                  </span>
-
-                  <span className="flex items-center gap-2 rounded-full px-3 py-2">
-                    <Sparkles size={16} />
-                    {post.reactions.me_too} me too
-                  </span>
-
-                  <span className="flex items-center gap-2 rounded-full px-3 py-2">
-                    <MessageCircle size={16} />
-                    {post.comments_count ?? 0} comments
-                  </span>
-                </div>
-              </article>
-            ))
-          )}
-
-          {!postsLoading && !postsError && posts.length > 0 && (
-            <Link
-              href="/my-posts"
-              className="flex items-center justify-center gap-2 py-3 text-center text-sm font-semibold text-purple-500 outline-none transition-colors hover:text-purple-400 focus-visible:text-purple-400"
-            >
-              Manage all your posts
-              <ArrowRight size={16} />
-            </Link>
+              )}
+            </>
           )}
         </div>
       )}
 
       {/* About tab */}
       {activeTab === "About" && (
-        <section className="mt-5 rounded-2xl border border-theme bg-surface p-5 shadow-sm sm:p-7">
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">
+        <section className="mt-5 rounded-2xl border border-theme bg-surface p-5 sm:p-6">
+          <h2 className="text-base font-semibold text-foreground">
             About this profile
           </h2>
 
-          <div className="mt-4 divide-y divide-theme [&>div]:py-4">
+          <div className="mt-5 space-y-5">
             <div>
-              <p className="text-xs font-medium text-muted">
-                Display name
-              </p>
+              <p className="text-xs text-muted">Display name</p>
               <p className="mt-1 text-sm text-foreground">
                 {displayName}
               </p>
             </div>
 
             <div>
-              <p className="text-xs font-medium text-muted">
-                Username
-              </p>
+              <p className="text-xs text-muted">Username</p>
               <p className="mt-1 text-sm text-foreground">
                 @{user.username}
               </p>
             </div>
 
             <div>
-              <p className="text-xs font-medium text-muted">
-                Email
-              </p>
+              <p className="text-xs text-muted">Email</p>
               <p className="mt-1 text-sm text-foreground">
                 {user.email}
               </p>
             </div>
 
             <div>
-              <p className="text-xs font-medium text-muted">
-                Bio
-              </p>
+              <p className="text-xs text-muted">Bio</p>
               <p className="mt-1 text-sm leading-6 text-foreground">
                 {bio}
               </p>
             </div>
 
             <div>
-              <p className="text-xs font-medium text-muted">
-                Member since
-              </p>
+              <p className="text-xs text-muted">Member since</p>
               <p className="mt-1 text-sm text-foreground">
                 {formatDate(user.date_joined)}
               </p>
             </div>
 
             <div>
-              <p className="text-xs font-medium text-muted">
-                Profile visibility
-              </p>
+              <p className="text-xs text-muted">Profile visibility</p>
               <p className="mt-1 text-sm text-foreground">
                 {user.is_profile_private ? "Private" : "Public"}
               </p>
@@ -412,9 +602,8 @@ export default function ProfilePage() {
 
           <Link
             href="/settings/edit-profile"
-            className="mt-4 inline-flex items-center gap-2 rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold text-purple-500 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-purple-500/10 focus-visible:ring-2 focus-visible:ring-purple-500/60"
+            className="mt-7 inline-flex rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10"
           >
-            <Pencil size={15} />
             Edit your information
           </Link>
         </section>

@@ -21,10 +21,13 @@ type DropdownOption = {
 };
 
 const categories: DropdownOption[] = [
-  { label: "Love", value: "love" },
-  { label: "Life", value: "life" },
-  { label: "Mental Health", value: "mental_health" },
+  { label: "Career", value: "career" },
   { label: "Family", value: "family" },
+  { label: "Education", value: "education" },
+  { label: "Lifestyle", value: "lifestyle" },
+  { label: "Relationship", value: "relationship" },
+  { label: "Mental Wellbeing", value: "mental_wellbeing" },
+  { label: "Personal Growth", value: "personal_growth" },
 ];
 
 const intents: DropdownOption[] = [
