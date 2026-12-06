@@ -73,7 +73,7 @@ export default function PostCard({
 
   const contentRef = useRef<HTMLAnchorElement>(null);
 
-  // Synchronize with the latest server data.
+  // Synchronize reactions with the latest server data.
   useEffect(() => {
     setReactionCounts({
       love: post.reactions?.love ?? 0,
@@ -88,28 +88,37 @@ export default function PostCard({
     post.reactions?.mine?.[0],
   ]);
 
+  // Synchronize saved state.
   useEffect(() => {
     setSaved(post.saved ?? false);
   }, [post.id, post.saved]);
 
-  // Detect whether collapsed text is actually cut off.
+  // Detect whether the post exceeds five lines.
   useEffect(() => {
-    if (expanded) return;
+    const element = contentRef.current;
 
-    const check = () => {
-      const element = contentRef.current;
+    if (!element) return;
 
-      if (element) {
-        setIsClamped(
-          element.scrollHeight > element.clientHeight + 1
-        );
-      }
+    const checkHeight = () => {
+      if (expanded) return;
+
+      setIsClamped(
+        element.scrollHeight > element.clientHeight + 1
+      );
     };
 
-    check();
-    window.addEventListener("resize", check);
+    const frame = requestAnimationFrame(checkHeight);
 
-    return () => window.removeEventListener("resize", check);
+    const observer = new ResizeObserver(checkHeight);
+    observer.observe(element);
+
+    window.addEventListener("resize", checkHeight);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", checkHeight);
+    };
   }, [post.content, expanded]);
 
   // Share post.
@@ -133,7 +142,7 @@ export default function PostCard({
     }
   };
 
-  // Add, replace or remove the user's reaction.
+  // Add, replace or remove a reaction.
   async function handleReaction(type: ReactionType) {
     if (reactionLoading) return;
 
@@ -142,7 +151,6 @@ export default function PostCard({
 
     const removingReaction = previousReaction === type;
 
-    // Update the UI immediately.
     setReactionCounts((current) => {
       const updated = { ...current };
 
@@ -166,7 +174,6 @@ export default function PostCard({
     try {
       await toggleReaction(String(post.id), type);
     } catch (error) {
-      // Restore previous state if the request fails.
       setReactionCounts(previousCounts);
       setMyReaction(previousReaction);
 
@@ -180,7 +187,6 @@ export default function PostCard({
   const totalReactions =
     reactionCounts.love + reactionCounts.me_too;
 
-  // Only show verification for visible, non-anonymous identities.
   const showVerifiedBadge = !post.anonymous && post.verified === true;
 
   return (
@@ -190,9 +196,8 @@ export default function PostCard({
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
 
-          {/* Author Display Picture */}
+          {/* Author avatar */}
           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white ring-2 ring-purple-500/20 ring-offset-2 ring-offset-transparent sm:h-11 sm:w-11 sm:text-base">
-
             {post.anonymous ? (
               <img
                 src="/anonymous-avatar.png"
@@ -208,11 +213,9 @@ export default function PostCard({
             ) : (
               post.author.charAt(0).toUpperCase()
             )}
-
           </div>
 
           <div className="min-w-0">
-            {/* Author name and verification badge */}
             <div className="flex min-w-0 items-center gap-1.5">
               {showAuthorLink && !post.anonymous && post.username ? (
                 <Link
@@ -258,17 +261,20 @@ export default function PostCard({
       <Link
         ref={contentRef}
         href={`/post/${post.id}`}
-        className={`mt-3 block whitespace-pre-wrap break-words text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:mt-5 ${
-          expanded ? "" : "line-clamp-4"
-        }`}
+        className="mt-3 block whitespace-pre-wrap break-words text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:mt-5"
         style={{
           fontSize: "var(--post-font-size, 14px)",
           lineHeight: "var(--post-line-height, 1.65)",
+          display: expanded ? "block" : "-webkit-box",
+          WebkitLineClamp: expanded ? "unset" : 5,
+          WebkitBoxOrient: "vertical",
+          overflow: expanded ? "visible" : "hidden",
         }}
       >
         {post.content}
       </Link>
 
+      {/* See more / See less */}
       {(isClamped || expanded) && (
         <button
           type="button"
@@ -290,7 +296,6 @@ export default function PostCard({
             onMouseEnter={() => setReactionPanelOpen(true)}
             onMouseLeave={() => setReactionPanelOpen(false)}
           >
-            {/* Floating reaction panel */}
             <div
               role="group"
               aria-label="Choose a reaction"
@@ -330,7 +335,6 @@ export default function PostCard({
               })}
             </div>
 
-            {/* Main reaction button */}
             <button
               type="button"
               onClick={() =>
