@@ -1,4 +1,3 @@
-
 /**
  * types.ts
  *
@@ -191,8 +190,17 @@ export interface DeactivatePayload {
 
 // Posts (posts/urls.py)
 
-export type PostCategory = "love" | "life" | "mental_health" | "family";
+export type PostCategory =
+  | "career"
+  | "family"
+  | "education"
+  | "lifestyle"
+  | "relationship"
+  | "mental_wellbeing"
+  | "personal_growth";
+
 export type PostIntent = "vent" | "advice" | "similar" | "talk";
+
 export type ReactionType = "love" | "me_too";
 
 export interface ReactionSummary {
@@ -363,6 +371,7 @@ export type ReportReason =
   | "other";
 
 export type Severity = "low" | "medium" | "critical";
+
 export type ContentStatus = "approved" | "flagged" | "removed";
 
 export interface ReportPayload {
@@ -405,7 +414,9 @@ export interface ModerationFlagDto {
 // Settings (settings/urls.py)
 
 export type Theme = "light" | "dark" | "system";
+
 export type FontSize = "small" | "medium" | "large";
+
 export type LanguageCode = "ar" | "en" | "es" | "fr" | "pt" | "sw";
 
 export interface AccountSettingsDto {

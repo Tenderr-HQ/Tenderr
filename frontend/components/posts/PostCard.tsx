@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
+  BadgeCheck,
   Check,
   Heart,
   MessageCircle,
@@ -32,6 +33,7 @@ export type PostCardData = {
   username?: string;
   avatar?: string;
   anonymous: boolean;
+  verified?: boolean;
   category: string;
   content: string;
   time: string;
@@ -178,39 +180,61 @@ export default function PostCard({
   const totalReactions =
     reactionCounts.love + reactionCounts.me_too;
 
+  // Only show verification for visible, non-anonymous identities.
+  const showVerifiedBadge = !post.anonymous && post.verified === true;
+
   return (
     <article className="rounded-2xl border border-theme bg-surface p-3 shadow-sm transition-all duration-200 hover:border-purple-500/40 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6">
 
       {/* Author information */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+
+          {/* Author Display Picture */}
           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white ring-2 ring-purple-500/20 ring-offset-2 ring-offset-transparent sm:h-11 sm:w-11 sm:text-base">
+
             {post.anonymous ? (
-              "?"
+              <img
+                src="/anonymous-avatar.png"
+                alt="Anonymous"
+                className="h-full w-full rounded-full object-cover"
+              />
             ) : post.avatar ? (
               <img
                 src={post.avatar}
-                alt=""
+                alt={post.author}
                 className="h-full w-full object-cover"
               />
             ) : (
               post.author.charAt(0).toUpperCase()
             )}
+
           </div>
 
           <div className="min-w-0">
-            {showAuthorLink && !post.anonymous && post.username ? (
-              <Link
-                href={`/user/${post.username.replace(/^@/, "")}`}
-                className="block truncate text-[13px] font-semibold text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:text-sm"
-              >
-                {post.author}
-              </Link>
-            ) : (
-              <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
-                {post.anonymous ? "Anonymous" : post.author}
-              </p>
-            )}
+            {/* Author name and verification badge */}
+            <div className="flex min-w-0 items-center gap-1.5">
+              {showAuthorLink && !post.anonymous && post.username ? (
+                <Link
+                  href={`/user/${post.username.replace(/^@/, "")}`}
+                  className="truncate text-[13px] font-semibold text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:text-sm"
+                >
+                  {post.author}
+                </Link>
+              ) : (
+                <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
+                  {post.anonymous ? "Anonymous" : post.author}
+                </p>
+              )}
+
+              {showVerifiedBadge && (
+                <BadgeCheck
+                  className="h-5 w-5 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
+                  fill="currentColor"
+                  aria-label="Verified account"
+                />
+              )}
+            </div>
 
             <p className="mt-0.5 text-[11px] text-muted sm:text-xs">
               {post.time}
