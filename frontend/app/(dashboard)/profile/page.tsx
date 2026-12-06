@@ -42,6 +42,69 @@ function formatPostTime(date: string) {
   });
 }
 
+/* Post content with five-line expansion */
+function ProfilePostContent({ content }: { content: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [isClamped, setIsClamped] = useState(false);
+
+  const contentRef = useRef<HTMLParagraphElement | null>(null);
+
+  useEffect(() => {
+    const element = contentRef.current;
+
+    if (!element) return;
+
+    const checkHeight = () => {
+      if (!expanded) {
+        setIsClamped(
+          element.scrollHeight > element.clientHeight + 1
+        );
+      }
+    };
+
+    const frame = requestAnimationFrame(checkHeight);
+
+    const observer = new ResizeObserver(checkHeight);
+    observer.observe(element);
+
+    window.addEventListener("resize", checkHeight);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", checkHeight);
+    };
+  }, [content, expanded]);
+
+  return (
+    <>
+      <p
+        ref={contentRef}
+        className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-foreground"
+        style={{
+          display: expanded ? "block" : "-webkit-box",
+          WebkitLineClamp: expanded ? "unset" : 5,
+          WebkitBoxOrient: "vertical",
+          overflow: expanded ? "visible" : "hidden",
+        }}
+      >
+        {content}
+      </p>
+
+      {(isClamped || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((previous) => !previous)}
+          aria-expanded={expanded}
+          className="mt-2 text-xs font-semibold text-purple-500 transition-colors hover:text-purple-400"
+        >
+          {expanded ? "See less" : "See more"}
+        </button>
+      )}
+    </>
+  );
+}
+
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState("Posts");
 
@@ -491,9 +554,7 @@ export default function ProfilePage() {
                     </div>
 
                     {/* Post content */}
-                    <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-foreground">
-                      {post.content}
-                    </p>
+                    <ProfilePostContent content={post.content} />
 
                     {/* Post reactions */}
                     <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-theme pt-4 text-xs text-muted">
