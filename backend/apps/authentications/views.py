@@ -75,7 +75,7 @@ def _set_jwt_cookies(response, access: str, refresh: str) -> None:
     refresh_max_age = 14 * 24 * 60 * 60
 
     response.set_cookie(
-        'unheard_access', access,
+        'tenderr_access', access,
         max_age=access_max_age,
         httponly=True,
         secure=settings.SESSION_COOKIE_SECURE,  # True in production
@@ -83,7 +83,7 @@ def _set_jwt_cookies(response, access: str, refresh: str) -> None:
         path='/',
     )
     response.set_cookie(
-        'unheard_refresh', refresh,
+        'tenderr_refresh', refresh,
         max_age=refresh_max_age,
         httponly=True,
         secure=settings.SESSION_COOKIE_SECURE,
