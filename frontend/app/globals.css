@@ -235,3 +235,34 @@ a {
 .auth-fade-in {
   animation: authFadeIn 450ms ease-out both;
 }
+
+/* Loading spinner animation */
+@keyframes tenderr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  animation: tenderr-spin 0.7s linear infinite;
+  transform-origin: center;
+}
+
+/* Keep loading spinner active with reduced motion */
+html[data-reduce-motion="true"] .loading-spinner {
+  animation-name: tenderr-spin !important;
+  animation-duration: 0.7s !important;
+  animation-timing-function: linear !important;
+  animation-iteration-count: infinite !important;
+}
+
+/* Prevent automatic zoom on mobile form inputs */
+@media screen and (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

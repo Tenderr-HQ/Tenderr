@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,10 +13,14 @@ import {
   User,
   AtSign,
 } from "lucide-react";
+import { GoogleLogin } from "@react-oauth/google";
 
 import AuthModeToggle from "@/components/auth/AuthModeToggle";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-import { register } from "@/lib/api/auth";
+import {
+  register,
+  loginWithOAuth,
+} from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
 export default function SignupPage() {
@@ -32,8 +36,58 @@ export default function SignupPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Google button responsive width
+  const googleButtonContainerRef = useRef<HTMLDivElement>(null);
+  const [googleButtonWidth, setGoogleButtonWidth] = useState(0);
+
+  useEffect(() => {
+    const element = googleButtonContainerRef.current;
+
+    if (!element) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setGoogleButtonWidth(
+        Math.round(entry.contentRect.width)
+      );
+    });
+
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, []);
+
+  // GOOGLE AUTHENTICATION
+  async function handleGoogleSuccess(credential?: string) {
+    if (!credential) {
+      setError(
+        "Google authentication did not return a valid credential."
+      );
+      return;
+    }
+
+    setError("");
+    setGoogleLoading(true);
+
+    try {
+      await loginWithOAuth({
+        provider: "google",
+        id_token: credential,
+      });
+
+      router.replace("/home");
+      router.refresh();
+    } catch (err: unknown) {
+      const apiError = toApiError(err);
+      setError(apiError.message);
+    } finally {
+      setGoogleLoading(false);
+    }
+  }
+
+  // EMAIL SIGNUP
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -102,8 +156,9 @@ export default function SignupPage() {
             </h1>
 
             <p className="mt-5 max-w-md text-base leading-7 text-white/75">
-              Join a community where you can express yourself, share your
-              thoughts, and connect with people who understand.
+              Join a community where you can express yourself,
+              share your thoughts, and connect with people who
+              understand.
             </p>
 
             <div className="mt-10 flex items-center gap-3 text-sm text-white/60">
@@ -134,6 +189,7 @@ export default function SignupPage() {
             {/* ANIMATED CONTENT */}
             <div className="auth-fade-in">
 
+              {/* HEADING */}
               <div className="mb-7">
                 <h2 className="text-3xl font-bold tracking-tight text-foreground">
                   Create your account
@@ -154,11 +210,62 @@ export default function SignupPage() {
                 </div>
               )}
 
+              {/* GOOGLE SIGNUP */}
+              <div className="mb-6">
+                <div
+                  ref={googleButtonContainerRef}
+                  className="flex w-full justify-center"
+                >
+                  {googleButtonWidth > 0 && (
+                    <GoogleLogin
+                      onSuccess={(response) =>
+                        handleGoogleSuccess(response.credential)
+                      }
+                      onError={() =>
+                        setError(
+                          "Google sign-up failed. Please try again."
+                        )
+                      }
+                      theme="outline"
+                      size="large"
+                      shape="rectangular"
+                      text="continue_with"
+                      width={String(googleButtonWidth)}
+                      logo_alignment="center"
+                      useOneTap={false}
+                    />
+                  )}
+                </div>
+
+                {googleLoading && (
+                  <div className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
+                    <LoadingSpinner size="sm" />
+                    <span>Creating your account...</span>
+                  </div>
+                )}
+              </div>
+
+              {/* DIVIDER */}
+              <div className="mb-6 flex items-center gap-4">
+                <div className="h-px flex-1 bg-theme" />
+
+                <span className="text-xs font-medium uppercase tracking-wider text-muted">
+                  Or sign up with email
+                </span>
+
+                <div className="h-px flex-1 bg-theme" />
+              </div>
+
               {/* SIGNUP FORM */}
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form
+                onSubmit={handleSubmit}
+                className="space-y-4"
+              >
 
                 {/* FULL NAME + USERNAME */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+                  {/* FULL NAME */}
                   <div>
                     <label
                       htmlFor="fullName"
@@ -177,7 +284,9 @@ export default function SignupPage() {
                         id="fullName"
                         type="text"
                         value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        onChange={(e) =>
+                          setFullName(e.target.value)
+                        }
                         placeholder="Your name"
                         autoComplete="name"
                         required
@@ -186,6 +295,7 @@ export default function SignupPage() {
                     </div>
                   </div>
 
+                  {/* USERNAME */}
                   <div>
                     <label
                       htmlFor="username"
@@ -204,7 +314,9 @@ export default function SignupPage() {
                         id="username"
                         type="text"
                         value={username}
-                        onChange={(e) => setUsername(e.target.value)}
+                        onChange={(e) =>
+                          setUsername(e.target.value)
+                        }
                         placeholder="username"
                         autoComplete="username"
                         required
@@ -244,6 +356,8 @@ export default function SignupPage() {
 
                 {/* PASSWORD + CONFIRM PASSWORD */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+                  {/* PASSWORD */}
                   <div>
                     <label
                       htmlFor="password"
@@ -262,7 +376,9 @@ export default function SignupPage() {
                         id="password"
                         type={showPassword ? "text" : "password"}
                         value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) =>
+                          setPassword(e.target.value)
+                        }
                         placeholder="Minimum 8 characters"
                         autoComplete="new-password"
                         required
@@ -271,8 +387,14 @@ export default function SignupPage() {
 
                       <button
                         type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        onClick={() =>
+                          setShowPassword(!showPassword)
+                        }
+                        aria-label={
+                          showPassword
+                            ? "Hide password"
+                            : "Show password"
+                        }
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted transition hover:text-foreground"
                       >
                         {showPassword ? (
@@ -284,6 +406,7 @@ export default function SignupPage() {
                     </div>
                   </div>
 
+                  {/* CONFIRM PASSWORD */}
                   <div>
                     <label
                       htmlFor="confirmPassword"
@@ -300,9 +423,13 @@ export default function SignupPage() {
 
                       <input
                         id="confirmPassword"
-                        type={showConfirmPassword ? "text" : "password"}
+                        type={
+                          showConfirmPassword ? "text" : "password"
+                        }
                         value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        onChange={(e) =>
+                          setConfirmPassword(e.target.value)
+                        }
                         placeholder="Repeat password"
                         autoComplete="new-password"
                         required
@@ -312,10 +439,14 @@ export default function SignupPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          setShowConfirmPassword(!showConfirmPassword)
+                          setShowConfirmPassword(
+                            !showConfirmPassword
+                          )
                         }
                         aria-label={
-                          showConfirmPassword ? "Hide password" : "Show password"
+                          showConfirmPassword
+                            ? "Hide password"
+                            : "Show password"
                         }
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted transition hover:text-foreground"
                       >
@@ -332,7 +463,7 @@ export default function SignupPage() {
                 {/* SUBMIT */}
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || googleLoading}
                   aria-label={loading ? "Loading" : undefined}
                   className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white shadow-lg shadow-purple-600/20 transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-70"
                 >

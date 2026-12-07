@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,10 +11,14 @@ import {
   Mail,
   ShieldCheck,
 } from "lucide-react";
+import { GoogleLogin } from "@react-oauth/google";
 
 import AuthModeToggle from "@/components/auth/AuthModeToggle";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-import { login } from "@/lib/api/auth";
+import {
+  login,
+  loginWithOAuth,
+} from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
 export default function LoginPage() {
@@ -23,9 +27,32 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Responsive Google button width
+  const googleButtonContainerRef = useRef<HTMLDivElement>(null);
+  const [googleButtonWidth, setGoogleButtonWidth] = useState(0);
+
+  useEffect(() => {
+    const element = googleButtonContainerRef.current;
+
+    if (!element) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setGoogleButtonWidth(
+        Math.round(entry.contentRect.width)
+      );
+    });
+
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, []);
+
+  // EMAIL LOGIN
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -45,6 +72,34 @@ export default function LoginPage() {
       setError(apiError.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  // GOOGLE LOGIN
+  async function handleGoogleSuccess(credential?: string) {
+    if (!credential) {
+      setError(
+        "Google authentication did not return a valid credential."
+      );
+      return;
+    }
+
+    setError("");
+    setGoogleLoading(true);
+
+    try {
+      await loginWithOAuth({
+        provider: "google",
+        id_token: credential,
+      });
+
+      router.replace("/home");
+      router.refresh();
+    } catch (err: unknown) {
+      const apiError = toApiError(err);
+      setError(apiError.message);
+    } finally {
+      setGoogleLoading(false);
     }
   }
 
@@ -106,12 +161,12 @@ export default function LoginPage() {
               </span>
             </div>
 
-            {/* TOGGLE */}
+            {/* AUTH TOGGLE */}
             <AuthModeToggle active="login" />
 
-            {/* ANIMATED CONTENT */}
             <div className="auth-fade-in">
 
+              {/* HEADING */}
               <div className="mb-8">
                 <h2 className="text-3xl font-bold tracking-tight text-foreground">
                   Welcome back
@@ -132,8 +187,57 @@ export default function LoginPage() {
                 </div>
               )}
 
+              {/* GOOGLE SIGN IN */}
+              <div className="mb-6">
+                <div
+                  ref={googleButtonContainerRef}
+                  className="flex w-full justify-center"
+                >
+                  {googleButtonWidth > 0 && (
+                    <GoogleLogin
+                      onSuccess={(response) =>
+                        handleGoogleSuccess(response.credential)
+                      }
+                      onError={() =>
+                        setError(
+                          "Google sign-in failed. Please try again."
+                        )
+                      }
+                      theme="outline"
+                      size="large"
+                      shape="rectangular"
+                      text="continue_with"
+                      width={String(googleButtonWidth)}
+                      logo_alignment="center"
+                      useOneTap={false}
+                    />
+                  )}
+                </div>
+
+                {googleLoading && (
+                  <div className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
+                    <LoadingSpinner size="sm" />
+                    <span>Signing in with Google...</span>
+                  </div>
+                )}
+              </div>
+
+              {/* DIVIDER */}
+              <div className="mb-6 flex items-center gap-4">
+                <div className="h-px flex-1 bg-theme" />
+
+                <span className="text-xs font-medium uppercase tracking-wider text-muted">
+                  Or continue with email
+                </span>
+
+                <div className="h-px flex-1 bg-theme" />
+              </div>
+
               {/* LOGIN FORM */}
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form
+                onSubmit={handleSubmit}
+                className="space-y-5"
+              >
 
                 {/* EMAIL */}
                 <div>
@@ -200,8 +304,14 @@ export default function LoginPage() {
 
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() =>
+                        setShowPassword(!showPassword)
+                      }
+                      aria-label={
+                        showPassword
+                          ? "Hide password"
+                          : "Show password"
+                      }
                       className="absolute right-4 top-1/2 -translate-y-1/2 text-muted transition hover:text-foreground"
                     >
                       {showPassword ? (
@@ -216,7 +326,7 @@ export default function LoginPage() {
                 {/* SUBMIT */}
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || googleLoading}
                   aria-label={loading ? "Loading" : undefined}
                   className="flex h-12 w-full items-center justify-center rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white shadow-lg shadow-purple-600/20 transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-70"
                 >
