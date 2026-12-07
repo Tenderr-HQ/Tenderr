@@ -1,3 +1,4 @@
+
 interface LoadingSpinnerProps {
   size?: "sm" | "md" | "lg";
 }
@@ -13,20 +14,9 @@ export default function LoadingSpinner({
 
   return (
     <div
-      className={`${sizes[size]} rounded-full border-[3px] border-white/30 border-t-white`}
-      style={{
-        animation: "tenderr-spin 0.7s linear infinite",
-      }}
+      className={`${sizes[size]} loading-spinner rounded-full border-[3px] border-white/30 border-t-white`}
       role="status"
       aria-label="Loading"
-    >
-      <style jsx>{`
-        @keyframes tenderr-spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-      `}</style>
-    </div>
+    />
   );
 }

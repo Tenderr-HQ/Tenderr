@@ -10,6 +10,9 @@ import {
   MessageCircle,
   Compass,
   BadgeCheck,
+  Clock,
+  X,
+  Trash2,
 } from "lucide-react";
 
 import {
@@ -19,13 +22,79 @@ import {
 
 type SearchTab = "users" | "posts" | "communities";
 
+const HISTORY_KEY = "tenderr_explore_search_history";
+const MAX_HISTORY = 15;
+
 export default function ExplorePanel() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResults | null>(null);
   const [activeTab, setActiveTab] = useState<SearchTab>("users");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
 
+  // Load search history from localStorage.
+  useEffect(() => {
+    try {
+      const savedHistory = localStorage.getItem(HISTORY_KEY);
+
+      if (savedHistory) {
+        const parsed: unknown = JSON.parse(savedHistory);
+
+        if (Array.isArray(parsed)) {
+          setSearchHistory(
+            parsed.filter(
+              (item): item is string =>
+                typeof item === "string"
+            ).slice(0, MAX_HISTORY)
+          );
+        }
+      }
+    } catch {
+      localStorage.removeItem(HISTORY_KEY);
+    }
+  }, []);
+
+  // Save history whenever it changes.
+  useEffect(() => {
+    localStorage.setItem(
+      HISTORY_KEY,
+      JSON.stringify(searchHistory)
+    );
+  }, [searchHistory]);
+
+  // Add a successful search to history.
+  const saveSearch = (value: string) => {
+    const cleanedQuery = value.trim();
+
+    if (!cleanedQuery) return;
+
+    setSearchHistory((previous) => {
+      const updated = [
+        cleanedQuery,
+        ...previous.filter(
+          (item) =>
+            item.toLowerCase() !== cleanedQuery.toLowerCase()
+        ),
+      ].slice(0, MAX_HISTORY);
+
+      return updated;
+    });
+  };
+
+  // Remove one search from history.
+  const removeSearch = (value: string) => {
+    setSearchHistory((previous) =>
+      previous.filter((item) => item !== value)
+    );
+  };
+
+  // Clear all search history.
+  const clearHistory = () => {
+    setSearchHistory([]);
+  };
+
+  // Search backend with debounce.
   useEffect(() => {
     const trimmedQuery = query.trim();
 
@@ -47,6 +116,7 @@ export default function ExplorePanel() {
 
         if (isActive) {
           setResults(data);
+          saveSearch(trimmedQuery);
         }
       } catch {
         if (isActive) {
@@ -100,7 +170,9 @@ export default function ExplorePanel() {
   return (
     <div className="flex min-h-full flex-col bg-background px-5 py-7 text-foreground transition-colors duration-200">
       <div className="mb-7">
-        <h2 className="text-lg font-semibold text-foreground">Explore</h2>
+        <h2 className="text-lg font-semibold text-foreground">
+          Explore
+        </h2>
         <p className="mt-1 text-sm text-muted">
           Discover people, posts and communities.
         </p>
@@ -121,24 +193,88 @@ export default function ExplorePanel() {
           className="w-full rounded-xl border border-theme bg-surface-elevated py-3 pl-11 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500/60"
         />
 
-        {isLoading && (
+        {isLoading ? (
           <Loader2
             size={17}
             className="absolute right-4 top-1/2 -translate-y-1/2 animate-spin text-purple-500"
           />
-        )}
+        ) : query.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+          >
+            <X size={17} />
+          </button>
+        ) : null}
       </div>
 
-      {/* Initial state */}
+      {/* Initial state and search history */}
       {query.trim().length === 0 && (
-        <div className="mt-8 rounded-xl border border-dashed border-theme bg-surface px-4 py-8 text-center">
-          <Compass size={26} className="mx-auto text-muted" />
-          <p className="mt-3 text-sm font-medium text-foreground">
-            Explore Tenderr
-          </p>
-          <p className="mt-1 text-xs leading-5 text-muted">
-            Find people, discover conversations and join communities.
-          </p>
+        <div className="mt-7">
+          {searchHistory.length > 0 ? (
+            <>
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Clock size={16} className="text-muted" />
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Recent searches
+                  </h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={clearHistory}
+                  className="flex items-center gap-1 text-xs text-muted transition hover:text-red-500"
+                >
+                  <Trash2 size={13} />
+                  Clear all
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                {searchHistory.map((item) => (
+                  <div
+                    key={item}
+                    className="flex items-center gap-3 rounded-xl px-2 py-3 transition hover:bg-surface-elevated"
+                  >
+                    <Clock
+                      size={16}
+                      className="shrink-0 text-muted"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setQuery(item)}
+                      className="min-w-0 flex-1 truncate text-left text-sm text-foreground"
+                    >
+                      {item}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => removeSearch(item)}
+                      aria-label={`Remove ${item} from search history`}
+                      className="shrink-0 rounded-full p-1 text-muted transition hover:bg-red-500/10 hover:text-red-500"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="rounded-xl border border-dashed border-theme bg-surface px-4 py-8 text-center">
+              <Compass size={26} className="mx-auto text-muted" />
+              <p className="mt-3 text-sm font-medium text-foreground">
+                Explore Tenderr
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted">
+                Find people, discover conversations and join communities.
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -152,7 +288,10 @@ export default function ExplorePanel() {
       {/* Loading */}
       {query.trim().length >= 2 && isLoading && (
         <div className="flex justify-center py-10">
-          <Loader2 size={22} className="animate-spin text-purple-500" />
+          <Loader2
+            size={22}
+            className="animate-spin text-purple-500"
+          />
         </div>
       )}
 
@@ -285,7 +424,10 @@ export default function ExplorePanel() {
                         />
                       ) : (
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-purple-500/15">
-                          <Users size={19} className="text-purple-500" />
+                          <Users
+                            size={19}
+                            className="text-purple-500"
+                          />
                         </div>
                       )}
 
