@@ -1,15 +1,17 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
-// ---------- Configuration ----------
+// =====================================================
+// CONFIGURATION
+// =====================================================
 
 const DJANGO_API_URL = process.env.DJANGO_API_URL;
 
 const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE || "unheard_access";
+  process.env.JWT_ACCESS_COOKIE || "tenderr_access";
 
 const REFRESH_COOKIE =
-  process.env.JWT_REFRESH_COOKIE || "unheard_refresh";
+  process.env.JWT_REFRESH_COOKIE || "tenderr_refresh";
 
 const ACCESS_MAX_AGE = 30 * 60;
 const REFRESH_MAX_AGE = 14 * 24 * 60 * 60;
@@ -27,11 +29,13 @@ const refreshCookieOptions = {
   httpOnly: true,
   secure: isProduction,
   sameSite: "strict" as const,
-  // Must cover both /api/auth/ and /api/proxy/.
   path: "/api/",
 };
 
-// Keep these mappings aligned with the existing Django URLs.
+// =====================================================
+// AUTH ENDPOINT MAPPINGS
+// =====================================================
+
 const AUTH_ENDPOINTS: Record<string, string> = {
   register: "register/",
   login: "login/",
@@ -45,13 +49,19 @@ const AUTH_ENDPOINTS: Record<string, string> = {
   "password/reset/confirm": "password/reset/confirm/",
 };
 
-// ---------- Helpers ----------
+// =====================================================
+// HELPERS
+// =====================================================
 
 function isSameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
 
   if (origin) {
-    return origin === request.nextUrl.origin;
+    try {
+      return new URL(origin).origin === request.nextUrl.origin;
+    } catch {
+      return false;
+    }
   }
 
   const referer = request.headers.get("referer");
@@ -71,7 +81,12 @@ function jsonResponse(
   body: unknown,
   status = 200
 ): NextResponse {
-  return NextResponse.json(body, { status });
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 function setAuthCookies(
@@ -121,10 +136,12 @@ function getDjangoUrl(endpoint: string): string {
     throw new Error("DJANGO_API_URL is not configured.");
   }
 
-  return `${DJANGO_API_URL.replace(/\/$/, "")}/api/auth/${endpoint}`;
+  return `${DJANGO_API_URL.replace(/\/+$/, "")}/api/auth/${endpoint}`;
 }
 
-// ---------- Django Request ----------
+// =====================================================
+// DJANGO REQUEST
+// =====================================================
 
 async function callDjango(
   endpoint: string,
@@ -142,8 +159,6 @@ async function callDjango(
 
   const url = getDjangoUrl(endpoint);
 
-  console.log("[Tenderr Auth] Sending request to:", url);
-
   return fetch(url, {
     method: "POST",
     headers,
@@ -153,7 +168,9 @@ async function callDjango(
   });
 }
 
-// ---------- Refresh Helper ----------
+// =====================================================
+// TOKEN REFRESH
+// =====================================================
 
 async function refreshDjangoTokens(
   refreshToken: string
@@ -169,11 +186,15 @@ async function refreshDjangoTokens(
 
     const data = await readJson(response);
 
-    if (!response.ok || !data.access) {
+    if (
+      !response.ok ||
+      typeof data?.access !== "string" ||
+      !data.access
+    ) {
       console.error(
         "[Tenderr Auth] Token refresh failed:",
         response.status,
-        data.detail || data.code || "Unknown refresh error"
+        data?.detail || data?.code || "Invalid refresh response"
       );
 
       return null;
@@ -181,15 +202,24 @@ async function refreshDjangoTokens(
 
     return {
       access: data.access,
-      refresh: data.refresh,
+      refresh:
+        typeof data.refresh === "string"
+          ? data.refresh
+          : undefined,
     };
   } catch (error) {
-    console.error("[Tenderr Auth] Refresh connection error:", error);
+    console.error(
+      "[Tenderr Auth] Refresh connection error:",
+      error
+    );
+
     return null;
   }
 }
 
-// ---------- Main Handler ----------
+// =====================================================
+// MAIN AUTH HANDLER
+// =====================================================
 
 async function handleAuthRequest(
   request: NextRequest,
@@ -205,7 +235,9 @@ async function handleAuthRequest(
   }
 
   if (!DJANGO_API_URL) {
-    console.error("[Tenderr Auth] DJANGO_API_URL is missing.");
+    console.error(
+      "[Tenderr Auth] DJANGO_API_URL is missing."
+    );
 
     return jsonResponse(
       { detail: "Authentication server is not configured." },
@@ -338,7 +370,6 @@ async function handleAuthRequest(
           );
 
       clearAuthCookies(response);
-
       return response;
     } catch (error) {
       console.error("[Tenderr Auth] Logout error:", error);
@@ -369,11 +400,6 @@ async function handleAuthRequest(
 
     const data = await readJson(djangoResponse);
 
-    console.log(
-      "[Tenderr Auth] Django response status:",
-      djangoResponse.status
-    );
-
     if (!djangoResponse.ok) {
       console.error(
         "[Tenderr Auth] Django rejected the request:",
@@ -385,10 +411,14 @@ async function handleAuthRequest(
     }
 
     if (isLoginAction) {
-      if (!data.access || !data.refresh) {
+      if (
+        typeof data?.access !== "string" ||
+        !data.access ||
+        typeof data?.refresh !== "string" ||
+        !data.refresh
+      ) {
         console.error(
-          "[Tenderr Auth] Missing authentication tokens. Response fields:",
-          Object.keys(data)
+          "[Tenderr Auth] Missing authentication tokens."
         );
 
         return jsonResponse(
@@ -400,7 +430,11 @@ async function handleAuthRequest(
         );
       }
 
-      const { access, refresh, ...safeData } = data;
+      const {
+        access,
+        refresh,
+        ...safeData
+      } = data;
 
       const response = jsonResponse(safeData);
 
@@ -419,14 +453,16 @@ async function handleAuthRequest(
     return jsonResponse(
       {
         detail:
-          "Unable to communicate with the authentication server. Check the Next.js terminal for details.",
+          "Unable to communicate with the authentication server.",
       },
       502
     );
   }
 }
 
-// ---------- HTTP Methods ----------
+// =====================================================
+// HTTP METHODS
+// =====================================================
 
 export async function POST(
   request: NextRequest,

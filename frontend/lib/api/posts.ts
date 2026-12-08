@@ -3,30 +3,15 @@
  * posts.ts
  *
  * Client for `/api/posts/*` — feed, posts, comments, reactions,
- * anonymous letters, saved posts.
+ * anonymous letters, and saved posts.
  *
- * ANONYMITY RULES (must be reflected in UI):
- *   - Posts are anonymous by default. `is_anonymous` decides how
- *     the author chip renders (mask vs avatar).
- *   - After every submit, reset the compose form's `is_anonymous`
- *     toggle back to `true`.
- *   - If `allow_comments === false`, hide the comment composer and
- *     show the "support bar" instead (love / me_too / letters).
- *
- * PAGINATION MODEL — READ THIS FIRST:
- *   Every list endpoint returns `Paginated<T>`:
- *     { count, next, previous, results: T[] }
- *
- *   The frontend uses infinite scroll via TanStack Query's
- *   `useInfiniteQuery`. The `next` field (a full URL) is what
- *   `getNextPageParam` parses to find the next page number.
- *   There is no page-number UI, no "Previous" button, no numbered
- *   pagination anywhere in the app.
- *
- *   Page size is fixed at 20 on the backend (DRF PageNumberPagination).
- *   You do NOT pass page_size from the client.
+ * PAGINATION:
+ * Every list endpoint returns:
+ * { count, next, previous, results }
  */
+
 import { apiClient } from "./client";
+
 import type {
   CommentDto,
   CreateCommentPayload,
@@ -44,15 +29,6 @@ import type {
 // Feed tabs
 // ────────────────────────────────────────────────────────────
 
-/**
- * The four tabs on the home feed.
- *
- * Exported as a const tuple so:
- *   - `FeedTab` is a literal union ('for_you' | 'most_discussed' | ...)
- *     — not `string`. Typo-proof.
- *   - The tab bar UI can iterate `FEED_TABS` to render every tab.
- *   - Adding a fifth tab later is one line here + one backend case.
- */
 export const FEED_TABS = [
   "for_you",
   "most_discussed",
@@ -62,7 +38,6 @@ export const FEED_TABS = [
 
 export type FeedTab = (typeof FEED_TABS)[number];
 
-/** Human-readable labels for each tab. The UI reads this map. */
 export const FEED_TAB_LABELS: Record<FeedTab, string> = {
   for_you: "For you",
   most_discussed: "Most discussed",
@@ -76,22 +51,6 @@ export const FEED_TAB_LABELS: Record<FeedTab, string> = {
 
 /**
  * GET /api/posts/?tab=<tab>&page=<n>
- *
- * The home feed. Four tabs, one endpoint, one page per request.
- *
- * QUERY PARAMS:
- *   - tab:      for_you | most_discussed | latest | recommended
- *               (optional; backend defaults to for_you)
- *   - category: post category (optional, any tab)
- *   - intent:   vent | advice | similar | talk (optional, any tab)
- *   - page:     1-based page number (used by infinite scroll)
- *
- * RETURN:
- *   Always `Paginated<PostDto>`:
- *     { count, next, previous, results }
- *
- *   The `next` URL is what infinite scroll follows. When `next` is null,
- *   the feed is exhausted — do not fetch again.
  */
 export async function getFeed(
   params: {
@@ -111,16 +70,7 @@ export async function getFeed(
 /**
  * GET /api/posts/mine/?page=<n>
  *
- * The current user's own posts — approved, pending, AND soft-deleted.
- * Paginated like every list endpoint.
- *
- * The optional page argument supports infinite scrolling.
- *
- * USAGE:
- *   const response = await getMyPosts(1);
- *   const nextPage = await getMyPosts(2);
- *
- *   Stop fetching when response.next is null.
+ * Returns the current user's own posts.
  */
 export async function getMyPosts(
   page: number = 1,
@@ -136,28 +86,58 @@ export async function getMyPosts(
 }
 
 /**
- * GET /api/posts/<id>/
+ * GET /api/posts/?tab=latest&page=<n>
  *
- * Single post. Used for permalink pages (/feed/<id>).
- * 404 if the post is not approved or has been soft-deleted —
- * unless the requester is the author.
+ * Frontend-only public profile posts.
+ *
+ * Uses the existing feed endpoint because there is currently
+ * no dedicated public user posts endpoint in the backend.
+ *
+ * IMPORTANT:
+ * This only filters the posts returned on the requested feed page.
+ * It does not guarantee that all posts belonging to the user
+ * will be retrieved.
+ */
+export async function getUserPosts(
+  username: string,
+  page: number = 1,
+): Promise<Paginated<PostDto>> {
+  const { data } = await apiClient.get<Paginated<PostDto>>(
+    "posts/",
+    {
+      params: {
+        tab: "latest",
+        page,
+      },
+    },
+  );
+
+  const results = data.results.filter((post) => {
+    const authorUsername = post.author_info?.username;
+
+    return (
+      !post.is_anonymous &&
+      authorUsername?.toLowerCase() === username.toLowerCase()
+    );
+  });
+
+  return {
+    ...data,
+    results,
+  };
+}
+
+/**
+ * GET /api/posts/<id>/
  */
 export async function getPost(id: string): Promise<PostDto> {
   const { data } = await apiClient.get<PostDto>(`posts/${id}/`);
+
   return data;
 }
 
 /**
  * POST /api/posts/create/
- *
- * Create a new post. It lands as `status: 'pending'` and a moderation
- * task flips it to `approved` asynchronously (usually within seconds).
- * The author can see it in /me/posts immediately; it does not appear
- * in the public feed until approved.
- *
- * IMPORTANT FOR THE FORM:
- *   After the POST succeeds, reset the compose form's `is_anonymous`
- *   toggle back to `true`. The default is anonymous.
  */
 export async function createPost(
   payload: CreatePostPayload,
@@ -173,27 +153,18 @@ export async function createPost(
 /**
  * DELETE /api/posts/<id>/
  *
- * Soft-delete (author only). Sets `is_removed = true` on the backend.
- * The post disappears from the feed immediately. The row stays in
- * the DB for abuse investigations.
+ * Soft-delete a post.
  */
 export async function deletePost(id: string): Promise<void> {
   await apiClient.delete(`posts/${id}/`);
 }
 
 // ────────────────────────────────────────────────────────────
-// Comments (1 level deep)
+// Comments
 // ────────────────────────────────────────────────────────────
 
 /**
  * GET /api/posts/<post_id>/comments/
- *
- * Top-level comments (parent = null) on a post. Returns only
- * approved comments. Block-aware.
- *
- * Returns empty results when the post has `allow_comments = false`.
- *
- * PAGINATED. Use infinite scroll.
  */
 export async function getComments(
   postId: string,
@@ -207,15 +178,6 @@ export async function getComments(
 
 /**
  * POST /api/posts/<post_id>/comments/create/
- *
- * Create a comment or reply.
- *   - Omit `parent` (or pass `parent: null`) → top-level comment.
- *   - Pass `parent: <commentId>` → one-level reply.
- *
- * BACKEND REJECTS:
- *   - 403 if `post.allow_comments === false`
- *   - 403 if a block relationship exists between you and the author
- *   - 400 if `parent` is itself a reply (replies are only 1 level deep)
  */
 export async function createComment(
   postId: string,
@@ -231,11 +193,6 @@ export async function createComment(
 
 /**
  * GET /api/posts/comments/<comment_id>/replies/
- *
- * The replies to a specific top-level comment. Lazy-loaded when the
- * user expands "View replies".
- *
- * PAGINATED. Use infinite scroll.
  */
 export async function getCommentReplies(
   commentId: string,
@@ -253,17 +210,6 @@ export async function getCommentReplies(
 
 /**
  * POST /api/posts/<post_id>/react/
- *
- * Toggle a reaction. One tap adds, the next tap removes.
- * Body: { type: 'love' | 'me_too' }
- * Response: { toggled: boolean, type: 'love' | 'me_too' }
- *
- * USE OPTIMISTIC UPDATES:
- *   The reaction count and the `mine` array on the PostDto should
- *   update immediately on tap, then reconcile with the server
- *   response.
- *
- *   On network failure, revert and show a toast.
  */
 export async function toggleReaction(
   postId: string,
@@ -283,15 +229,6 @@ export async function toggleReaction(
 
 /**
  * POST /api/posts/<post_id>/letters/
- *
- * Send a one-way private letter to the post's author.
- *
- * RULES:
- *   - Max 500 characters.
- *   - One letter per post per sender (409 if you already sent one).
- *   - You cannot send a letter to your own post (400).
- *   - The author can read it but cannot reply inside it — letters
- *     are not DMs.
  */
 export async function sendLetter(
   postId: string,
@@ -307,9 +244,6 @@ export async function sendLetter(
 
 /**
  * GET /api/posts/letters/inbox/
- *
- * Letters received on your posts, newest first. Paginated.
- * Use infinite scroll on /letters.
  */
 export async function getLetterInbox(): Promise<Paginated<LetterDto>> {
   const { data } = await apiClient.get<Paginated<LetterDto>>(
@@ -321,9 +255,6 @@ export async function getLetterInbox(): Promise<Paginated<LetterDto>> {
 
 /**
  * POST /api/posts/letters/<letter_id>/read/
- *
- * Mark a letter as read. Idempotent — safe to call repeatedly.
- * Only the recipient (the post's author) can call this.
  */
 export async function markLetterRead(letterId: string): Promise<void> {
   await apiClient.post(`posts/letters/${letterId}/read/`);
@@ -335,13 +266,6 @@ export async function markLetterRead(letterId: string): Promise<void> {
 
 /**
  * POST /api/posts/<post_id>/save/
- *
- * Toggle the saved state for the current user.
- * Response: { saved: boolean }
- *
- * USE OPTIMISTIC UPDATES:
- *   Flip the bookmark icon immediately. On network failure, revert
- *   and show a toast.
  */
 export async function toggleSavePost(
   postId: string,
@@ -355,21 +279,6 @@ export async function toggleSavePost(
 
 /**
  * GET /api/posts/saved/?page=<n>
- *
- * The current user's saved posts, newest save first. Paginated.
- *
- * AUTH: requires authentication. The /saved page should redirect
- * to /login if the request 401s.
- *
- * A post disappears from this list when:
- *   - the user unsaves it
- *   - the author blocks the user, or the user blocks the author
- *   - the post is soft-deleted or flagged by moderation
- *   - the post's author deactivates their account
- *
- * USAGE:
- *   const response = await getSavedPosts(1);
- *   const nextPage = await getSavedPosts(2);
  */
 export async function getSavedPosts(
   page: number = 1,
