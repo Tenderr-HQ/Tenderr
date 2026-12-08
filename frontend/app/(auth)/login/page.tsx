@@ -77,6 +77,8 @@ export default function LoginPage() {
 
   // GOOGLE LOGIN
   async function handleGoogleSuccess(credential?: string) {
+    if (googleLoading) return;
+
     if (!credential) {
       setError(
         "Google authentication did not return a valid credential."
@@ -191,35 +193,53 @@ export default function LoginPage() {
               <div className="mb-6">
                 <div
                   ref={googleButtonContainerRef}
-                  className="flex w-full justify-center"
+                  className="relative flex w-full justify-center"
+                  aria-busy={googleLoading}
                 >
                   {googleButtonWidth > 0 && (
-                    <GoogleLogin
-                      onSuccess={(response) =>
-                        handleGoogleSuccess(response.credential)
-                      }
-                      onError={() =>
-                        setError(
-                          "Google sign-in failed. Please try again."
-                        )
-                      }
-                      theme="outline"
-                      size="large"
-                      shape="rectangular"
-                      text="continue_with"
-                      width={String(googleButtonWidth)}
-                      logo_alignment="center"
-                      useOneTap={false}
-                    />
+                    <div
+                      className={`w-full transition-opacity ${
+                        googleLoading
+                          ? "pointer-events-none opacity-30"
+                          : "opacity-100"
+                      }`}
+                    >
+                      <GoogleLogin
+                        onSuccess={(response) =>
+                          handleGoogleSuccess(response.credential)
+                        }
+                        onError={() => {
+                          setGoogleLoading(false);
+                          setError(
+                            "Google sign-in failed. Please try again."
+                          );
+                        }}
+                        theme="outline"
+                        size="large"
+                        shape="rectangular"
+                        text="continue_with"
+                        width={String(googleButtonWidth)}
+                        logo_alignment="center"
+                        useOneTap={false}
+                      />
+                    </div>
+                  )}
+
+                  {/* GOOGLE LOADING OVERLAY */}
+                  {googleLoading && (
+                    <div
+                      className="absolute inset-0 z-10 flex items-center justify-center gap-3 rounded-xl bg-surface/90 backdrop-blur-sm"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <LoadingSpinner size="sm" />
+
+                      <span className="text-sm font-medium text-foreground">
+                        Signing in with Google...
+                      </span>
+                    </div>
                   )}
                 </div>
-
-                {googleLoading && (
-                  <div className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
-                    <LoadingSpinner size="sm" />
-                    <span>Signing in with Google...</span>
-                  </div>
-                )}
               </div>
 
               {/* DIVIDER */}
