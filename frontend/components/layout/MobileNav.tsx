@@ -1,6 +1,6 @@
+
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home,
@@ -25,7 +25,11 @@ const items: NavItem[] = [
   { label: "Communities", href: "/communities", icon: Users },
 ];
 
-export default function MobileNav() {
+interface MobileNavProps {
+  onCreatePost: () => void;
+}
+
+export default function MobileNav({ onCreatePost }: MobileNavProps) {
   const pathname = usePathname();
 
   const isActive = (href: string) => {
@@ -45,16 +49,8 @@ export default function MobileNav() {
           const Icon = item.icon;
           const isCreate = item.label === "Create";
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-label={item.label}
-              aria-current={active ? "page" : undefined}
-              className={`group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-medium outline-none transition-all duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 ${
-                active ? "text-purple-500" : "text-muted"
-              }`}
-            >
+          const content = (
+            <>
               <span
                 className={`flex items-center justify-center transition-all duration-200 ${
                   isCreate
@@ -67,12 +63,46 @@ export default function MobileNav() {
                 <Icon
                   className={isCreate ? "h-6 w-6" : "h-5 w-5"}
                   strokeWidth={isCreate ? 2.5 : 2}
-                  fill={active && item.label === "Saved" ? "currentColor" : "none"}
+                  fill={
+                    active && item.label === "Saved"
+                      ? "currentColor"
+                      : "none"
+                  }
                 />
               </span>
 
               <span className="truncate">{item.label}</span>
-            </Link>
+            </>
+          );
+
+          const className = `group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-1 text-[10px] font-medium outline-none transition-all duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 ${
+            active ? "text-purple-500" : "text-muted"
+          }`;
+
+          if (isCreate) {
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={onCreatePost}
+                aria-label="Create a post"
+                className={className}
+              >
+                {content}
+              </button>
+            );
+          }
+
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
+              className={className}
+            >
+              {content}
+            </a>
           );
         })}
       </div>

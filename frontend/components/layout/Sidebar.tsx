@@ -39,6 +39,7 @@ type CurrentUser = Awaited<ReturnType<typeof getMe>>;
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
+  onCreatePost: () => void;
 }
 
 const navigation: NavItem[] = [
@@ -53,7 +54,11 @@ const personal: NavItem[] = [
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
-export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
+export default function Sidebar({
+  collapsed,
+  onToggle,
+  onCreatePost,
+}: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -259,11 +264,12 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </div>
 
       {/* Create Post */}
-      <Link
-        href="/create-post"
+      <button
+        type="button"
+        onClick={onCreatePost}
         title={collapsed ? "Create a post" : undefined}
         className={`
-          group mt-6 flex h-11 shrink-0 items-center
+          group mt-6 flex h-11 w-full shrink-0 items-center
           justify-center overflow-hidden rounded-xl
           bg-gradient-to-r from-purple-600 to-violet-600
           text-sm font-semibold text-white
@@ -289,7 +295,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         >
           Create a post
         </span>
-      </Link>
+      </button>
 
       {/* Main Navigation */}
       <nav className="mt-7 space-y-1">
@@ -343,13 +349,15 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
             ${menuOpen ? "bg-surface-elevated" : ""}
           `}
         >
-          <div className="
-            flex h-10 w-10 shrink-0 items-center justify-center
-            overflow-hidden rounded-full
-            bg-gradient-to-br from-purple-500 to-violet-700
-            text-sm font-bold text-white
-            ring-2 ring-purple-500/20
-          ">
+          <div
+            className="
+              flex h-10 w-10 shrink-0 items-center justify-center
+              overflow-hidden rounded-full
+              bg-gradient-to-br from-purple-500 to-violet-700
+              text-sm font-bold text-white
+              ring-2 ring-purple-500/20
+            "
+          >
             {currentUser?.avatar_url ? (
               <img
                 src={currentUser.avatar_url}
@@ -452,38 +460,46 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 Manage accounts
               </Link>
 
-              <div className="
-                flex items-center justify-between rounded-lg
-                px-3 py-2.5 text-sm text-muted
-              ">
+              <div
+                className="
+                  flex items-center justify-between rounded-lg
+                  px-3 py-2.5 text-sm text-muted
+                "
+              >
                 <span className="flex items-center gap-3">
                   <UserPlus size={17} />
                   Switch account
                 </span>
 
-                <span className="
-                  rounded-full bg-purple-500/10
-                  px-2 py-0.5 text-[10px]
-                  font-medium text-purple-400
-                ">
+                <span
+                  className="
+                    rounded-full bg-purple-500/10
+                    px-2 py-0.5 text-[10px]
+                    font-medium text-purple-400
+                  "
+                >
                   Soon
                 </span>
               </div>
 
-              <div className="
-                flex items-center justify-between rounded-lg
-                px-3 py-2.5 text-sm text-muted
-              ">
+              <div
+                className="
+                  flex items-center justify-between rounded-lg
+                  px-3 py-2.5 text-sm text-muted
+                "
+              >
                 <span className="flex items-center gap-3">
                   <CircleHelp size={17} />
                   Help and support
                 </span>
 
-                <span className="
-                  rounded-full bg-purple-500/10
-                  px-2 py-0.5 text-[10px]
-                  font-medium text-purple-400
-                ">
+                <span
+                  className="
+                    rounded-full bg-purple-500/10
+                    px-2 py-0.5 text-[10px]
+                    font-medium text-purple-400
+                  "
+                >
                   Soon
                 </span>
               </div>
