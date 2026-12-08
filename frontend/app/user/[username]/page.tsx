@@ -1,140 +1,278 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { BadgeCheck, Lock, ArrowLeft } from "lucide-react";
 
-type Post = {
-  id: number;
-  category: string;
-  content: string;
-  time: string;
-  likes: number;
-  comments: number;
-  anonymous: boolean;
-};
+import { getPublicProfile } from "@/lib/api/accounts";
+import { getUserPosts } from "@/lib/api/posts";
 
-const userPosts: Post[] = [
-  {
-    id: 1,
-    category: "Personal Growth",
-    content:
-      "One thing I'm learning is that you cannot force people to understand your journey. Sometimes you just have to keep growing quietly.",
-    time: "2 hours ago",
-    likes: 42,
-    comments: 12,
-    anonymous: false,
-  },
-  {
-    id: 2,
-    category: "Relationships",
-    content:
-      "I think one of the most beautiful things in life is finding someone you can be completely yourself around.",
-    time: "Yesterday",
-    likes: 86,
-    comments: 19,
-    anonymous: false,
-  },
-  {
-    id: 3,
-    category: "Mental Wellbeing",
-    content:
-      "Sometimes I need to disappear for a little while, not because I don't care about anyone, but because I need time to understand myself.",
-    time: "3 days ago",
-    likes: 31,
-    comments: 8,
-    anonymous: true,
-  },
-];
+import PostCard from "@/components/posts/PostCard";
+
+import type { PublicUserDto, PostDto } from "@/lib/api/types";
+import type { PostCardData } from "@/components/posts/PostCard";
+
+type ProfileTab = "posts" | "about";
+
+function formatRelativeTime(date: string): string {
+  const timestamp = new Date(date).getTime();
+
+  if (Number.isNaN(timestamp)) return "Date unavailable";
+
+  const seconds = Math.floor((Date.now() - timestamp) / 1000);
+
+  if (seconds < 60) return "Just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+
+  return new Date(date).toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatFullDateTime(date: string): string {
+  const value = new Date(date);
+
+  if (Number.isNaN(value.getTime())) return "Date unavailable";
+
+  return value.toLocaleString("en-NG", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function formatCategory(category: string): string {
+  return category
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function mapPostToCard(post: PostDto): PostCardData {
+  const author = post.author_info;
+
+  return {
+    id: post.id,
+    author: author.display_name || author.username,
+    username: author.username,
+    avatar: author.avatar_url || undefined,
+    anonymous: post.is_anonymous,
+    verified: author.is_verified_admin,
+    category: formatCategory(post.category),
+    content: post.content,
+    time: formatRelativeTime(post.created_at),
+    likes: post.reactions.love,
+    comments: post.comments_count ?? 0,
+    saved: post.is_saved,
+    reactions: post.reactions,
+  };
+}
 
 export default function PublicProfilePage() {
   const params = useParams<{ username: string }>();
-  const username = decodeURIComponent(params.username || "user");
 
-  const [following, setFollowing] = useState(false);
-  const [activeTab, setActiveTab] = useState<"posts" | "about">("posts");
+  const username = decodeURIComponent(params.username || "").replace(/^@/, "");
 
-  const displayName = username
-    .replace(/^@/, "")
-    .replace(/[._-]/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const [user, setUser] = useState<PublicUserDto | null>(null);
+  const [posts, setPosts] = useState<PostDto[]>([]);
+  const [postCount, setPostCount] = useState(0);
+
+  const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
+
+  const [loading, setLoading] = useState(true);
+  const [postsLoading, setPostsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchProfile() {
+      if (!username) return;
+
+      try {
+        setLoading(true);
+        setPostsLoading(true);
+        setError("");
+
+        const profile = await getPublicProfile(username);
+
+        if (!active) return;
+
+        setUser(profile);
+
+        if (profile.is_private) {
+          setPosts([]);
+          setPostCount(0);
+          return;
+        }
+
+        const postsResponse = await getUserPosts(username, 1);
+
+        if (!active) return;
+
+        const publicPosts = postsResponse.results.filter(
+          (post) => !post.is_anonymous
+        );
+
+        setPosts(publicPosts);
+        setPostCount(publicPosts.length);
+      } catch (err) {
+        console.error("Unable to load public profile:", err);
+
+        if (active) {
+          setError("We couldn't load this profile. Please try again.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+          setPostsLoading(false);
+        }
+      }
+    }
+
+    fetchProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [username]);
+
+  const displayName =
+    user?.display_name || user?.username || username;
+
+  const initials = displayName.trim().charAt(0).toUpperCase();
+
+  if (loading) {
+    return (
+      <div className="mx-auto flex min-h-[50vh] max-w-4xl items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-purple-500/20 border-t-purple-500" />
+          <p className="mt-4 text-sm text-gray-400">
+            Loading profile...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !user) {
+    return (
+      <div className="mx-auto max-w-4xl py-16 text-center">
+        <p className="text-sm text-red-400">
+          {error || "This profile could not be found."}
+        </p>
+
+        <Link
+          href="/explore"
+          className="mt-5 inline-flex items-center gap-2 text-sm text-purple-400 hover:text-purple-300"
+        >
+          <ArrowLeft size={16} />
+          Back to Explore
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+
+      {/* Back navigation */}
       <Link
         href="/explore"
         className="inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
       >
-        ← Back to Explore
+        <ArrowLeft size={16} />
+        Back to Explore
       </Link>
 
       {/* Profile header */}
       <section className="overflow-hidden rounded-2xl border border-[#2b2038] bg-[#15101e]">
+
         <div className="h-32 bg-gradient-to-r from-[#32164f] via-[#54218a] to-[#251239] sm:h-44" />
 
         <div className="px-5 pb-6 sm:px-8">
+
           <div className="-mt-12 flex flex-col gap-4 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#15101e] bg-purple-600 text-3xl font-bold text-white sm:h-28 sm:w-28">
-              {displayName.charAt(0) || "U"}
+
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-[#15101e] bg-purple-600 text-3xl font-bold text-white sm:h-28 sm:w-28">
+
+              {user.avatar_url ? (
+                <img
+                  src={user.avatar_url}
+                  alt={displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials || "U"
+              )}
+
             </div>
 
-            <button
-              onClick={() => setFollowing(!following)}
-              className={`rounded-xl px-6 py-3 text-sm font-semibold transition ${
-                following
-                  ? "border border-[#49345e] bg-[#1d1629] text-white hover:border-red-500/40 hover:text-red-400"
-                  : "bg-purple-600 text-white hover:bg-purple-500"
-              }`}
-            >
-              {following ? "Following" : "Follow"}
-            </button>
+            {user.is_verified_admin && (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-2 text-xs font-medium text-purple-300">
+                <BadgeCheck size={15} />
+                Verified
+              </span>
+            )}
+
           </div>
 
+          {/* User information */}
           <div className="mt-4">
-            <h1 className="text-xl font-bold text-white sm:text-2xl">
-              {displayName}
-            </h1>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-bold text-white sm:text-2xl">
+                {displayName}
+              </h1>
+
+              {user.is_verified_admin && (
+                <BadgeCheck size={19} className="text-purple-400" />
+              )}
+            </div>
 
             <p className="mt-1 text-sm text-gray-500">
-              @{username.replace(/^@/, "")}
+              @{user.username}
             </p>
 
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-400">
-              Sharing thoughts, experiences and lessons from everyday life.
-              Everyone has a story worth hearing.
+            <p className="mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-gray-400">
+              {user.bio || "This user hasn't added a bio yet."}
             </p>
 
-            <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-gray-500">
-              <span>◷ Joined October 2026</span>
-              <span>📍 Nigeria</span>
-            </div>
+            {user.is_private && (
+              <div className="mt-5 flex items-center gap-2 rounded-xl border border-[#49345e] bg-[#1d1629] p-3 text-sm text-gray-300">
+                <Lock size={16} className="text-purple-400" />
+                This account is private.
+              </div>
+            )}
+
           </div>
 
           {/* Profile statistics */}
-          <div className="mt-7 flex flex-wrap gap-8 border-t border-[#2b2038] pt-6">
-            <div>
-              <p className="text-lg font-bold text-white">24</p>
-              <p className="mt-1 text-xs text-gray-500">Posts</p>
-            </div>
-
+          <div className="mt-7 flex gap-10 border-t border-[#2b2038] pt-6">
             <div>
               <p className="text-lg font-bold text-white">
-                {following ? "1,249" : "1,248"}
+                {postCount}
               </p>
-              <p className="mt-1 text-xs text-gray-500">Followers</p>
-            </div>
-
-            <div>
-              <p className="text-lg font-bold text-white">386</p>
-              <p className="mt-1 text-xs text-gray-500">Following</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Posts loaded
+              </p>
             </div>
           </div>
+
         </div>
       </section>
 
       {/* Tabs */}
       <div className="flex gap-6 border-b border-[#2b2038]">
+
         <button
           onClick={() => setActiveTab("posts")}
           className={`border-b-2 px-2 pb-4 text-sm font-semibold transition ${
@@ -156,71 +294,105 @@ export default function PublicProfilePage() {
         >
           About
         </button>
+
       </div>
 
       {/* Posts */}
       {activeTab === "posts" && (
+
         <div className="space-y-4">
-          {userPosts.map((post) => (
-            <article
-              key={post.id}
-              className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 transition hover:border-[#49345e] sm:p-6"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-300">
-                  {post.category}
-                </span>
 
-                <span className="text-xs text-gray-600">
-                  {post.time}
-                </span>
-              </div>
+          {user.is_private ? (
 
-              <p className="mt-5 text-sm leading-7 text-gray-300">
-                {post.content}
+            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-12 text-center">
+              <Lock size={28} className="mx-auto text-purple-400" />
+
+              <h2 className="mt-4 font-semibold text-white">
+                This account is private
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Posts from this account aren't publicly available.
               </p>
+            </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#2b2038] pt-4">
-                <div className="flex gap-5 text-xs text-gray-500">
-                  <span>♡ {post.likes}</span>
-                  <span>◯ {post.comments} comments</span>
-                </div>
+          ) : postsLoading ? (
 
-                <Link
-                  href={`/post/${post.id}`}
-                  className="text-xs font-semibold text-purple-400 hover:text-purple-300"
-                >
-                  View discussion →
-                </Link>
+            <div className="py-12 text-center text-sm text-gray-500">
+              Loading posts...
+            </div>
+
+          ) : posts.length === 0 ? (
+
+            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-12 text-center">
+              <h2 className="mt-4 font-semibold text-white">
+                No posts yet
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                This user hasn't shared any public posts yet.
+              </p>
+            </div>
+
+          ) : (
+
+            posts.map((post) => (
+              <div key={post.id} className="space-y-2">
+
+                <PostCard
+                  post={mapPostToCard(post)}
+                  showCategory
+                  showAuthorLink
+                />
+
               </div>
-            </article>
-          ))}
+            ))
+
+          )}
+
         </div>
+
       )}
 
       {/* About */}
       {activeTab === "about" && (
-        <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
-          <h2 className="text-base font-bold text-white">About {displayName}</h2>
 
-          <p className="mt-4 text-sm leading-7 text-gray-400">
-            Sharing thoughts, experiences and lessons from everyday life.
-            Everyone has a story worth hearing.
+        <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
+
+          <h2 className="text-base font-bold text-white">
+            About {displayName}
+          </h2>
+
+          <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-gray-400">
+            {user.bio || "This user hasn't added a bio yet."}
           </p>
 
           <div className="mt-6 space-y-4 border-t border-[#2b2038] pt-5">
+
             <div>
-              <p className="text-xs text-gray-500">Location</p>
-              <p className="mt-1 text-sm text-gray-300">Nigeria</p>
+              <p className="text-xs text-gray-500">
+                Username
+              </p>
+              <p className="mt-1 text-sm text-gray-300">
+                @{user.username}
+              </p>
             </div>
 
             <div>
-              <p className="text-xs text-gray-500">Member since</p>
-              <p className="mt-1 text-sm text-gray-300">October 2026</p>
+              <p className="text-xs text-gray-500">
+                Account visibility
+              </p>
+              <p className="mt-1 text-sm text-gray-300">
+                {user.is_private ? "Private" : "Public"}
+              </p>
             </div>
+
           </div>
+
         </section>
+
       )}
+
     </div>
   );
 }

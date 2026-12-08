@@ -73,6 +73,15 @@ export default function PostCard({
 
   const contentRef = useRef<HTMLAnchorElement>(null);
 
+  // Profile URL
+  const profileUrl =
+    post.username
+      ? `/user/${post.username.replace(/^@/, "")}`
+      : null;
+
+  const canViewProfile =
+    showAuthorLink && !post.anonymous && Boolean(profileUrl);
+
   // Synchronize reactions with the latest server data.
   useEffect(() => {
     setReactionCounts({
@@ -187,7 +196,8 @@ export default function PostCard({
   const totalReactions =
     reactionCounts.love + reactionCounts.me_too;
 
-  const showVerifiedBadge = !post.anonymous && post.verified === true;
+  const showVerifiedBadge =
+    !post.anonymous && post.verified === true;
 
   return (
     <article className="rounded-2xl border border-theme bg-surface p-3 shadow-sm transition-all duration-200 hover:border-purple-500/40 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6">
@@ -197,29 +207,48 @@ export default function PostCard({
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
 
           {/* Author avatar */}
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white ring-2 ring-purple-500/20 ring-offset-2 ring-offset-transparent sm:h-11 sm:w-11 sm:text-base">
-            {post.anonymous ? (
-              <img
-                src="/anonymous-avatar.png"
-                alt="Anonymous"
-                className="h-full w-full rounded-full object-cover"
-              />
-            ) : post.avatar ? (
-              <img
-                src={post.avatar}
-                alt={post.author}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              post.author.charAt(0).toUpperCase()
-            )}
-          </div>
+          {canViewProfile ? (
+            <Link
+              href={profileUrl!}
+              aria-label={`View ${post.author}'s profile`}
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white ring-2 ring-purple-500/20 ring-offset-2 ring-offset-transparent transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-11 sm:w-11 sm:text-base"
+            >
+              {post.avatar ? (
+                <img
+                  src={post.avatar}
+                  alt={post.author}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                post.author.charAt(0).toUpperCase()
+              )}
+            </Link>
+          ) : (
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white ring-2 ring-purple-500/20 ring-offset-2 ring-offset-transparent sm:h-11 sm:w-11 sm:text-base">
+              {post.anonymous ? (
+                <img
+                  src="/anonymous-avatar.png"
+                  alt="Anonymous"
+                  className="h-full w-full rounded-full object-cover"
+                />
+              ) : post.avatar ? (
+                <img
+                  src={post.avatar}
+                  alt={post.author}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                post.author.charAt(0).toUpperCase()
+              )}
+            </div>
+          )}
 
+          {/* Author name and time */}
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              {showAuthorLink && !post.anonymous && post.username ? (
+              {canViewProfile ? (
                 <Link
-                  href={`/user/${post.username.replace(/^@/, "")}`}
+                  href={profileUrl!}
                   className="truncate text-[13px] font-semibold text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:text-sm"
                 >
                   {post.author}
@@ -245,6 +274,7 @@ export default function PostCard({
           </div>
         </div>
 
+        {/* Category */}
         {showCategory && (
           <Link
             href={`/category/${post.category
