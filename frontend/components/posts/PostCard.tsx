@@ -9,15 +9,21 @@ import {
   Check,
   Heart,
   MessageCircle,
+  Mail,
   Share2,
   Send,
   X,
   LoaderCircle,
+  Reply,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 import {
   toggleReaction,
+  sendLetter,
   getComments,
+  getCommentReplies,
   createComment,
 } from "@/lib/api/posts";
 import { getMe } from "@/lib/api/accounts";
@@ -27,6 +33,7 @@ import type {
   ReactionSummary,
   CommentDto,
   MeDto,
+  PostIntent,
 } from "@/lib/api/types";
 
 const reactions: {
@@ -46,6 +53,8 @@ export type PostCardData = {
   anonymous: boolean;
   verified?: boolean;
   category: string;
+  intent: PostIntent;
+  allowComments: boolean;
   content: string;
   time: string;
   likes: number;
@@ -90,6 +99,10 @@ export default function PostCard({
   const [commentsLoaded, setCommentsLoaded] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [showAllComments, setShowAllComments] = useState(false);
+  const [replyTo, setReplyTo] = useState<CommentDto | null>(null);
+  const [commentReplies, setCommentReplies] = useState<Record<string, CommentDto[]>>({});
+  const [expandedReplies, setExpandedReplies] = useState<string[]>([]);
+  const [repliesLoading, setRepliesLoading] = useState<string[]>([]);
 
   const [commentContent, setCommentContent] = useState("");
   const [anonymousComment, setAnonymousComment] = useState(true);
@@ -97,6 +110,14 @@ export default function PostCard({
   const [showIdentityHint, setShowIdentityHint] = useState(false);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [currentUser, setCurrentUser] = useState<MeDto | null>(null);
+
+  // Private letter state
+  const [letterOpen, setLetterOpen] = useState(false);
+  const [letterContent, setLetterContent] = useState("");
+  const [letterAnonymous, setLetterAnonymous] = useState(true);
+  const [letterSubmitting, setLetterSubmitting] = useState(false);
+  const [letterSent, setLetterSent] = useState(false);
+  const [letterError, setLetterError] = useState("");
 
   const contentRef = useRef<HTMLDivElement>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
@@ -231,8 +252,9 @@ export default function PostCard({
     }
   }, [post.id, commentsLoaded, commentsLoading]);
 
-  // Open comments and fetch them when needed.
+  // Open comments only when the post author has enabled them.
   const handleOpenComments = () => {
+    if (!post.allowComments) return;
     setCommentsOpen(true);
     setShowAllComments(false);
   };
@@ -255,19 +277,99 @@ export default function PostCard({
     try {
       const newComment = await createComment(String(post.id), {
         content,
+        parent: replyTo?.id ?? null,
         is_anonymous: anonymousComment,
       });
 
-      // Only add the comment after the backend confirms success.
-      setCommentsList((current) => [...current, newComment]);
-      setCommentsCount((current) => current + 1);
+      // Only update the UI after the backend confirms success.
+      if (replyTo) {
+        setCommentReplies((current) => ({
+          ...current,
+          [replyTo.id]: [...(current[replyTo.id] ?? []), newComment],
+        }));
+        setExpandedReplies((current) =>
+          current.includes(replyTo.id) ? current : [...current, replyTo.id]
+        );
+        setCommentsList((current) =>
+          current.map((item) =>
+            item.id === replyTo.id
+              ? { ...item, replies_count: item.replies_count + 1 }
+              : item
+          )
+        );
+      } else {
+        setCommentsList((current) => [...current, newComment]);
+        setCommentsCount((current) => current + 1);
+      }
+
       setCommentContent("");
+      setAnonymousComment(true);
+      setReplyTo(null);
       setCommentsLoaded(true);
     } catch (error) {
       console.error("Could not submit comment:", error);
       setCommentsError("Your comment could not be sent. Please try again.");
     } finally {
       setCommentSubmitting(false);
+    }
+  };
+
+  // Load replies lazily; replies cannot themselves receive replies.
+  const handleToggleReplies = async (comment: CommentDto) => {
+    const commentId = comment.id;
+
+    if (expandedReplies.includes(commentId)) {
+      setExpandedReplies((current) => current.filter((id) => id !== commentId));
+      return;
+    }
+
+    if (commentReplies[commentId]) {
+      setExpandedReplies((current) => [...current, commentId]);
+      return;
+    }
+
+    setRepliesLoading((current) => [...current, commentId]);
+    try {
+      const response = await getCommentReplies(commentId);
+      setCommentReplies((current) => ({
+        ...current,
+        [commentId]: response.results ?? [],
+      }));
+      setExpandedReplies((current) => [...current, commentId]);
+    } catch (error) {
+      console.error("Could not load comment replies:", error);
+      setCommentsError("Could not load replies. Please try again.");
+    } finally {
+      setRepliesLoading((current) => current.filter((id) => id !== commentId));
+    }
+  };
+
+  // Send a private letter to the post author.
+  const handleSendLetter = async () => {
+    const content = letterContent.trim();
+
+    if (!content || content.length > 500 || letterSubmitting || letterSent) {
+      return;
+    }
+
+    setLetterSubmitting(true);
+    setLetterError("");
+
+    try {
+      await sendLetter(String(post.id), {
+        content,
+        is_sender_anonymous: letterAnonymous,
+      });
+
+      setLetterSent(true);
+      setLetterContent("");
+    } catch (error) {
+      console.error("Could not send letter:", error);
+      setLetterError(
+        "Your letter could not be sent. You may have already sent a letter to this post, or the author may not be eligible to receive one."
+      );
+    } finally {
+      setLetterSubmitting(false);
     }
   };
 
@@ -338,8 +440,15 @@ export default function PostCard({
   const showVerifiedBadge =
     !post.anonymous && post.verified === true;
 
-  // Render an individual comment.
-  const renderComment = (comment: CommentDto) => {
+  const intentLabels: Record<PostIntent, string> = {
+    vent: "Just venting",
+    advice: "Looking for advice",
+    similar: "Looking for similar experiences",
+    talk: "Open to talking",
+  };
+
+  // Render a comment or a one-level reply.
+  const renderComment = (comment: CommentDto, isReply = false) => {
     const author = comment.author_info;
     const displayName = comment.is_anonymous
       ? "Anonymous"
@@ -351,20 +460,12 @@ export default function PostCard({
         : null;
 
     return (
-      <div key={comment.id} className="flex gap-3 py-3">
+      <div key={comment.id} className={`flex gap-3 py-3 ${isReply ? "ml-8" : ""}`}>
         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
           {comment.is_anonymous ? (
-            <img
-              src="/anonymous-avatar.png"
-              alt="Anonymous avatar"
-              className="h-full w-full rounded-full object-cover"
-            />
+            <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full rounded-full object-cover" />
           ) : author?.avatar_url ? (
-            <img
-              src={author.avatar_url}
-              alt={displayName}
-              className="h-full w-full rounded-full object-cover"
-            />
+            <img src={author.avatar_url} alt={displayName} className="h-full w-full rounded-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-purple-500">
               {displayName.charAt(0).toUpperCase()}
@@ -375,28 +476,70 @@ export default function PostCard({
         <div className="min-w-0 flex-1">
           <div className="inline-block max-w-full rounded-2xl bg-background px-3 py-2.5">
             {authorProfileUrl && author?.clickable ? (
-              <Link
-                href={authorProfileUrl}
-                className="mb-1 block truncate text-xs font-semibold text-foreground hover:text-purple-500"
-              >
+              <Link href={authorProfileUrl} className="mb-1 block truncate text-xs font-semibold text-foreground hover:text-purple-500">
                 {displayName}
               </Link>
             ) : (
-              <p className="mb-1 text-xs font-semibold text-foreground">
-                {displayName}
-              </p>
+              <p className="mb-1 text-xs font-semibold text-foreground">{displayName}</p>
             )}
 
+            <div className="mb-1 flex items-center gap-2">
+              {comment.is_op && (
+                <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] font-semibold text-purple-500">
+                  OP
+                </span>
+              )}
+            </div>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
               {comment.content}
             </p>
           </div>
 
           <p className="mt-1 px-2 text-[10px] text-muted">
-            {comment.created_at
-              ? new Date(comment.created_at).toLocaleString()
-              : ""}
+            {comment.created_at ? new Date(comment.created_at).toLocaleString() : ""}
           </p>
+
+          {!isReply && comment.can_reply && (
+            <button
+              type="button"
+              onClick={() => {
+                setReplyTo(comment);
+                setCommentContent("");
+                commentInputRef.current?.focus();
+              }}
+              className="mt-1 flex items-center gap-1 px-2 text-xs font-semibold text-purple-500 hover:text-purple-400"
+            >
+              <Reply className="h-3.5 w-3.5" />
+              Reply
+            </button>
+          )}
+
+          {!isReply && comment.replies_count > 0 && (
+            <button
+              type="button"
+              onClick={() => handleToggleReplies(comment)}
+              className="mt-1 flex items-center gap-1 px-2 text-xs font-semibold text-purple-500 hover:text-purple-400"
+            >
+              {repliesLoading.includes(comment.id) ? (
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+              ) : expandedReplies.includes(comment.id) ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+              {expandedReplies.includes(comment.id)
+                ? "Hide replies"
+                : `View ${comment.replies_count} ${comment.replies_count === 1 ? "reply" : "replies"}`}
+            </button>
+          )}
+
+          {!isReply && expandedReplies.includes(comment.id) && (
+            <div className="mt-1 border-l border-theme pl-2">
+              {(commentReplies[comment.id] ?? []).map((reply) =>
+                renderComment(reply, true)
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -405,9 +548,23 @@ export default function PostCard({
   // Comment composer shared by desktop and mobile.
   const renderCommentComposer = () => (
     <div className="border-t border-theme bg-surface p-3">
+      {replyTo && (
+        <div className="mb-2 flex items-center justify-between rounded-lg bg-purple-500/10 px-3 py-2">
+          <p className="text-xs text-purple-500">
+            Replying to {replyTo.is_anonymous ? "Anonymous" : replyTo.author_info?.display || "User"}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReplyTo(null)}
+            className="text-xs font-semibold text-muted hover:text-foreground"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
         <p className="text-[11px] font-medium text-muted">
-          Choose how you want to comment
+          {replyTo ? "Write a supportive reply" : "Choose how you want to comment"}
         </p>
         <p className="text-[11px] text-purple-500">
           {anonymousComment
@@ -419,7 +576,7 @@ export default function PostCard({
       <div className="flex items-center gap-3">
         {/* Profile picture with identity dropdown */}
         <div className="relative shrink-0">
-          {/* Explanatory tip: appears only after all required content loads. */}
+          {/* Explanatory tip appears as soon as the comments composer opens. */}
           {showIdentityHint && !identityMenuOpen && (
             <div className="absolute bottom-[calc(100%+14px)] left-0 z-[60] w-64 max-w-[calc(100vw-2rem)] animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="relative rounded-2xl border border-purple-500/20 bg-surface p-3.5 text-left shadow-2xl shadow-black/20">
@@ -557,7 +714,7 @@ export default function PostCard({
               }
             }}
             rows={1}
-            placeholder="Add a comment..."
+            placeholder={replyTo ? "Write a reply..." : "Add a comment..."}
             className="max-h-24 min-h-8 flex-1 resize-none bg-transparent py-2 text-sm text-foreground outline-none placeholder:text-muted"
           />
 
@@ -639,7 +796,7 @@ export default function PostCard({
           </button>
         )}
 
-        {visibleComments.map(renderComment)}
+        {visibleComments.map((comment) => renderComment(comment))}
 
         {showAllComments && commentsList.length > 3 && (
           <button
@@ -735,17 +892,22 @@ export default function PostCard({
           </div>
         </div>
 
-        {/* Category */}
-        {showCategory && (
-          <Link
-            href={`/category/${post.category
-              .toLowerCase()
-              .replace(/\s+/g, "-")}`}
-            className="shrink-0 rounded-full bg-purple-500/10 px-2.5 py-1 text-[10px] font-medium text-purple-500 ring-1 ring-inset ring-purple-500/20 outline-none transition-colors hover:bg-purple-500/20 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:px-3 sm:py-1.5 sm:text-xs"
-          >
-            {post.category}
-          </Link>
-        )}
+        {/* Category and post intent */}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {showCategory && (
+            <Link
+              href={`/category/${post.category
+                .toLowerCase()
+                .replace(/\s+/g, "-")}`}
+              className="rounded-full bg-purple-500/10 px-2.5 py-1 text-[10px] font-medium text-purple-500 ring-1 ring-inset ring-purple-500/20 outline-none transition-colors hover:bg-purple-500/20 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:px-3 sm:py-1.5 sm:text-xs"
+            >
+              {post.category}
+            </Link>
+          )}
+          <span className="max-w-40 truncate rounded-full bg-surface-elevated px-2.5 py-1 text-[10px] font-medium text-muted sm:max-w-none sm:px-3 sm:py-1.5 sm:text-xs">
+            {intentLabels[post.intent]}
+          </span>
+        </div>
       </div>
 
       {/* Post content */}
@@ -774,6 +936,32 @@ export default function PostCard({
         >
           {expanded ? "See less" : "See more"}
         </button>
+      )}
+
+      {/* Support Bar for posts where comments are disabled */}
+      {!post.allowComments && (
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-purple-500/5 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">
+              This post is a quiet space.
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Comments are turned off, but you can still send the author a private, supportive letter.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLetterOpen(true);
+              setLetterSent(false);
+              setLetterError("");
+            }}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-purple-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-purple-700 active:scale-95"
+          >
+            <Mail className="h-4 w-4" />
+            Send a letter
+          </button>
+        </div>
       )}
 
       {/* Engagement */}
@@ -852,17 +1040,34 @@ export default function PostCard({
             </button>
           </div>
 
-          {/* Comments button */}
-          <button
-            type="button"
-            onClick={handleOpenComments}
-            aria-label="Open comments"
-            aria-expanded={commentsOpen}
-            className="flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-medium text-muted outline-none transition-colors hover:bg-purple-500/10 hover:text-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:gap-2 sm:px-3 sm:text-xs"
-          >
-            <MessageCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-            {commentsCount} comments
-          </button>
+          {/* Comments button: only available when comments are enabled */}
+          {post.allowComments && (
+            <button
+              type="button"
+              onClick={handleOpenComments}
+              aria-label="Open comments"
+              aria-expanded={commentsOpen}
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-medium text-muted outline-none transition-colors hover:bg-purple-500/10 hover:text-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:gap-2 sm:px-3 sm:text-xs"
+            >
+              <MessageCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+              {commentsCount} comments
+            </button>
+          )}
+          {post.allowComments && (
+            <button
+              type="button"
+              onClick={() => {
+                setLetterOpen(true);
+                setLetterSent(false);
+                setLetterError("");
+              }}
+              aria-label="Send a private letter"
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-medium text-muted outline-none transition-colors hover:bg-purple-500/10 hover:text-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:gap-2 sm:px-3 sm:text-xs"
+            >
+              <Mail className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+              <span>Letter</span>
+            </button>
+          )}
         </div>
 
         {/* Share and save */}
@@ -904,7 +1109,7 @@ export default function PostCard({
       )}
 
       {/* Desktop inline comments */}
-      {commentsOpen && (
+      {post.allowComments && commentsOpen && (
         <div className="mt-4 hidden overflow-hidden rounded-xl border border-theme md:block">
           <div className="flex items-center justify-between border-b border-theme px-4 py-3">
             <h3 className="text-sm font-semibold text-foreground">
@@ -930,7 +1135,7 @@ export default function PostCard({
       )}
 
       {/* Mobile comments bottom sheet */}
-      {commentsOpen && (
+      {post.allowComments && commentsOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             type="button"
@@ -976,6 +1181,117 @@ export default function PostCard({
             <div className="shrink-0 border-t border-theme pb-[env(safe-area-inset-bottom)]">
               {renderCommentComposer()}
             </div>
+          </section>
+        </div>
+      )}
+
+      {/* Send Letter modal */}
+      {letterOpen && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
+          <button
+            type="button"
+            aria-label="Close letter dialog"
+            onClick={() => setLetterOpen(false)}
+            className="absolute inset-0"
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`letter-title-${post.id}`}
+            className="relative z-10 w-full max-w-lg rounded-t-3xl border border-theme bg-surface p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 id={`letter-title-${post.id}`} className="text-lg font-semibold text-foreground">
+                  Send a private letter
+                </h3>
+                <p className="mt-1 text-sm text-muted">
+                  Share a little support with the person behind this post.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLetterOpen(false)}
+                aria-label="Close"
+                className="rounded-full p-2 text-muted transition hover:bg-purple-500/10 hover:text-purple-500"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {letterSent ? (
+              <div className="py-8 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/10 text-purple-500">
+                  <Check className="h-6 w-6" />
+                </div>
+                <p className="mt-3 font-semibold text-foreground">Letter sent</p>
+                <p className="mt-1 text-sm text-muted">
+                  Your message has been delivered privately.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setLetterOpen(false)}
+                  className="mt-5 rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <>
+                <textarea
+                  value={letterContent}
+                  onChange={(event) => setLetterContent(event.target.value.slice(0, 500))}
+                  rows={5}
+                  maxLength={500}
+                  placeholder="Write something kind..."
+                  className="mt-5 w-full resize-none rounded-2xl border border-theme bg-background p-3 text-sm text-foreground outline-none transition focus:border-purple-500"
+                />
+
+                <div className="mt-1 flex items-center justify-between text-xs text-muted">
+                  <span>Maximum 500 characters</span>
+                  <span>{letterContent.length}/500</span>
+                </div>
+
+                <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl bg-background p-3">
+                  <input
+                    type="checkbox"
+                    checked={letterAnonymous}
+                    onChange={(event) => setLetterAnonymous(event.target.checked)}
+                    className="h-4 w-4 accent-purple-600"
+                  />
+                  <span className="text-sm text-foreground">
+                    Send anonymously
+                  </span>
+                </label>
+
+                {letterError && (
+                  <p className="mt-3 text-xs leading-relaxed text-red-500">
+                    {letterError}
+                  </p>
+                )}
+
+                <div className="mt-5 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLetterOpen(false)}
+                    className="rounded-full px-4 py-2.5 text-sm font-medium text-muted transition hover:bg-purple-500/10 hover:text-foreground"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendLetter}
+                    disabled={!letterContent.trim() || letterSubmitting}
+                    className="inline-flex items-center gap-2 rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {letterSubmitting && (
+                      <LoaderCircle className="h-4 w-4 animate-spin" />
+                    )}
+                    Send letter
+                  </button>
+                </div>
+              </>
+            )}
           </section>
         </div>
       )}

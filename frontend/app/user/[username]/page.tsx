@@ -147,6 +147,10 @@ function mapPostToCard(post: PostDto): PostCardData {
     saved: post.is_saved,
 
     reactions: post.reactions,
+
+    intent: post.intent,
+
+    allowComments: post.allow_comments,
   };
 }
 

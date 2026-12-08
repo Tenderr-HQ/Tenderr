@@ -56,6 +56,10 @@ function mapPostToCard(post: PostDto): PostCardData {
     comments: post.comments_count ?? 0,
     saved: post.is_saved,
     reactions: post.reactions,
+
+    // Required PostCardData properties
+    intent: post.intent,
+    allowComments: post.allow_comments,
   };
 }
 

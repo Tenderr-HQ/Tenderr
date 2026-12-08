@@ -10,6 +10,7 @@ import {
   getUnreadCount,
   markNotificationRead,
   markAllNotificationsRead,
+  deleteNotification,
 } from "@/lib/api/notifications";
 
 import type {
@@ -73,6 +74,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [deletingIds, setDeletingIds] = useState<number[]>([]);
   const [error, setError] = useState("");
 
   const [page, setPage] = useState(1);
@@ -189,6 +191,33 @@ export default function NotificationsPage() {
     }
   }
 
+
+  async function handleDeleteNotification(id: number) {
+    const notification = notifications.find((item) => item.id === id);
+    if (!notification || deletingIds.includes(id)) return;
+
+    const previousNotifications = notifications;
+    const wasUnread = !notification.is_read;
+
+    setNotifications((current) => current.filter((item) => item.id !== id));
+    if (wasUnread) {
+      setUnreadCount((current) => Math.max(0, current - 1));
+    }
+    setDeletingIds((current) => [...current, id]);
+
+    try {
+      await deleteNotification(id);
+    } catch {
+      setNotifications(previousNotifications);
+      if (wasUnread) {
+        setUnreadCount((current) => current + 1);
+      }
+      setError("Couldn't delete this notification. Please try again.");
+    } finally {
+      setDeletingIds((current) => current.filter((item) => item !== id));
+    }
+  }
+
   async function handleNotificationClick(notification: NotificationDto) {
     await markAsRead(notification.id);
 
@@ -302,82 +331,110 @@ export default function NotificationsPage() {
             const isSystem = actor.type === "system";
 
             return (
-              <button
+              <div
                 key={notification.id}
-                onClick={() => handleNotificationClick(notification)}
-                className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition hover:border-purple-500/30 ${
+                className={`flex items-start gap-3 rounded-xl border p-3 transition ${
                   !notification.is_read
                     ? "border-purple-500/20 bg-purple-500/[0.05]"
                     : "border-theme bg-surface hover:bg-surface-elevated"
                 }`}
               >
-                {/* Avatar / Icon */}
-                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-lg text-purple-500">
-                  {isAnonymous ? (
-                    <Image
-                      src="/anonymous-avatar.png"
-                      alt="Anonymous"
-                      fill
-                      sizes="44px"
-                      className="object-cover"
-                    />
-                  ) : isSystem ? (
-                    "✦"
-                  ) : actor.avatar_url ? (
-                    <Image
-                      src={actor.avatar_url}
-                      alt={actor.display}
-                      fill
-                      sizes="44px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    actor.display?.charAt(0)?.toUpperCase() || "?"
-                  )}
-                </span>
-
-                {/* Notification content */}
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {notification.masked_title}
+                <button
+                  type="button"
+                  onClick={() => handleNotificationClick(notification)}
+                  aria-label={`Open notification: ${notification.masked_title}`}
+                  className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                >
+                  <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-lg text-purple-500">
+                    {isAnonymous ? (
+                      <Image
+                        src="/anonymous-avatar.png"
+                        alt="Anonymous"
+                        fill
+                        sizes="44px"
+                        className="object-cover"
+                      />
+                    ) : isSystem ? (
+                      "✦"
+                    ) : actor.avatar_url ? (
+                      <Image
+                        src={actor.avatar_url}
+                        alt={actor.display}
+                        fill
+                        sizes="44px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      actor.display?.charAt(0)?.toUpperCase() || "?"
+                    )}
                   </span>
 
-                  {notification.body && (
-                    <span className="mt-1 block text-sm leading-6 text-muted">
-                      {notification.body}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">
+                      {notification.masked_title}
                     </span>
-                  )}
 
-                  <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-                    {!isSystem && (
-                      <span>
-                        {actor.display}
-                        {actor.type === "public" && actor.username
-                          ? ` · @${actor.username}`
-                          : ""}
+                    {notification.body && (
+                      <span className="mt-1 block text-sm leading-6 text-muted">
+                        {notification.body}
                       </span>
                     )}
 
-                    {isSystem && <span> Tenderr </span>}
-
-                    <span>·</span>
-                    <span>{formatTime(notification.created_at)}</span>
+                    <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                      {!isSystem && (
+                        <span>
+                          {actor.display}
+                          {actor.type === "public" && actor.username
+                            ? ` · @${actor.username}`
+                            : ""}
+                        </span>
+                      )}
+                      {isSystem && <span>Tenderr</span>}
+                      <span>·</span>
+                      <span>{formatTime(notification.created_at)}</span>
+                    </span>
                   </span>
-                </span>
 
-                {/* Type icon */}
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-sm text-purple-500">
-                  {icons[notification.type]}
-                </span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-sm text-purple-500">
+                    {icons[notification.type]}
+                  </span>
 
-                {/* Unread indicator */}
-                {!notification.is_read && (
-                  <span
-                    className="mt-2 h-2 w-2 shrink-0 rounded-full bg-purple-500"
-                    aria-label="Unread"
-                  />
-                )}
-              </button>
+                  {!notification.is_read && (
+                    <span
+                      className="mt-2 h-2 w-2 shrink-0 rounded-full bg-purple-500"
+                      aria-label="Unread"
+                    />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDeleteNotification(notification.id)}
+                  disabled={deletingIds.includes(notification.id)}
+                  aria-label="Delete notification"
+                  title="Delete notification"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-red-500/10 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {deletingIds.includes(notification.id) ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"
+                      />
+                    </svg>
+                  )}
+                </button>
+              </div>
             );
           })
         ) : (
