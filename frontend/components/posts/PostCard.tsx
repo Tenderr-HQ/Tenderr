@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
@@ -10,12 +10,23 @@ import {
   Heart,
   MessageCircle,
   Share2,
+  Send,
+  X,
+  LoaderCircle,
 } from "lucide-react";
 
-import { toggleReaction } from "@/lib/api/posts";
+import {
+  toggleReaction,
+  getComments,
+  createComment,
+} from "@/lib/api/posts";
+import { getMe } from "@/lib/api/accounts";
+
 import type {
   ReactionType,
   ReactionSummary,
+  CommentDto,
+  MeDto,
 } from "@/lib/api/types";
 
 const reactions: {
@@ -71,16 +82,81 @@ export default function PostCard({
   const [expanded, setExpanded] = useState(false);
   const [isClamped, setIsClamped] = useState(false);
 
-  const contentRef = useRef<HTMLAnchorElement>(null);
+  // Comments state
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsList, setCommentsList] = useState<CommentDto[]>([]);
+  const [commentsCount, setCommentsCount] = useState(post.comments ?? 0);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [commentsError, setCommentsError] = useState("");
+  const [showAllComments, setShowAllComments] = useState(false);
+
+  const [commentContent, setCommentContent] = useState("");
+  const [anonymousComment, setAnonymousComment] = useState(true);
+  const [identityMenuOpen, setIdentityMenuOpen] = useState(false);
+  const [showIdentityHint, setShowIdentityHint] = useState(false);
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [currentUser, setCurrentUser] = useState<MeDto | null>(null);
+
+  const contentRef = useRef<HTMLDivElement>(null);
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
+  const identityHintShownRef = useRef(false);
 
   // Profile URL
-  const profileUrl =
-    post.username
-      ? `/user/${post.username.replace(/^@/, "")}`
-      : null;
+  const profileUrl = post.username
+    ? `/user/${post.username.replace(/^@/, "")}`
+    : null;
 
   const canViewProfile =
     showAuthorLink && !post.anonymous && Boolean(profileUrl);
+
+  // Fetch the authenticated user's real profile for normal comments.
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadCurrentUser() {
+      try {
+        const user = await getMe();
+        if (mounted) setCurrentUser(user);
+      } catch (error) {
+        console.error("Unable to load current user for comments:", error);
+      }
+    }
+
+    loadCurrentUser();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Show the identity tip immediately when the comments composer opens.
+  useEffect(() => {
+    if (
+      !commentsOpen ||
+      identityMenuOpen ||
+      identityHintShownRef.current
+    ) {
+      return;
+    }
+
+    identityHintShownRef.current = true;
+    setShowIdentityHint(true);
+
+    const timeout = window.setTimeout(() => {
+      setShowIdentityHint(false);
+    }, 5000);
+
+    return () => window.clearTimeout(timeout);
+  }, [commentsOpen, identityMenuOpen]);
+
+  const currentUserName =
+    currentUser?.display_name ||
+    currentUser?.full_name ||
+    currentUser?.username ||
+    "Your profile";
+
+  const currentUserInitial = currentUserName.charAt(0).toUpperCase();
 
   // Synchronize reactions with the latest server data.
   useEffect(() => {
@@ -102,6 +178,11 @@ export default function PostCard({
     setSaved(post.saved ?? false);
   }, [post.id, post.saved]);
 
+  // Synchronize comment count.
+  useEffect(() => {
+    setCommentsCount(post.comments ?? 0);
+  }, [post.id, post.comments]);
+
   // Detect whether the post exceeds five lines.
   useEffect(() => {
     const element = contentRef.current;
@@ -111,16 +192,13 @@ export default function PostCard({
     const checkHeight = () => {
       if (expanded) return;
 
-      setIsClamped(
-        element.scrollHeight > element.clientHeight + 1
-      );
+      setIsClamped(element.scrollHeight > element.clientHeight + 1);
     };
 
     const frame = requestAnimationFrame(checkHeight);
-
     const observer = new ResizeObserver(checkHeight);
-    observer.observe(element);
 
+    observer.observe(element);
     window.addEventListener("resize", checkHeight);
 
     return () => {
@@ -129,6 +207,69 @@ export default function PostCard({
       window.removeEventListener("resize", checkHeight);
     };
   }, [post.content, expanded]);
+
+  // Load comments from Django.
+  const loadComments = useCallback(async () => {
+    if (commentsLoaded || commentsLoading) return;
+
+    setCommentsLoading(true);
+    setCommentsError("");
+
+    try {
+      const response = await getComments(String(post.id));
+
+      const results = response.results ?? [];
+
+      setCommentsList(results);
+      setCommentsCount(response.count ?? results.length);
+      setCommentsLoaded(true);
+    } catch (error) {
+      console.error("Could not load comments:", error);
+      setCommentsError("Could not load comments. Please try again.");
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, [post.id, commentsLoaded, commentsLoading]);
+
+  // Open comments and fetch them when needed.
+  const handleOpenComments = () => {
+    setCommentsOpen(true);
+    setShowAllComments(false);
+  };
+
+  useEffect(() => {
+    if (commentsOpen && !commentsLoaded) {
+      loadComments();
+    }
+  }, [commentsOpen, commentsLoaded, loadComments]);
+
+  // Submit a comment to the backend.
+  const handleSubmitComment = async () => {
+    const content = commentContent.trim();
+
+    if (!content || commentSubmitting) return;
+
+    setCommentSubmitting(true);
+    setCommentsError("");
+
+    try {
+      const newComment = await createComment(String(post.id), {
+        content,
+        is_anonymous: anonymousComment,
+      });
+
+      // Only add the comment after the backend confirms success.
+      setCommentsList((current) => [...current, newComment]);
+      setCommentsCount((current) => current + 1);
+      setCommentContent("");
+      setCommentsLoaded(true);
+    } catch (error) {
+      console.error("Could not submit comment:", error);
+      setCommentsError("Your comment could not be sent. Please try again.");
+    } finally {
+      setCommentSubmitting(false);
+    }
+  };
 
   // Share post.
   const handleShare = async () => {
@@ -157,7 +298,6 @@ export default function PostCard({
 
     const previousReaction = myReaction;
     const previousCounts = { ...reactionCounts };
-
     const removingReaction = previousReaction === type;
 
     setReactionCounts((current) => {
@@ -193,11 +333,332 @@ export default function PostCard({
     }
   }
 
-  const totalReactions =
-    reactionCounts.love + reactionCounts.me_too;
+  const totalReactions = reactionCounts.love + reactionCounts.me_too;
 
   const showVerifiedBadge =
     !post.anonymous && post.verified === true;
+
+  // Render an individual comment.
+  const renderComment = (comment: CommentDto) => {
+    const author = comment.author_info;
+    const displayName = comment.is_anonymous
+      ? "Anonymous"
+      : author?.display || "User";
+
+    const authorProfileUrl =
+      !comment.is_anonymous && author?.username
+        ? `/user/${author.username.replace(/^@/, "")}`
+        : null;
+
+    return (
+      <div key={comment.id} className="flex gap-3 py-3">
+        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
+          {comment.is_anonymous ? (
+            <img
+              src="/anonymous-avatar.png"
+              alt="Anonymous avatar"
+              className="h-full w-full rounded-full object-cover"
+            />
+          ) : author?.avatar_url ? (
+            <img
+              src={author.avatar_url}
+              alt={displayName}
+              className="h-full w-full rounded-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-purple-500">
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="inline-block max-w-full rounded-2xl bg-background px-3 py-2.5">
+            {authorProfileUrl && author?.clickable ? (
+              <Link
+                href={authorProfileUrl}
+                className="mb-1 block truncate text-xs font-semibold text-foreground hover:text-purple-500"
+              >
+                {displayName}
+              </Link>
+            ) : (
+              <p className="mb-1 text-xs font-semibold text-foreground">
+                {displayName}
+              </p>
+            )}
+
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+              {comment.content}
+            </p>
+          </div>
+
+          <p className="mt-1 px-2 text-[10px] text-muted">
+            {comment.created_at
+              ? new Date(comment.created_at).toLocaleString()
+              : ""}
+          </p>
+        </div>
+      </div>
+    );
+  };
+
+  // Comment composer shared by desktop and mobile.
+  const renderCommentComposer = () => (
+    <div className="border-t border-theme bg-surface p-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
+        <p className="text-[11px] font-medium text-muted">
+          Choose how you want to comment
+        </p>
+        <p className="text-[11px] text-purple-500">
+          {anonymousComment
+            ? "Posting anonymously"
+            : `Posting as ${currentUserName}`}
+        </p>
+      </div>
+
+      <div className="flex items-center gap-3">
+        {/* Profile picture with identity dropdown */}
+        <div className="relative shrink-0">
+          {/* Explanatory tip: appears only after all required content loads. */}
+          {showIdentityHint && !identityMenuOpen && (
+            <div className="absolute bottom-[calc(100%+14px)] left-0 z-[60] w-64 max-w-[calc(100vw-2rem)] animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="relative rounded-2xl border border-purple-500/20 bg-surface p-3.5 text-left shadow-2xl shadow-black/20">
+                <button
+                  type="button"
+                  onClick={() => setShowIdentityHint(false)}
+                  aria-label="Dismiss identity explanation"
+                  className="absolute right-2 top-2 rounded-full p-1 text-muted transition hover:bg-purple-500/10 hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                <p className="pr-5 text-xs font-semibold text-foreground">
+                  Choose your identity
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  Comment anonymously to keep your profile hidden, or choose your profile picture to comment publicly.
+                </p>
+                <span className="absolute -bottom-1.5 left-4 h-3 w-3 rotate-45 border-b border-r border-purple-500/20 bg-surface" />
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowIdentityHint(false);
+              setIdentityMenuOpen((open) => !open);
+            }}
+            aria-label="Choose comment identity"
+            aria-expanded={identityMenuOpen}
+            className="relative h-11 w-11 overflow-hidden rounded-full transition"
+          >
+            {anonymousComment ? (
+              <img
+                src="/anonymous-avatar.png"
+                alt="Anonymous"
+                className="h-full w-full object-cover"
+              />
+            ) : currentUser?.avatar_url ? (
+              <img
+                src={currentUser.avatar_url}
+                alt={currentUserName}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-purple-500/10 text-sm font-semibold text-purple-500">
+                {currentUserInitial}
+              </div>
+            )}
+          </button>
+
+          {/* Identity dropdown */}
+          {identityMenuOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="Close identity menu"
+                onClick={() => setIdentityMenuOpen(false)}
+                className="fixed inset-0 z-40 cursor-default"
+              />
+
+              <div className="absolute bottom-14 left-0 z-50 w-52 overflow-hidden rounded-xl border border-theme bg-surface p-1 shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnonymousComment(true);
+                    setIdentityMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition hover:bg-purple-500/10 ${
+                    anonymousComment ? "bg-purple-500/10" : ""
+                  }`}
+                >
+                  <img
+                    src="/anonymous-avatar.png"
+                    alt=""
+                    className="h-8 w-8 rounded-full object-cover"
+                  />
+                  <span className="flex-1 text-sm font-medium text-foreground">
+                    Anonymous
+                  </span>
+                  {anonymousComment && (
+                    <Check className="h-4 w-4 text-purple-500" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnonymousComment(false);
+                    setIdentityMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition hover:bg-purple-500/10 ${
+                    !anonymousComment ? "bg-purple-500/10" : ""
+                  }`}
+                >
+                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
+                    {currentUser?.avatar_url ? (
+                      <img
+                        src={currentUser.avatar_url}
+                        alt={currentUserName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-purple-500">
+                        {currentUserInitial}
+                      </div>
+                    )}
+                  </div>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                    {currentUserName}
+                  </span>
+                  {!anonymousComment && (
+                    <Check className="h-4 w-4 text-purple-500" />
+                  )}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Rounded comment input */}
+        <div className="flex min-h-14 flex-1 items-center rounded-full border border-theme bg-background px-4 transition-colors focus-within:border-purple-500">
+          <textarea
+            ref={commentInputRef}
+            value={commentContent}
+            onChange={(event) => setCommentContent(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                handleSubmitComment();
+              }
+            }}
+            rows={1}
+            placeholder="Add a comment..."
+            className="max-h-24 min-h-8 flex-1 resize-none bg-transparent py-2 text-sm text-foreground outline-none placeholder:text-muted"
+          />
+
+          <button
+            type="button"
+            onClick={handleSubmitComment}
+            disabled={!commentContent.trim() || commentSubmitting}
+            aria-label="Send comment"
+            className="ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-purple-500 transition hover:bg-purple-500/10 disabled:opacity-40"
+          >
+            {commentSubmitting ? (
+              <LoaderCircle className="h-5 w-5 animate-spin" />
+            ) : (
+              <Send className="h-5 w-5" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {commentsError && (
+        <p className="mt-2 pl-14 text-xs text-red-500">{commentsError}</p>
+      )}
+    </div>
+  );
+
+  // Comments list shared by desktop and mobile.
+  const renderCommentsList = () => {
+    const visibleComments = showAllComments
+      ? commentsList
+      : commentsList.slice(-3);
+
+    if (commentsLoading && !commentsLoaded) {
+      return (
+        <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted">
+          <LoaderCircle className="h-4 w-4 animate-spin" />
+          Loading comments...
+        </div>
+      );
+    }
+
+    if (commentsError && !commentsLoaded) {
+      return (
+        <div className="py-6 text-center">
+          <p className="text-sm text-red-500">{commentsError}</p>
+          <button
+            type="button"
+            onClick={loadComments}
+            className="mt-2 text-xs font-semibold text-purple-500 hover:text-purple-400"
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    if (commentsList.length === 0) {
+      return (
+        <div className="py-8 text-center">
+          <MessageCircle className="mx-auto mb-2 h-7 w-7 text-muted/60" />
+          <p className="text-sm font-medium text-foreground">
+            No comments yet
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            Be the first to join the conversation.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        {commentsList.length > 3 && !showAllComments && (
+          <button
+            type="button"
+            onClick={() => setShowAllComments(true)}
+            className="mb-2 text-xs font-semibold text-purple-500 hover:text-purple-400"
+          >
+            View all comments ({commentsCount})
+          </button>
+        )}
+
+        {visibleComments.map(renderComment)}
+
+        {showAllComments && commentsList.length > 3 && (
+          <button
+            type="button"
+            onClick={() => setShowAllComments(false)}
+            className="mt-2 text-xs font-semibold text-purple-500 hover:text-purple-400"
+          >
+            Show less
+          </button>
+        )}
+
+        {commentsLoaded && commentsList.length < commentsCount && (
+          <p className="mt-3 text-center text-xs text-muted">
+            Showing {commentsList.length} of {commentsCount} comments.
+          </p>
+        )}
+      </div>
+    );
+  };
 
   return (
     <article className="rounded-2xl border border-theme bg-surface p-3 shadow-sm transition-all duration-200 hover:border-purple-500/40 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6">
@@ -211,7 +672,7 @@ export default function PostCard({
             <Link
               href={profileUrl!}
               aria-label={`View ${post.author}'s profile`}
-              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white ring-2 ring-purple-500/20 ring-offset-2 ring-offset-transparent transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-11 sm:w-11 sm:text-base"
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white transition-opacity hover:opacity-80 focus-visible:outline-none sm:h-11 sm:w-11 sm:text-base"
             >
               {post.avatar ? (
                 <img
@@ -224,11 +685,11 @@ export default function PostCard({
               )}
             </Link>
           ) : (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white ring-2 ring-purple-500/20 ring-offset-2 ring-offset-transparent sm:h-11 sm:w-11 sm:text-base">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white sm:h-11 sm:w-11 sm:text-base">
               {post.anonymous ? (
                 <img
                   src="/anonymous-avatar.png"
-                  alt="Anonymous"
+                  alt="Anonymous avatar"
                   className="h-full w-full rounded-full object-cover"
                 />
               ) : post.avatar ? (
@@ -288,10 +749,9 @@ export default function PostCard({
       </div>
 
       {/* Post content */}
-      <Link
+      <div
         ref={contentRef}
-        href={`/post/${post.id}`}
-        className="mt-3 block whitespace-pre-wrap break-words text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:mt-5"
+        className="mt-3 whitespace-pre-wrap break-words text-foreground sm:mt-5"
         style={{
           fontSize: "var(--post-font-size, 14px)",
           lineHeight: "var(--post-line-height, 1.65)",
@@ -302,7 +762,7 @@ export default function PostCard({
         }}
       >
         {post.content}
-      </Link>
+      </div>
 
       {/* See more / See less */}
       {(isClamped || expanded) && (
@@ -367,9 +827,7 @@ export default function PostCard({
 
             <button
               type="button"
-              onClick={() =>
-                setReactionPanelOpen((open) => !open)
-              }
+              onClick={() => setReactionPanelOpen((open) => !open)}
               aria-label="Choose a reaction"
               aria-expanded={reactionPanelOpen}
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-medium outline-none transition-all duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:gap-2 sm:px-3 sm:text-xs ${
@@ -380,9 +838,11 @@ export default function PostCard({
             >
               {myReaction ? (
                 <span className="text-base leading-none sm:text-lg">
-                  {reactions.find(
-                    (reaction) => reaction.type === myReaction
-                  )?.emoji}
+                  {
+                    reactions.find(
+                      (reaction) => reaction.type === myReaction
+                    )?.emoji
+                  }
                 </span>
               ) : (
                 <Heart className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
@@ -392,14 +852,17 @@ export default function PostCard({
             </button>
           </div>
 
-          {/* Comments */}
-          <Link
-            href={`/post/${post.id}`}
+          {/* Comments button */}
+          <button
+            type="button"
+            onClick={handleOpenComments}
+            aria-label="Open comments"
+            aria-expanded={commentsOpen}
             className="flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-medium text-muted outline-none transition-colors hover:bg-purple-500/10 hover:text-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:gap-2 sm:px-3 sm:text-xs"
           >
             <MessageCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-            {post.comments} comments
-          </Link>
+            {commentsCount} comments
+          </button>
         </div>
 
         {/* Share and save */}
@@ -438,6 +901,83 @@ export default function PostCard({
           <Check size={14} />
           Link copied to clipboard.
         </p>
+      )}
+
+      {/* Desktop inline comments */}
+      {commentsOpen && (
+        <div className="mt-4 hidden overflow-hidden rounded-xl border border-theme md:block">
+          <div className="flex items-center justify-between border-b border-theme px-4 py-3">
+            <h3 className="text-sm font-semibold text-foreground">
+              Comments ({commentsCount})
+            </h3>
+
+            <button
+              type="button"
+              onClick={() => setCommentsOpen(false)}
+              aria-label="Close comments"
+              className="rounded-full p-1.5 text-muted transition-colors hover:bg-purple-500/10 hover:text-purple-500"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="max-h-[420px] overflow-y-auto px-4 py-2">
+            {renderCommentsList()}
+          </div>
+
+          {renderCommentComposer()}
+        </div>
+      )}
+
+      {/* Mobile comments bottom sheet */}
+      {commentsOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            type="button"
+            aria-label="Close comments"
+            onClick={() => setCommentsOpen(false)}
+            className="absolute inset-0 bg-black/60"
+          />
+
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Post comments"
+            className="absolute bottom-[calc(6.5rem+env(safe-area-inset-bottom))] left-0 flex max-h-[calc(85dvh-6.5rem-env(safe-area-inset-bottom))] w-full flex-col overflow-hidden rounded-t-3xl border-t border-theme bg-surface shadow-2xl animate-in slide-in-from-bottom duration-200"
+          >
+            <div className="flex justify-center py-2">
+              <div className="h-1 w-10 rounded-full bg-muted/40" />
+            </div>
+
+            <div className="flex items-center justify-between border-b border-theme px-4 pb-3">
+              <div>
+                <h3 className="text-base font-semibold text-foreground">
+                  Comments
+                </h3>
+                <p className="mt-0.5 text-xs text-muted">
+                  {commentsCount} comments
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCommentsOpen(false)}
+                aria-label="Close comments"
+                className="rounded-full p-2 text-muted transition-colors hover:bg-purple-500/10 hover:text-purple-500"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2">
+              {renderCommentsList()}
+            </div>
+
+            <div className="shrink-0 border-t border-theme pb-[env(safe-area-inset-bottom)]">
+              {renderCommentComposer()}
+            </div>
+          </section>
+        </div>
       )}
     </article>
   );

@@ -1,5 +1,5 @@
 
-import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import axios, { AxiosError } from "axios";
 import { toApiError } from "./errors";
 
 export const API_BASE = "/api/proxy";
@@ -13,17 +13,6 @@ export const apiClient = axios.create({
   timeout: 90_000,
   withCredentials: true,
 });
-
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    if (config.url) {
-      const [path, query] = config.url.split("?");
-      config.url = path.replace(/\/+$/, "") + (query ? `?${query}` : "");
-    }
-
-    return config;
-  }
-);
 
 apiClient.interceptors.response.use(
   (response) => response,
