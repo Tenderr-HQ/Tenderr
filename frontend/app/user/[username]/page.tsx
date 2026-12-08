@@ -4,51 +4,94 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { BadgeCheck, Lock, ArrowLeft } from "lucide-react";
+
+import {
+  BadgeCheck,
+  Lock,
+  MessageCircle,
+  ArrowLeft,
+} from "lucide-react";
 
 import { getPublicProfile } from "@/lib/api/accounts";
 import { getUserPosts } from "@/lib/api/posts";
 
 import PostCard from "@/components/posts/PostCard";
-
-import type { PublicUserDto, PostDto } from "@/lib/api/types";
 import type { PostCardData } from "@/components/posts/PostCard";
+
+import type {
+  PublicUserDto,
+  PostDto,
+} from "@/lib/api/types";
+
+// =====================================================
+// TYPES
+// =====================================================
 
 type ProfileTab = "posts" | "about";
 
-function formatRelativeTime(date: string): string {
-  const timestamp = new Date(date).getTime();
+// =====================================================
+// DATE HELPERS
+// =====================================================
 
-  if (Number.isNaN(timestamp)) return "Date unavailable";
-
-  const seconds = Math.floor((Date.now() - timestamp) / 1000);
-
-  if (seconds < 60) return "Just now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-
-  return new Date(date).toLocaleDateString("en-NG", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function formatFullDateTime(date: string): string {
+function formatDate(date: string): string {
   const value = new Date(date);
 
-  if (Number.isNaN(value.getTime())) return "Date unavailable";
+  if (Number.isNaN(value.getTime())) {
+    return "";
+  }
 
-  return value.toLocaleString("en-NG", {
+  return value.toLocaleDateString(undefined, {
     day: "numeric",
     month: "long",
     year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
   });
 }
+
+function formatRelativeTime(date: string): string {
+  const value = new Date(date);
+
+  if (Number.isNaN(value.getTime())) {
+    return "";
+  }
+
+  const seconds = Math.floor(
+    (Date.now() - value.getTime()) / 1000
+  );
+
+  if (seconds < 60) {
+    return "Just now";
+  }
+
+  const minutes = Math.floor(seconds / 60);
+
+  if (minutes < 60) {
+    return `${minutes}m ago`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) {
+    return `${hours}h ago`;
+  }
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 7) {
+    return `${days}d ago`;
+  }
+
+  const weeks = Math.floor(days / 7);
+
+  if (weeks < 5) {
+    return `${weeks}w ago`;
+  }
+
+  return formatDate(date);
+}
+
+// =====================================================
+// CATEGORY HELPER
+// =====================================================
 
 function formatCategory(category: string): string {
   return category
@@ -56,79 +99,153 @@ function formatCategory(category: string): string {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+// =====================================================
+// POST MAPPER
+// =====================================================
+
 function mapPostToCard(post: PostDto): PostCardData {
   const author = post.author_info;
 
+  const isAnonymous =
+    post.is_anonymous || author.type === "anonymous";
+
+  const canViewAuthor =
+    !isAnonymous &&
+    author.type === "public" &&
+    author.clickable &&
+    Boolean(author.username);
+
   return {
     id: post.id,
-    author: author.display_name || author.username,
-    username: author.username,
-    avatar: author.avatar_url || undefined,
-    anonymous: post.is_anonymous,
-    verified: author.is_verified_admin,
+
+    author: isAnonymous
+      ? "Anonymous"
+      : author.display || author.username || "Tenderr member",
+
+    username: canViewAuthor
+      ? author.username ?? undefined
+      : undefined,
+
+    avatar: isAnonymous
+      ? undefined
+      : author.avatar_url ?? undefined,
+
+    anonymous: isAnonymous,
+
+    verified: !isAnonymous && author.is_admin === true,
+
     category: formatCategory(post.category),
+
     content: post.content,
+
     time: formatRelativeTime(post.created_at),
+
     likes: post.reactions.love,
+
     comments: post.comments_count ?? 0,
+
     saved: post.is_saved,
+
     reactions: post.reactions,
   };
 }
 
+// =====================================================
+// PROFILE PAGE
+// =====================================================
+
 export default function PublicProfilePage() {
   const params = useParams<{ username: string }>();
 
-  const username = decodeURIComponent(params.username || "").replace(/^@/, "");
+  const username = decodeURIComponent(
+    params.username || ""
+  ).replace(/^@/, "");
+
+  // ---------- Profile state ----------
 
   const [user, setUser] = useState<PublicUserDto | null>(null);
+
   const [posts, setPosts] = useState<PostDto[]>([]);
+
   const [postCount, setPostCount] = useState(0);
 
-  const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
+  const [activeTab, setActiveTab] =
+    useState<ProfileTab>("posts");
+
+  // ---------- Loading and error state ----------
 
   const [loading, setLoading] = useState(true);
+
   const [postsLoading, setPostsLoading] = useState(true);
+
   const [error, setError] = useState("");
+
+  // =====================================================
+  // FETCH PROFILE AND POSTS
+  // =====================================================
 
   useEffect(() => {
     let active = true;
 
     async function fetchProfile() {
-      if (!username) return;
+      if (!username) {
+        setError("Invalid username.");
+        setLoading(false);
+        setPostsLoading(false);
+        return;
+      }
 
       try {
         setLoading(true);
         setPostsLoading(true);
         setError("");
 
+        // Fetch public profile.
         const profile = await getPublicProfile(username);
 
         if (!active) return;
 
         setUser(profile);
 
+        // Do not request or display posts for private profiles.
         if (profile.is_private) {
           setPosts([]);
           setPostCount(0);
           return;
         }
 
-        const postsResponse = await getUserPosts(username, 1);
+        // Fetch the user's posts.
+        const postsResponse = await getUserPosts(
+          username,
+          1
+        );
 
         if (!active) return;
 
+        // Never display anonymous posts on a public profile.
         const publicPosts = postsResponse.results.filter(
-          (post) => !post.is_anonymous
+          (post) =>
+            !post.is_anonymous &&
+            post.author_info.type !== "anonymous"
         );
 
         setPosts(publicPosts);
-        setPostCount(publicPosts.length);
+
+        setPostCount(
+          publicPosts.length === postsResponse.results.length
+            ? postsResponse.count
+            : publicPosts.length
+        );
       } catch (err) {
-        console.error("Unable to load public profile:", err);
+        console.error(
+          "Unable to load public profile:",
+          err
+        );
 
         if (active) {
-          setError("We couldn't load this profile. Please try again.");
+          setError(
+            "We couldn't load this profile. Please try again."
+          );
         }
       } finally {
         if (active) {
@@ -145,16 +262,30 @@ export default function PublicProfilePage() {
     };
   }, [username]);
 
-  const displayName =
-    user?.display_name || user?.username || username;
+  // =====================================================
+  // PROFILE DISPLAY DATA
+  // =====================================================
 
-  const initials = displayName.trim().charAt(0).toUpperCase();
+  const displayName =
+    user?.display_name ||
+    user?.username ||
+    username;
+
+  const initials = displayName
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+
+  // =====================================================
+  // LOADING STATE
+  // =====================================================
 
   if (loading) {
     return (
       <div className="mx-auto flex min-h-[50vh] max-w-4xl items-center justify-center">
         <div className="text-center">
           <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-purple-500/20 border-t-purple-500" />
+
           <p className="mt-4 text-sm text-gray-400">
             Loading profile...
           </p>
@@ -162,6 +293,10 @@ export default function PublicProfilePage() {
       </div>
     );
   }
+
+  // =====================================================
+  // ERROR STATE
+  // =====================================================
 
   if (error || !user) {
     return (
@@ -181,10 +316,15 @@ export default function PublicProfilePage() {
     );
   }
 
+  // =====================================================
+  // MAIN PROFILE UI
+  // =====================================================
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
 
       {/* Back navigation */}
+
       <Link
         href="/explore"
         className="inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
@@ -193,12 +333,19 @@ export default function PublicProfilePage() {
         Back to Explore
       </Link>
 
-      {/* Profile header */}
+      {/* =================================================
+          PROFILE HEADER
+      ================================================= */}
+
       <section className="overflow-hidden rounded-2xl border border-[#2b2038] bg-[#15101e]">
+
+        {/* Cover */}
 
         <div className="h-32 bg-gradient-to-r from-[#32164f] via-[#54218a] to-[#251239] sm:h-44" />
 
         <div className="px-5 pb-6 sm:px-8">
+
+          {/* Avatar and verification */}
 
           <div className="-mt-12 flex flex-col gap-4 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between">
 
@@ -216,26 +363,35 @@ export default function PublicProfilePage() {
 
             </div>
 
-            {user.is_verified_admin && (
-              <span className="inline-flex items-center gap-1 rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-2 text-xs font-medium text-purple-300">
-                <BadgeCheck size={15} />
-                Verified
-              </span>
-            )}
+            <div className="flex items-center gap-2">
 
+              {user.is_verified_admin && (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-2 text-xs font-medium text-purple-300">
+                  <BadgeCheck size={15} />
+                  Verified
+                </span>
+              )}
+
+            </div>
           </div>
 
           {/* User information */}
+
           <div className="mt-4">
 
             <div className="flex flex-wrap items-center gap-2">
+
               <h1 className="text-xl font-bold text-white sm:text-2xl">
                 {displayName}
               </h1>
 
               {user.is_verified_admin && (
-                <BadgeCheck size={19} className="text-purple-400" />
+                <BadgeCheck
+                  size={19}
+                  className="text-purple-400"
+                />
               )}
+
             </div>
 
             <p className="mt-1 text-sm text-gray-500">
@@ -246,9 +402,15 @@ export default function PublicProfilePage() {
               {user.bio || "This user hasn't added a bio yet."}
             </p>
 
+            {/* Private account notice */}
+
             {user.is_private && (
               <div className="mt-5 flex items-center gap-2 rounded-xl border border-[#49345e] bg-[#1d1629] p-3 text-sm text-gray-300">
-                <Lock size={16} className="text-purple-400" />
+                <Lock
+                  size={16}
+                  className="text-purple-400"
+                />
+
                 This account is private.
               </div>
             )}
@@ -256,24 +418,32 @@ export default function PublicProfilePage() {
           </div>
 
           {/* Profile statistics */}
+
           <div className="mt-7 flex gap-10 border-t border-[#2b2038] pt-6">
+
             <div>
               <p className="text-lg font-bold text-white">
                 {postCount}
               </p>
+
               <p className="mt-1 text-xs text-gray-500">
-                Posts loaded
+                Posts
               </p>
             </div>
+
           </div>
 
         </div>
       </section>
 
-      {/* Tabs */}
+      {/* =================================================
+          PROFILE TABS
+      ================================================= */}
+
       <div className="flex gap-6 border-b border-[#2b2038]">
 
         <button
+          type="button"
           onClick={() => setActiveTab("posts")}
           className={`border-b-2 px-2 pb-4 text-sm font-semibold transition ${
             activeTab === "posts"
@@ -285,6 +455,7 @@ export default function PublicProfilePage() {
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab("about")}
           className={`border-b-2 px-2 pb-4 text-sm font-semibold transition ${
             activeTab === "about"
@@ -297,7 +468,10 @@ export default function PublicProfilePage() {
 
       </div>
 
-      {/* Posts */}
+      {/* =================================================
+          POSTS TAB
+      ================================================= */}
+
       {activeTab === "posts" && (
 
         <div className="space-y-4">
@@ -305,7 +479,11 @@ export default function PublicProfilePage() {
           {user.is_private ? (
 
             <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-12 text-center">
-              <Lock size={28} className="mx-auto text-purple-400" />
+
+              <Lock
+                size={28}
+                className="mx-auto text-purple-400"
+              />
 
               <h2 className="mt-4 font-semibold text-white">
                 This account is private
@@ -314,6 +492,7 @@ export default function PublicProfilePage() {
               <p className="mt-2 text-sm text-gray-500">
                 Posts from this account aren't publicly available.
               </p>
+
             </div>
 
           ) : postsLoading ? (
@@ -325,6 +504,12 @@ export default function PublicProfilePage() {
           ) : posts.length === 0 ? (
 
             <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-12 text-center">
+
+              <MessageCircle
+                size={28}
+                className="mx-auto text-gray-500"
+              />
+
               <h2 className="mt-4 font-semibold text-white">
                 No posts yet
               </h2>
@@ -332,6 +517,7 @@ export default function PublicProfilePage() {
               <p className="mt-2 text-sm text-gray-500">
                 This user hasn't shared any public posts yet.
               </p>
+
             </div>
 
           ) : (
@@ -345,6 +531,10 @@ export default function PublicProfilePage() {
                   showAuthorLink
                 />
 
+                <p className="px-2 text-[11px] text-gray-500">
+                  Published {formatDate(post.created_at)}
+                </p>
+
               </div>
             ))
 
@@ -354,7 +544,10 @@ export default function PublicProfilePage() {
 
       )}
 
-      {/* About */}
+      {/* =================================================
+          ABOUT TAB
+      ================================================= */}
+
       {activeTab === "about" && (
 
         <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
@@ -373,6 +566,7 @@ export default function PublicProfilePage() {
               <p className="text-xs text-gray-500">
                 Username
               </p>
+
               <p className="mt-1 text-sm text-gray-300">
                 @{user.username}
               </p>
@@ -382,6 +576,7 @@ export default function PublicProfilePage() {
               <p className="text-xs text-gray-500">
                 Account visibility
               </p>
+
               <p className="mt-1 text-sm text-gray-300">
                 {user.is_private ? "Private" : "Public"}
               </p>
