@@ -70,6 +70,7 @@ def build_author_info(author, is_anonymous, viewer=None):
             'clickable': False,
             'username': None,
             'avatar_url': None,
+            'is_verified_admin': False,
         }
 
     # Here we know the author is being shown publicly. But the author
@@ -86,6 +87,7 @@ def build_author_info(author, is_anonymous, viewer=None):
             'clickable': False,
             'username': None,
             'avatar_url': author.avatar.url if author.avatar else None,
+            'is_verified_admin': False,
         }
 
     return {
@@ -94,11 +96,11 @@ def build_author_info(author, is_anonymous, viewer=None):
         'clickable': True,
         'username': author.username,
         'avatar_url': author.avatar.url if author.avatar else None,
+        'is_verified_admin': author.is_verified_admin,
     }
 
 
 # Reaction serializer
-
 class ReactionSummarySerializer(serializers.Serializer):
     """
     Not a ModelSerializer — this is a plain dict shape used inside
@@ -112,7 +114,6 @@ class ReactionSummarySerializer(serializers.Serializer):
 
 
 # Comment serializer
-
 class CommentSerializer(serializers.ModelSerializer):
     """
     Serializes a single comment.
@@ -171,7 +172,6 @@ class CommentSerializer(serializers.ModelSerializer):
 
 
 # Post serializer
-
 class PostSerializer(serializers.ModelSerializer):
     """
     Serializes a feed post with reaction counts and author masking.
@@ -269,7 +269,6 @@ class PostSerializer(serializers.ModelSerializer):
         )
 
 # Write serializers (create/update payloads)
-
 class PostCreateSerializer(serializers.ModelSerializer):
     """
     Payload for creating a new post.
@@ -316,7 +315,6 @@ class CommentCreateSerializer(serializers.ModelSerializer):
 
 
 # Anonymous Letter serializer
-
 class AnonymousLetterCreateSerializer(serializers.ModelSerializer):
     """
     Payload for sending a letter.
