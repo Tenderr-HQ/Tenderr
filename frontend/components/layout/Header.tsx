@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +10,6 @@ import {
   Users,
   UserPlus,
   LogOut,
-  ChevronDown,
   CircleHelp,
   AlertCircle,
 } from "lucide-react";
@@ -19,6 +17,7 @@ import {
 import Logo from "../ui/Logo";
 import { getMe } from "@/lib/api/accounts";
 import { logout } from "@/lib/api/auth";
+import { useUnreadNotifications } from "@/lib/hooks/useUnreadNotifications";
 
 type CurrentUser = Awaited<ReturnType<typeof getMe>>;
 
@@ -29,8 +28,8 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
-
   const accountRef = useRef<HTMLDivElement>(null);
+  const { unreadCount } = useUnreadNotifications();
 
   useEffect(() => {
     let mounted = true;
@@ -44,7 +43,7 @@ export default function Header() {
       }
     }
 
-    loadUser();
+    void loadUser();
 
     return () => {
       mounted = false;
@@ -79,9 +78,7 @@ export default function Header() {
   }, []);
 
   const displayName =
-    currentUser?.display_name ||
-    currentUser?.username ||
-    "Your Account";
+    currentUser?.display_name || currentUser?.username || "Your Account";
 
   const username = currentUser?.username
     ? `@${currentUser.username}`
@@ -121,10 +118,15 @@ export default function Header() {
         {/* Notifications */}
         <Link
           href="/notifications"
-          aria-label="Notifications"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-surface-elevated hover:text-foreground"
+          aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+          className="relative flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-surface-elevated hover:text-foreground"
         >
           <Bell size={21} />
+          {unreadCount > 0 && (
+            <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </Link>
 
         {/* Settings */}
@@ -161,16 +163,13 @@ export default function Header() {
             )}
           </button>
 
-          {/* Dropdown */}
           {menuOpen && (
             <div
               role="menu"
               className="absolute right-0 top-full z-50 mt-3 w-[min(288px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-theme bg-surface p-2 shadow-2xl"
             >
               <div className="border-b border-theme px-3 py-3">
-                <p className="truncate text-sm font-semibold">
-                  {displayName}
-                </p>
+                <p className="truncate text-sm font-semibold">{displayName}</p>
                 <p className="truncate text-xs text-muted">{username}</p>
               </div>
 

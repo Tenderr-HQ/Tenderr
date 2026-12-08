@@ -160,11 +160,13 @@ export async function deletePost(id: string): Promise<void> {
 }
 
 // ────────────────────────────────────────────────────────────
-// Comments
+// Comments and replies
 // ────────────────────────────────────────────────────────────
 
 /**
  * GET /api/posts/<post_id>/comments/
+ *
+ * Returns top-level comments.
  */
 export async function getComments(
   postId: string,
@@ -178,14 +180,30 @@ export async function getComments(
 
 /**
  * POST /api/posts/<post_id>/comments/create/
+ *
+ * Creates a top-level comment or a one-level reply.
  */
 export async function createComment(
   postId: string,
   payload: CreateCommentPayload,
 ): Promise<CommentDto> {
+  const content = payload.content.trim();
+
+  if (!content) {
+    throw new Error("Comment cannot be empty.");
+  }
+
+  if (content.length > 1000) {
+    throw new Error("Comment cannot exceed 1000 characters.");
+  }
+
   const { data } = await apiClient.post<CommentDto>(
     `posts/${postId}/comments/create/`,
-    payload,
+    {
+      content,
+      parent: payload.parent ?? null,
+      is_anonymous: payload.is_anonymous,
+    },
   );
 
   return data;
@@ -193,6 +211,8 @@ export async function createComment(
 
 /**
  * GET /api/posts/comments/<comment_id>/replies/
+ *
+ * Fetches replies belonging to a top-level comment.
  */
 export async function getCommentReplies(
   commentId: string,

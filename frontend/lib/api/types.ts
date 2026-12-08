@@ -1,3 +1,4 @@
+
 /**
  * types.ts
  *
@@ -12,7 +13,9 @@
  *   XxxPayload   — a request body sent to the API
  */
 
+// ────────────────────────────────────────────────────────────
 // Shared
+// ────────────────────────────────────────────────────────────
 
 /** Standard DRF pagination envelope. Every list endpoint uses this. */
 export interface Paginated<T> {
@@ -63,6 +66,7 @@ export interface PublicUserDto {
   bio: string;
   is_verified_admin: boolean;
   is_private: boolean;
+
   // Viewer-aware flags (present only when logged in)
   standing_with?: boolean;
   companion_status?: {
@@ -74,7 +78,9 @@ export interface PublicUserDto {
   has_blocked_me?: boolean;
 }
 
+// ────────────────────────────────────────────────────────────
 // Authentication (authentications/urls.py)
+// ────────────────────────────────────────────────────────────
 
 export interface RegisterPayload {
   full_name: string;
@@ -116,7 +122,9 @@ export interface TokenPair {
  */
 export type AuthResponse = Omit<TokenPair, "access" | "refresh">;
 
+// ────────────────────────────────────────────────────────────
 // Accounts (accounts/urls.py)
+// ────────────────────────────────────────────────────────────
 
 export interface MeDto {
   id: string;
@@ -188,7 +196,9 @@ export interface DeactivatePayload {
   reason?: string;
 }
 
+// ────────────────────────────────────────────────────────────
 // Posts (posts/urls.py)
+// ────────────────────────────────────────────────────────────
 
 export type PostCategory =
   | "career"
@@ -234,6 +244,10 @@ export interface CreatePostPayload {
   is_anonymous: boolean;
 }
 
+// ────────────────────────────────────────────────────────────
+// Comments and replies
+// ────────────────────────────────────────────────────────────
+
 export interface CommentDto {
   id: string;
   post: string;
@@ -253,12 +267,19 @@ export interface CreateCommentPayload {
   is_anonymous: boolean;
 }
 
+// ────────────────────────────────────────────────────────────
+// Anonymous Letters
+// ────────────────────────────────────────────────────────────
+
 export interface LetterDto {
   id: string;
   content: string;
   is_sender_anonymous: boolean;
   sender_info: AuthorInfo;
-  post_preview: { id: string; snippet: string };
+  post_preview: {
+    id: string;
+    snippet: string;
+  };
   is_read: boolean;
   created_at: string;
 }
@@ -268,7 +289,9 @@ export interface SendLetterPayload {
   is_sender_anonymous: boolean;
 }
 
+// ────────────────────────────────────────────────────────────
 // Communities (communities/urls.py)
+// ────────────────────────────────────────────────────────────
 
 export interface CommunityDto {
   id: string;
@@ -357,7 +380,9 @@ export interface DiscussionMessageDto {
   created_at: string;
 }
 
+// ────────────────────────────────────────────────────────────
 // Moderation (moderation/urls.py)
+// ────────────────────────────────────────────────────────────
 
 export type ContentType = "post" | "comment" | "message" | "user";
 
@@ -411,7 +436,9 @@ export interface ModerationFlagDto {
   created_at: string;
 }
 
+// ────────────────────────────────────────────────────────────
 // Settings (settings/urls.py)
+// ────────────────────────────────────────────────────────────
 
 export type Theme = "light" | "dark" | "system";
 
@@ -479,7 +506,9 @@ export interface HelpSupportDto {
   }>;
 }
 
+// ────────────────────────────────────────────────────────────
 // Notifications (notifications/urls.py)
+// ────────────────────────────────────────────────────────────
 
 export type NotificationType =
   | "comment"
