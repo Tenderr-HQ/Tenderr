@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Home,
   FileText,
@@ -20,7 +20,7 @@ import {
   UserRound,
   LogOut,
   UserPlus,
-  CircleHelp, 
+  CircleHelp,
   AlertCircle,
 } from "lucide-react";
 
@@ -63,7 +63,6 @@ export default function Sidebar({
   onCreatePost,
 }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
 
   const [currentUser, setCurrentUser] =
     useState<CurrentUser | null>(null);
@@ -159,16 +158,18 @@ export default function Sidebar({
     setLogoutError("");
 
     try {
+      // Call the existing logout API.
       await logout();
 
       // Clear the cached authenticated user.
       clearCachedMe();
 
+      // Clear sidebar state.
       setCurrentUser(null);
       setMenuOpen(false);
 
-      router.replace("/login");
-      router.refresh();
+      // Force a fresh page load.
+      window.location.replace("/login");
     } catch (error) {
       console.error("Logout failed:", error);
 
