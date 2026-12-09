@@ -6,7 +6,7 @@ export default function AuthNotFound() {
     <main className="min-h-screen flex items-center justify-center bg-[#0d0815] px-5">
       <div className="text-center">
         <h1 className="text-3xl font-bold text-purple-400">
-          Tenderr
+          Ornder
         </h1>
 
         <h2 className="text-xl text-white mt-6">

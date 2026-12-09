@@ -9,7 +9,7 @@ export default function ResetPasswordPage() {
         {/* Brand */}
         <div className="text-center mb-10">
           <h1 className="text-4xl font-bold tracking-wide text-purple-400">
-            Tenderr
+            Ornder
           </h1>
         </div>
 
@@ -42,7 +42,7 @@ export default function ResetPasswordPage() {
             </h2>
 
             <p className="text-gray-400 text-sm mt-3 leading-relaxed">
-              Create a new password for your Tenderr account.
+              Create a new password for your Ornder account.
               Make sure it's strong and easy for you to remember.
             </p>
           </div>

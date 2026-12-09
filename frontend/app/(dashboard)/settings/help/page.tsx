@@ -143,7 +143,7 @@ export default function HelpSupportPage() {
                   Helpful resources
                 </h2>
                 <p className="text-xs text-muted">
-                  Find answers and learn more about Tenderr.
+                  Find answers and learn more about Ornder.
                 </p>
               </div>
             </div>
@@ -186,7 +186,7 @@ export default function HelpSupportPage() {
                     Terms of service
                   </h3>
                   <p className="mt-1 text-xs text-muted">
-                    Understand the terms of using Tenderr.
+                    Understand the terms of using Ornder.
                   </p>
                 </div>
 
@@ -305,7 +305,7 @@ export default function HelpSupportPage() {
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
 
         <p className="text-xs leading-5 text-muted">
-          Your wellbeing matters to us. Tenderr provides access to
+          Your wellbeing matters to us. Ornder provides access to
           support resources, but it is not a replacement for
           professional or emergency assistance.
         </p>

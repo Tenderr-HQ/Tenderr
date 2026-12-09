@@ -234,7 +234,7 @@ export default function ChangePasswordPage() {
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           Never share your password with anyone. Use a unique password for
-          Tenderr and avoid saving it on shared devices.
+          Ornder and avoid saving it on shared devices.
         </p>
       </div>
     </div>

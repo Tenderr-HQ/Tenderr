@@ -38,7 +38,7 @@ const privacyOptions: {
     key: "show_in_search",
     title: "Show profile in search",
     description:
-      "Allow other users to discover your profile through Tenderr search.",
+      "Allow other users to discover your profile through Ornder search.",
     icon: Search,
   },
   {
@@ -140,7 +140,7 @@ export default function PrivacySettingsPage() {
 
         <p className="mt-2 text-sm leading-6 text-muted">
           Control how your profile appears and how other people discover
-          and view your account on Tenderr.
+          and view your account on Ornder.
         </p>
       </div>
 
@@ -237,7 +237,7 @@ export default function PrivacySettingsPage() {
 
             <p className="mt-1 text-xs leading-5 text-muted">
               Changes to your privacy settings may affect how your profile
-              and posts appear to other people across Tenderr.
+              and posts appear to other people across Ornder.
             </p>
           </div>
         </div>

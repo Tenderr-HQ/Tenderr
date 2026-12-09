@@ -154,8 +154,8 @@ export default function PostDetailsPage() {
     try {
       if (navigator.share) {
         await navigator.share({
-          title: "A conversation on Tenderr",
-          text: "Join this conversation on Tenderr.",
+          title: "A conversation on Ornder",
+          text: "Join this conversation on Ornder.",
           url,
         });
       } else {

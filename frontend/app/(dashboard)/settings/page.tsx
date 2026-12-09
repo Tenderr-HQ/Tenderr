@@ -85,7 +85,7 @@ const settingsGroups: SettingsGroup[] = [
   },
   {
     title: "Notifications",
-    description: "Choose how Tenderr keeps you updated.",
+    description: "Choose how Ornder keeps you updated.",
     items: [
       {
         icon: Bell,
@@ -97,7 +97,7 @@ const settingsGroups: SettingsGroup[] = [
   },
   {
     title: "Appearance and language",
-    description: "Personalize how Tenderr looks and feels.",
+    description: "Personalize how Ornder looks and feels.",
     items: [
       {
         icon: Palette,
@@ -193,7 +193,7 @@ export default function SettingsPage() {
         </p>
 
         <p className="mt-2 text-sm text-muted">
-          Customize your Tenderr experience and manage your account.
+          Customize your Ornder experience and manage your account.
         </p>
       </div>
 
@@ -291,7 +291,7 @@ export default function SettingsPage() {
       </div>
 
       <p className="mt-12 text-center text-xs text-muted">
-        Tenderr · A space where your voice matters.
+        Ornder · A space where your voice matters.
       </p>
     </div>
   );

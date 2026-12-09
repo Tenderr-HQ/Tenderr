@@ -7,7 +7,7 @@ export default function AppearanceInitializer() {
   useEffect(() => {
     try {
       const stored = localStorage.getItem(
-        "tenderr-appearance-settings"
+        "Ornder-appearance-settings"
       );
 
       if (!stored) return;

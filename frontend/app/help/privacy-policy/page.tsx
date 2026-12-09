@@ -5,7 +5,7 @@ const sections = [
   {
     title: "1. Information we collect",
     content: [
-      "When you create a Tenderr account, we may collect information such as your name, username, email address and account credentials.",
+      "When you create a Ornder account, we may collect information such as your name, username, email address and account credentials.",
       "We may also collect information you voluntarily provide, including profile details, posts, comments, reports and other interactions.",
       "Technical information such as device details, browser information, IP addresses and security logs may be collected to operate and protect the platform.",
     ],
@@ -13,15 +13,15 @@ const sections = [
   {
     title: "2. How we use your information",
     content: [
-      "We use information to create and manage accounts, operate Tenderr, display content, provide platform features and respond to support requests.",
+      "We use information to create and manage accounts, operate Ornder, display content, provide platform features and respond to support requests.",
       "We may also use relevant information to detect spam, investigate abuse, enforce community guidelines and protect users.",
-      "We do not use account information for purposes unrelated to operating and improving Tenderr without an appropriate basis.",
+      "We do not use account information for purposes unrelated to operating and improving Ornder without an appropriate basis.",
     ],
   },
   {
     title: "3. Public posts and profile information",
     content: [
-      "Information you publish publicly may be visible to other Tenderr users and, depending on platform settings, people outside Tenderr.",
+      "Information you publish publicly may be visible to other Ornder users and, depending on platform settings, people outside Ornder.",
       "Think carefully before sharing personal information in posts, comments or your profile.",
       "Removing content from your profile does not necessarily remove copies that other users have already saved or shared.",
     ],
@@ -29,17 +29,17 @@ const sections = [
   {
     title: "4. Anonymous posting",
     content: [
-      "Tenderr allows users to publish content without displaying their public account identity.",
-      "Anonymous posting does not mean that Tenderr is technically unable to associate activity with an account. Information may be processed for security, moderation, abuse prevention and legal obligations.",
+      "Ornder allows users to publish content without displaying their public account identity.",
+      "Anonymous posting does not mean that Ornder is technically unable to associate activity with an account. Information may be processed for security, moderation, abuse prevention and legal obligations.",
       "We should not expose account identifiers through public anonymous-post interfaces. Access to internal records should be restricted and governed by appropriate safeguards.",
     ],
   },
   {
     title: "5. How we share information",
     content: [
-      "We may share information with service providers that help us host, maintain, secure and operate Tenderr, subject to appropriate safeguards.",
+      "We may share information with service providers that help us host, maintain, secure and operate Ornder, subject to appropriate safeguards.",
       "Information may also be disclosed when required by applicable law or when necessary to protect the rights, safety and security of users and the platform.",
-      "We do not sell users' personal information as a standard part of operating Tenderr.",
+      "We do not sell users' personal information as a standard part of operating Ornder.",
     ],
   },
   {
@@ -61,14 +61,14 @@ const sections = [
   {
     title: "8. Children's privacy",
     content: [
-      "Tenderr is not intended for children below the minimum age permitted by applicable law.",
+      "Ornder is not intended for children below the minimum age permitted by applicable law.",
       "If we become aware that an account has been created in violation of applicable age requirements, we will take appropriate steps.",
     ],
   },
   {
     title: "9. Changes to this policy",
     content: [
-      "We may update this Privacy Policy as Tenderr develops or as legal requirements change.",
+      "We may update this Privacy Policy as Ornder develops or as legal requirements change.",
       "Where appropriate, we will notify users of significant changes through the platform.",
     ],
   },
@@ -96,7 +96,7 @@ export default function PrivacyPolicyPage() {
 
           <p className="mt-3 text-sm leading-7 text-gray-400">
             Your privacy matters. This policy explains the information
-            Tenderr may collect, how it may be used and the choices available
+            Ornder may collect, how it may be used and the choices available
             to you.
           </p>
 
@@ -111,7 +111,7 @@ export default function PrivacyPolicyPage() {
           <strong>Important:</strong> This is starter policy content, not
           legal advice. Update it to reflect your actual data collection,
           storage, processors, retention periods and user rights before
-          publishing Tenderr.
+          publishing Ornder.
         </p>
       </div>
 
@@ -159,7 +159,7 @@ export default function PrivacyPolicyPage() {
       </section>
 
       <p className="pb-4 text-center text-xs text-gray-500">
-        Tenderr — A space where your voice matters.
+        Ornder — A space where your voice matters.
       </p>
     </div>
   );

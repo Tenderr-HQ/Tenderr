@@ -1,0 +1,247 @@
+
+"use client";
+
+import { useRef, useState } from "react";
+import {
+  ImagePlus,
+  Video,
+  Loader2,
+  Send,
+  X,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+
+import { createCommunityPost } from "@/lib/api/communities";
+import type { CommunityPostDto } from "@/lib/api/types";
+
+interface CommunityPostComposerProps {
+  slug: string;
+  onPostCreated: (post: CommunityPostDto) => void;
+}
+
+export default function CommunityPostComposer({
+  slug,
+  onPostCreated,
+}: CommunityPostComposerProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [media, setMedia] = useState<File | null>(null);
+  const [isAnonymous, setIsAnonymous] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleMediaChange = (file: File | undefined) => {
+    if (!file) return;
+
+    if (!["image/", "video/"].some((type) => file.type.startsWith(type))) {
+      setError("Please select an image or video.");
+      return;
+    }
+
+    if (file.size > 50 * 1024 * 1024) {
+      setError("Media must not exceed 50 MB.");
+      return;
+    }
+
+    setMedia(file);
+    setIsAnonymous(false);
+    setError("");
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!title.trim() || !content.trim()) {
+      setError("Please enter both a title and post content.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setError("");
+
+      const post = await createCommunityPost(slug, {
+        title: title.trim(),
+        content: content.trim(),
+        media,
+        is_anonymous: media ? false : isAnonymous,
+      });
+
+      onPostCreated(post);
+
+      setTitle("");
+      setContent("");
+      setMedia(null);
+      setIsAnonymous(true);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    } catch (err) {
+      console.error("Community post error:", err);
+      setError("Unable to publish your post. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="mb-6 rounded-2xl border border-theme bg-surface p-5 sm:p-6"
+    >
+      <div className="mb-5">
+        <h2 className="text-lg font-semibold">Create a post</h2>
+        <p className="mt-1 text-sm text-muted">
+          Share your thoughts with this community.
+        </p>
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <label className="mb-2 block text-sm font-medium">
+            Post title
+          </label>
+
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={200}
+            placeholder="Give your post a title..."
+            className="w-full rounded-xl border border-theme bg-background px-4 py-3 text-sm outline-none transition focus:border-purple-500"
+            required
+          />
+
+          <p className="mt-1 text-right text-xs text-muted">
+            {title.length}/200
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-2 block text-sm font-medium">
+            What's on your mind?
+          </label>
+
+          <textarea
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            maxLength={5000}
+            rows={5}
+            placeholder="Share your experience, thoughts or advice..."
+            className="w-full resize-y rounded-xl border border-theme bg-background px-4 py-3 text-sm leading-6 outline-none transition focus:border-purple-500"
+            required
+          />
+
+          <p className="mt-1 text-right text-xs text-muted">
+            {content.length}/5,000
+          </p>
+        </div>
+
+        {/* Media preview */}
+        {media && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-theme p-3">
+            <div className="flex min-w-0 items-center gap-3">
+              {media.type.startsWith("image/") ? (
+                <ImagePlus size={20} className="shrink-0 text-purple-500" />
+              ) : (
+                <Video size={20} className="shrink-0 text-purple-500" />
+              )}
+
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{media.name}</p>
+                <p className="text-xs text-muted">
+                  {(media.size / (1024 * 1024)).toFixed(2)} MB
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMedia(null);
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = "";
+                }
+              }}
+              className="rounded-lg p-2 text-muted hover:bg-background hover:text-red-500"
+              aria-label="Remove attachment"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
+
+        {/* Attachment and anonymity */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={(event) =>
+                handleMediaChange(event.target.files?.[0])
+              }
+            />
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-xl border border-theme px-3 py-2 text-xs font-medium transition hover:border-purple-500/40 hover:text-purple-500"
+            >
+              <ImagePlus size={16} />
+              Add media
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={!!media}
+            onClick={() => setIsAnonymous((previous) => !previous)}
+            className="inline-flex items-center gap-2 rounded-xl border border-theme px-3 py-2 text-xs font-medium transition hover:border-purple-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isAnonymous ? (
+              <EyeOff size={16} className="text-purple-500" />
+            ) : (
+              <Eye size={16} className="text-purple-500" />
+            )}
+
+            {isAnonymous ? "Post anonymously" : "Post publicly"}
+          </button>
+        </div>
+
+        {media && (
+          <p className="text-xs leading-5 text-amber-500">
+            Posts with attached media are public. Your identity will be
+            visible to other community members.
+          </p>
+        )}
+
+        {error && (
+          <p className="text-sm text-red-500">{error}</p>
+        )}
+
+        <button
+          type="submit"
+          disabled={isSubmitting || !title.trim() || !content.trim()}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 size={17} className="animate-spin" />
+              Publishing...
+            </>
+          ) : (
+            <>
+              <Send size={17} />
+              Publish post
+            </>
+          )}
+        </button>
+      </div>
+    </form>
+  );
+}

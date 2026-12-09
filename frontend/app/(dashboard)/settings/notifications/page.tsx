@@ -215,7 +215,7 @@ export default function NotificationSettingsPage() {
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          Choose how you want Tenderr to keep you updated.
+          Choose how you want Ornder to keep you updated.
           You are in control of your notifications.
         </p>
       </div>
@@ -297,7 +297,7 @@ export default function NotificationSettingsPage() {
 
                   <p className="mt-1 text-xs leading-5 text-muted">
                     In-app notifications are always enabled so you can
-                    stay informed while using Tenderr.
+                    stay informed while using Ornder.
                   </p>
 
                   <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-600">
@@ -340,7 +340,7 @@ export default function NotificationSettingsPage() {
 
         <p className="text-xs leading-5 text-muted">
           Your notification preferences are saved to your account and
-          apply across supported Tenderr devices.
+          apply across supported Ornder devices.
         </p>
       </div>
     </div>

@@ -84,7 +84,7 @@ function applyAppearance(settings: AppearanceSettingsDto) {
   root.dataset.reduceMotion = String(settings.reduce_motion);
 
   localStorage.setItem(
-    "tenderr-appearance-settings",
+    "Ornder-appearance-settings",
     JSON.stringify(settings)
   );
 }
@@ -187,7 +187,7 @@ export default function AppearanceSettingsPage() {
       {/* Heading */}
       <div className="mt-7">
         <p className="text-sm font-medium text-purple-400">
-          Make Tenderr yours
+          Make Ornder yours
         </p>
 
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
@@ -195,7 +195,7 @@ export default function AppearanceSettingsPage() {
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          Customize how Tenderr looks and feels when you use it.
+          Customize how Ornder looks and feels when you use it.
         </p>
       </div>
 
@@ -218,7 +218,7 @@ export default function AppearanceSettingsPage() {
                   Theme
                 </h2>
                 <p className="text-xs text-muted">
-                  Choose how Tenderr appears on your device.
+                  Choose how Ornder appears on your device.
                 </p>
               </div>
             </div>
@@ -413,7 +413,7 @@ export default function AppearanceSettingsPage() {
 
         <p className="text-xs leading-5 text-muted">
           Your preferences are saved to your account and restored when you
-          reopen Tenderr. Font-size preferences also apply to post content.
+          reopen Ornder. Font-size preferences also apply to post content.
         </p>
       </div>
     </div>

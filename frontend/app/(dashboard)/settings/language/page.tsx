@@ -32,38 +32,38 @@ const languages: {
     value: "en",
     label: "English",
     native: "English",
-    description: "Use Tenderr in English.",
+    description: "Use Ornder in English.",
   },
   {
     value: "ar",
     label: "Arabic",
     native: "العربية",
-    description: "Use Tenderr in Arabic.",
+    description: "Use Ornder in Arabic.",
     direction: "rtl",
   },
   {
     value: "es",
     label: "Spanish",
     native: "Español",
-    description: "Usa Tenderr en español.",
+    description: "Usa Ornder en español.",
   },
   {
     value: "fr",
     label: "French",
     native: "Français",
-    description: "Utilisez Tenderr en français.",
+    description: "Utilisez Ornder en français.",
   },
   {
     value: "pt",
     label: "Portuguese",
     native: "Português",
-    description: "Use o Tenderr em português.",
+    description: "Use o Ornder em português.",
   },
   {
     value: "sw",
     label: "Swahili",
     native: "Kiswahili",
-    description: "Tumia Tenderr kwa Kiswahili.",
+    description: "Tumia Ornder kwa Kiswahili.",
   },
 ];
 
@@ -149,7 +149,7 @@ export default function LanguageSettingsPage() {
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          Choose your preferred language for using Tenderr.
+          Choose your preferred language for using Ornder.
         </p>
       </div>
 
@@ -255,7 +255,7 @@ export default function LanguageSettingsPage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
 
         <p className="text-xs leading-5 text-muted">
-          Your language preference is saved to your account. Tenderr's
+          Your language preference is saved to your account. Ornder's
           internationalization provider will use this preference to apply
           translations across the interface.
         </p>

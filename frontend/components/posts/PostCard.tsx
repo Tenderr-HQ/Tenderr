@@ -26,7 +26,7 @@ import {
   getCommentReplies,
   createComment,
 } from "@/lib/api/posts";
-import { getMe } from "@/lib/api/accounts";
+import { getCachedMe } from "@/lib/api/accounts";
 
 import type {
   ReactionType,
@@ -137,7 +137,7 @@ export default function PostCard({
 
     async function loadCurrentUser() {
       try {
-        const user = await getMe();
+        const user = await getCachedMe();
         if (mounted) setCurrentUser(user);
       } catch (error) {
         console.error("Unable to load current user for comments:", error);
@@ -380,7 +380,7 @@ export default function PostCard({
     try {
       if (navigator.share) {
         await navigator.share({
-          title: "Join this conversation on Tenderr",
+          title: "Join this conversation on Ornder",
           text: post.content.slice(0, 120),
           url,
         });

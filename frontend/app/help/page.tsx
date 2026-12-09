@@ -4,7 +4,7 @@ import Link from "next/link";
 const helpSections = [
   {
     title: "Community guidelines",
-    description: "Learn how to keep Tenderr safe and welcoming for everyone.",
+    description: "Learn how to keep Ornder safe and welcoming for everyone.",
     href: "/help/community-guidelines",
     icon: "🤝",
   },
@@ -16,7 +16,7 @@ const helpSections = [
   },
   {
     title: "Terms of service",
-    description: "Read the rules and conditions for using Tenderr.",
+    description: "Read the rules and conditions for using Ornder.",
     href: "/help/terms",
     icon: "📄",
   },
@@ -30,9 +30,9 @@ const helpSections = [
 
 const faqs = [
   {
-    question: "What is Tenderr?",
+    question: "What is Ornder?",
     answer:
-      "Tenderr is a space where you can share your thoughts, express what is bothering you and connect with people who understand.",
+      "Ornder is a space where you can share your thoughts, express what is bothering you and connect with people who understand.",
   },
   {
     question: "Can I post anonymously?",
@@ -64,7 +64,7 @@ export default function HelpPage() {
           href="/home"
           className="mb-5 inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
         >
-          <span>←</span> Back to Tenderr
+          <span>←</span> Back to Ornder
         </Link>
 
         <div className="rounded-3xl border border-[#2b2038] bg-gradient-to-br from-[#21152f] to-[#15101e] px-6 py-10 text-center sm:px-10 sm:py-14">
@@ -77,7 +77,7 @@ export default function HelpPage() {
           </h1>
 
           <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-gray-400">
-            Find answers, understand how Tenderr works, and get help whenever
+            Find answers, understand how Ornder works, and get help whenever
             you need it.
           </p>
         </div>
@@ -87,7 +87,7 @@ export default function HelpPage() {
         <div className="mb-5">
           <h2 className="text-lg font-bold text-white">Help resources</h2>
           <p className="mt-1 text-sm text-gray-400">
-            Everything you need to know about using Tenderr.
+            Everything you need to know about using Ornder.
           </p>
         </div>
 

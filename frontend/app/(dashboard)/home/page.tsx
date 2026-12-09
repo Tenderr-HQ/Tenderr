@@ -71,6 +71,11 @@ export default function HomePage() {
 
               anonymous,
 
+              // Verification badge
+              verified:
+                !anonymous &&
+                post.author_info.is_admin === true,
+
               category:
                 categoryLabels[post.category] ?? post.category,
 

@@ -20,35 +20,35 @@ export default function CommunityCard({
   community,
   onMembershipChange,
 }: CommunityCardProps) {
-  const [isMember, setIsMember] = useState(community.is_member);
-  const [memberCount, setMemberCount] = useState(community.member_count);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
   const handleMembership = async () => {
     if (isLoading) return;
 
-    const previousMembership = isMember;
-    const previousCount = memberCount;
+    const isCurrentlyMember = community.is_member;
+
+    if (isCurrentlyMember) {
+      const confirmed = window.confirm(
+        "Leaving this community doesn't hide its posts. You can rejoin anytime. Do you want to continue?"
+      );
+
+      if (!confirmed) return;
+    }
 
     try {
       setIsLoading(true);
       setError("");
 
-      if (previousMembership) {
+      if (isCurrentlyMember) {
         await leaveCommunity(community.slug);
-        setIsMember(false);
-        setMemberCount((count) => Math.max(0, count - 1));
         onMembershipChange?.(community.slug, false);
       } else {
         await joinCommunity(community.slug);
-        setIsMember(true);
-        setMemberCount((count) => count + 1);
         onMembershipChange?.(community.slug, true);
       }
-    } catch {
-      setIsMember(previousMembership);
-      setMemberCount(previousCount);
+    } catch (err) {
+      console.error("Community membership update failed:", err);
       setError("Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);
@@ -99,7 +99,7 @@ export default function CommunityCard({
         <div className="mt-4 flex items-center gap-5 text-xs text-muted">
           <span className="flex items-center gap-1.5">
             <Users size={15} />
-            {memberCount.toLocaleString()} members
+            {community.member_count.toLocaleString()} members
           </span>
 
           <span className="flex items-center gap-1.5">
@@ -114,8 +114,13 @@ export default function CommunityCard({
             type="button"
             onClick={handleMembership}
             disabled={isLoading}
+            aria-label={
+              community.is_member
+                ? `Leave ${community.name}`
+                : `Join ${community.name}`
+            }
             className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-              isMember
+              community.is_member
                 ? "border border-theme bg-surface-elevated text-foreground hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-500"
                 : "bg-purple-600 text-white hover:bg-purple-500"
             }`}
@@ -126,7 +131,7 @@ export default function CommunityCard({
 
             {isLoading
               ? "Please wait..."
-              : isMember
+              : community.is_member
                 ? "Leave community"
                 : "Join community"}
           </button>

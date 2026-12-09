@@ -2,12 +2,13 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import Providers from "./providers";
+import AppearanceController from "@/components/AppearanceController";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Tenderr — A space where your voice matters",
-    template: "%s | Tenderr",
+    default: "Ornder — A space where your voice matters",
+    template: "%s | Ornder",
   },
   description:
     "A space where your voice matters. Share your thoughts, connect with others and feel heard.",
@@ -16,12 +17,28 @@ export const metadata: Metadata = {
 const appearanceScript = `
 (function () {
   try {
-    const saved = localStorage.getItem("tenderr-appearance-settings");
+    const pathname = window.location.pathname;
+
+    const isAuthRoute =
+      pathname === "/login" ||
+      pathname.startsWith("/login/") ||
+      pathname === "/signup" ||
+      pathname.startsWith("/signup/");
+
+    const root = document.documentElement;
+
+    if (isAuthRoute) {
+      delete root.dataset.theme;
+      delete root.dataset.fontSize;
+      delete root.dataset.reduceMotion;
+      return;
+    }
+
+    const saved = localStorage.getItem("Ornder-appearance-settings");
 
     if (!saved) return;
 
     const settings = JSON.parse(saved);
-    const root = document.documentElement;
 
     if (["light", "dark", "system"].includes(settings.theme)) {
       root.dataset.theme = settings.theme;
@@ -56,7 +73,10 @@ export default function RootLayout({
           }}
         />
 
-        <Providers>{children}</Providers>
+        <Providers>
+          <AppearanceController />
+          {children}
+        </Providers>
       </body>
     </html>
   );
