@@ -23,7 +23,6 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { register, loginWithOAuth } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
-// Shared styles
 const labelClass =
   "mb-1 block text-[11px] font-medium text-gray-600 dark:text-gray-300";
 
@@ -65,22 +64,18 @@ export default function SignupPage() {
 
   useEffect(() => {
     const element = googleButtonContainerRef.current;
-
     if (!element) return;
 
     const updateWidth = () => {
       const availableWidth = element.getBoundingClientRect().width;
-
       const safeWidth = Math.min(
         400,
         Math.max(200, Math.floor(availableWidth))
       );
-
       setGoogleButtonWidth(safeWidth);
     };
 
     const observer = new ResizeObserver(updateWidth);
-
     observer.observe(element);
     updateWidth();
 
@@ -121,7 +116,6 @@ export default function SignupPage() {
       }, 1100);
     } catch (err: unknown) {
       const apiError = toApiError(err);
-
       setGoogleAuthStage("idle");
       setError(apiError.message);
     }
@@ -130,7 +124,6 @@ export default function SignupPage() {
   // EMAIL SIGNUP
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
     setError("");
 
     if (password.length < 8) {
@@ -170,13 +163,9 @@ export default function SignupPage() {
 
         {/* LEFT BRANDING PANEL */}
         <section className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-[#1d1038] via-[#150b2b] to-[#0d0719] lg:flex lg:flex-col lg:justify-between">
-
-          {/* BACKGROUND DECORATION */}
           <div className="absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-purple-600/30 blur-[110px]" />
-
           <div className="absolute -bottom-32 -right-24 h-[420px] w-[420px] rounded-full bg-fuchsia-500/20 blur-[110px]" />
 
-          {/* SUBTLE GRID */}
           <div
             className="absolute inset-0 opacity-[0.07]"
             style={{
@@ -190,7 +179,6 @@ export default function SignupPage() {
             }}
           />
 
-          {/* LARGE LOGO WATERMARK */}
           <div className="absolute inset-0 flex items-center justify-center">
             <Image
               src="/OrnderLogo.png"
@@ -202,7 +190,6 @@ export default function SignupPage() {
             />
           </div>
 
-          {/* TOP BRAND */}
           <div className="relative z-10 flex items-center gap-2.5 px-10 pt-7 xl:px-14">
             <Image
               src="/OrnderLogo.png"
@@ -212,15 +199,12 @@ export default function SignupPage() {
               priority
               className="h-8 w-8 object-contain"
             />
-
             <span className="text-lg font-semibold tracking-tight text-white">
               Ornder
             </span>
           </div>
 
-          {/* BRAND MESSAGE */}
           <div className="relative z-10 max-w-xl px-10 py-8 xl:px-14">
-
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-purple-200 backdrop-blur-md">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-purple-400 opacity-60" />
@@ -249,7 +233,6 @@ export default function SignupPage() {
             </div>
           </div>
 
-          {/* BOTTOM FOOTER */}
           <div className="relative z-10 px-10 pb-6 text-[11px] text-white/30 xl:px-14">
             © {new Date().getFullYear()} Ornder. All rights reserved.
           </div>
@@ -257,8 +240,6 @@ export default function SignupPage() {
 
         {/* RIGHT SIGNUP PANEL */}
         <section className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-6 sm:px-8 lg:px-10">
-
-          {/* SOFT GLOW BEHIND CARD */}
           <div className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/10 blur-[100px] dark:bg-purple-600/10" />
 
           <div className="relative w-full max-w-[420px]">
@@ -273,7 +254,6 @@ export default function SignupPage() {
                 priority
                 className="h-8 w-8 object-contain"
               />
-
               <span className="text-lg font-semibold tracking-tight text-foreground">
                 Ornder
               </span>
@@ -281,8 +261,6 @@ export default function SignupPage() {
 
             {/* SIGNUP CARD */}
             <div className="rounded-2xl border border-black/[0.05] bg-white/90 p-5 shadow-[0_24px_70px_-20px_rgba(60,30,120,0.18)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#14101d]/90 sm:p-6">
-
-              {/* AUTH TOGGLE */}
               <AuthModeToggle active="signup" />
 
               <div className="auth-fade-in">
@@ -338,17 +316,16 @@ export default function SignupPage() {
                             );
                           }}
                           theme="outline"
-                          size="medium"
+                          size="large"
                           shape="rectangular"
-                          text="continue_with"
+                          text="signup_with"
                           width={String(googleButtonWidth)}
-                          logo_alignment="center"
+                          logo_alignment="left"
                           useOneTap={false}
                         />
                       </div>
                     )}
 
-                    {/* GOOGLE LOADING OVERLAY */}
                     {googleLoading && (
                       <div
                         className="absolute inset-0 z-10 flex items-center justify-center gap-2.5 rounded-lg bg-white/90 backdrop-blur-sm dark:bg-[#14101d]/90"
@@ -356,7 +333,6 @@ export default function SignupPage() {
                         aria-live="polite"
                       >
                         <LoadingSpinner size="sm" />
-
                         <span className="text-[13px] font-medium text-foreground">
                           Creating your account...
                         </span>
@@ -368,11 +344,9 @@ export default function SignupPage() {
                 {/* DIVIDER */}
                 <div className="mb-3 flex items-center gap-3">
                   <div className="h-px flex-1 bg-gradient-to-r from-transparent to-gray-200 dark:to-white/10" />
-
                   <span className="text-[11px] text-gray-400">
                     or sign up with email
                   </span>
-
                   <div className="h-px flex-1 bg-gradient-to-l from-transparent to-gray-200 dark:to-white/10" />
                 </div>
 
@@ -381,8 +355,6 @@ export default function SignupPage() {
 
                   {/* FULL NAME AND USERNAME */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-
-                    {/* FULL NAME */}
                     <div>
                       <label htmlFor="fullName" className={labelClass}>
                         Full name
@@ -390,7 +362,6 @@ export default function SignupPage() {
 
                       <div className="group relative">
                         <User size={15} className={iconClass} />
-
                         <input
                           id="fullName"
                           type="text"
@@ -404,7 +375,6 @@ export default function SignupPage() {
                       </div>
                     </div>
 
-                    {/* USERNAME */}
                     <div>
                       <label htmlFor="username" className={labelClass}>
                         Username
@@ -412,7 +382,6 @@ export default function SignupPage() {
 
                       <div className="group relative">
                         <AtSign size={15} className={iconClass} />
-
                         <input
                           id="username"
                           type="text"
@@ -435,7 +404,6 @@ export default function SignupPage() {
 
                     <div className="group relative">
                       <Mail size={15} className={iconClass} />
-
                       <input
                         id="email"
                         type="email"
@@ -451,8 +419,6 @@ export default function SignupPage() {
 
                   {/* PASSWORD AND CONFIRM PASSWORD */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-
-                    {/* PASSWORD */}
                     <div>
                       <label htmlFor="password" className={labelClass}>
                         Password
@@ -460,7 +426,6 @@ export default function SignupPage() {
 
                       <div className="group relative">
                         <LockKeyhole size={15} className={iconClass} />
-
                         <input
                           id="password"
                           type={showPassword ? "text" : "password"}
@@ -476,9 +441,7 @@ export default function SignupPage() {
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
                           aria-label={
-                            showPassword
-                              ? "Hide password"
-                              : "Show password"
+                            showPassword ? "Hide password" : "Show password"
                           }
                           className={eyeButtonClass}
                         >
@@ -491,7 +454,6 @@ export default function SignupPage() {
                       </div>
                     </div>
 
-                    {/* CONFIRM PASSWORD */}
                     <div>
                       <label
                         htmlFor="confirmPassword"
@@ -502,7 +464,6 @@ export default function SignupPage() {
 
                       <div className="group relative">
                         <LockKeyhole size={15} className={iconClass} />
-
                         <input
                           id="confirmPassword"
                           type={
@@ -562,10 +523,7 @@ export default function SignupPage() {
 
                 {/* SECURITY */}
                 <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
-                  <ShieldCheck
-                    size={13}
-                    className="text-purple-500"
-                  />
+                  <ShieldCheck size={13} className="text-purple-500" />
                   <span>Your information is kept secure.</span>
                 </div>
 
@@ -586,15 +544,12 @@ export default function SignupPage() {
                     Privacy Policy
                   </Link>.
                 </p>
-
               </div>
             </div>
 
-            {/* BOTTOM NOTE */}
             <p className="mt-3 text-center text-[11px] text-gray-400">
               Your space. Your voice. Your story.
             </p>
-
           </div>
         </section>
       </div>
