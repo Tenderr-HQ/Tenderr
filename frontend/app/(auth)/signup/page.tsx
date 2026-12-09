@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -19,13 +20,10 @@ import { GoogleLogin } from "@react-oauth/google";
 import AuthModeToggle from "@/components/auth/AuthModeToggle";
 import GoogleAuthStatusModal from "@/components/auth/GoogleAuthStatusModal";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-import {
-  register,
-  loginWithOAuth,
-} from "@/lib/api/auth";
+import { register, loginWithOAuth } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
-// Shared styles (same look on every field)
+// Shared styles
 const labelClass =
   "mb-1 block text-[11px] font-medium text-gray-600 dark:text-gray-300";
 
@@ -51,9 +49,14 @@ export default function SignupPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [googleAuthStage, setGoogleAuthStage] = useState<"idle" | "loading" | "success">("idle");
+  const [googleAuthStage, setGoogleAuthStage] = useState<
+    "idle" | "loading" | "success"
+  >("idle");
+
   const googleLoading = googleAuthStage !== "idle";
-  const googleRedirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const googleRedirectTimerRef =
+    useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [error, setError] = useState("");
 
   // Responsive Google button width
@@ -65,16 +68,25 @@ export default function SignupPage() {
 
     if (!element) return;
 
-    const observer = new ResizeObserver(([entry]) => {
-      setGoogleButtonWidth(
-        Math.round(entry.contentRect.width)
+    const updateWidth = () => {
+      const availableWidth = element.getBoundingClientRect().width;
+
+      const safeWidth = Math.min(
+        400,
+        Math.max(200, Math.floor(availableWidth))
       );
-    });
+
+      setGoogleButtonWidth(safeWidth);
+    };
+
+    const observer = new ResizeObserver(updateWidth);
 
     observer.observe(element);
+    updateWidth();
 
     return () => {
       observer.disconnect();
+
       if (googleRedirectTimerRef.current) {
         clearTimeout(googleRedirectTimerRef.current);
       }
@@ -102,12 +114,14 @@ export default function SignupPage() {
       });
 
       setGoogleAuthStage("success");
+
       googleRedirectTimerRef.current = setTimeout(() => {
         router.replace("/home");
         router.refresh();
       }, 1100);
     } catch (err: unknown) {
       const apiError = toApiError(err);
+
       setGoogleAuthStage("idle");
       setError(apiError.message);
     }
@@ -299,15 +313,15 @@ export default function SignupPage() {
                 )}
 
                 {/* GOOGLE SIGNUP */}
-                <div className="mb-3">
+                <div className="mb-3 w-full overflow-hidden">
                   <div
                     ref={googleButtonContainerRef}
-                    className="relative flex w-full justify-center"
+                    className="relative flex w-full justify-center overflow-hidden rounded-lg"
                     aria-busy={googleLoading}
                   >
                     {googleButtonWidth > 0 && (
                       <div
-                        className={`w-full transition-opacity ${
+                        className={`w-full max-w-[400px] overflow-hidden transition-opacity ${
                           googleLoading
                             ? "pointer-events-none opacity-30"
                             : "opacity-100"
@@ -363,10 +377,7 @@ export default function SignupPage() {
                 </div>
 
                 {/* SIGNUP FORM */}
-                <form
-                  onSubmit={handleSubmit}
-                  className="space-y-2.5"
-                >
+                <form onSubmit={handleSubmit} className="space-y-2.5">
 
                   {/* FULL NAME AND USERNAME */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -384,9 +395,7 @@ export default function SignupPage() {
                           id="fullName"
                           type="text"
                           value={fullName}
-                          onChange={(e) =>
-                            setFullName(e.target.value)
-                          }
+                          onChange={(e) => setFullName(e.target.value)}
                           placeholder="Your name"
                           autoComplete="name"
                           required
@@ -408,9 +417,7 @@ export default function SignupPage() {
                           id="username"
                           type="text"
                           value={username}
-                          onChange={(e) =>
-                            setUsername(e.target.value)
-                          }
+                          onChange={(e) => setUsername(e.target.value)}
                           placeholder="username"
                           autoComplete="username"
                           required
@@ -458,9 +465,7 @@ export default function SignupPage() {
                           id="password"
                           type={showPassword ? "text" : "password"}
                           value={password}
-                          onChange={(e) =>
-                            setPassword(e.target.value)
-                          }
+                          onChange={(e) => setPassword(e.target.value)}
                           placeholder="Min. 8 characters"
                           autoComplete="new-password"
                           required
@@ -469,9 +474,7 @@ export default function SignupPage() {
 
                         <button
                           type="button"
-                          onClick={() =>
-                            setShowPassword(!showPassword)
-                          }
+                          onClick={() => setShowPassword(!showPassword)}
                           aria-label={
                             showPassword
                               ? "Hide password"
@@ -490,7 +493,10 @@ export default function SignupPage() {
 
                     {/* CONFIRM PASSWORD */}
                     <div>
-                      <label htmlFor="confirmPassword" className={labelClass}>
+                      <label
+                        htmlFor="confirmPassword"
+                        className={labelClass}
+                      >
                         Confirm password
                       </label>
 
@@ -515,9 +521,7 @@ export default function SignupPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            setShowConfirmPassword(
-                              !showConfirmPassword
-                            )
+                            setShowConfirmPassword(!showConfirmPassword)
                           }
                           aria-label={
                             showConfirmPassword
@@ -594,6 +598,7 @@ export default function SignupPage() {
           </div>
         </section>
       </div>
+
       <GoogleAuthStatusModal stage={googleAuthStage} />
     </main>
   );
