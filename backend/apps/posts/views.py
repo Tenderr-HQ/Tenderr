@@ -122,7 +122,10 @@ class PostCreateView(generics.CreateAPIView):
         # gets author_info, reactions, etc.
         write = self.get_serializer(data=request.data)
         write.is_valid(raise_exception=True)
-        post = write.save(author=request.user)
+        post = write.save(
+            author=request.user, 
+            status='approved' if settings.MODERATION_AUTO_APPROVE else 'pending',
+        )
         return Response(
             PostSerializer(post, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
@@ -222,7 +225,12 @@ class CommentCreateView(generics.CreateAPIView):
                     status=400,
                 )
 
-        comment = write.save(author=request.user, post=post, parent=parent)
+        comment = write.save(
+            author=request.user, 
+            post=post, 
+            parent=parent,
+            status='approved' if settings.MODERATION_AUTO_APPROVE else 'pending',
+        )
         return Response(
             CommentSerializer(comment, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
