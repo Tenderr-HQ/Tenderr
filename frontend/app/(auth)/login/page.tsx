@@ -21,7 +21,6 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { login, loginWithOAuth } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
-// Shared styles
 const labelClass =
   "block text-[11px] font-medium text-gray-600 dark:text-gray-300";
 
@@ -55,25 +54,20 @@ export default function LoginPage() {
   const googleButtonContainerRef = useRef<HTMLDivElement>(null);
   const [googleButtonWidth, setGoogleButtonWidth] = useState(0);
 
-  // Measure the available width and keep it within Google's supported range.
   useEffect(() => {
     const element = googleButtonContainerRef.current;
-
     if (!element) return;
 
     const updateWidth = () => {
       const availableWidth = element.getBoundingClientRect().width;
-
       const safeWidth = Math.min(
         400,
         Math.max(200, Math.floor(availableWidth))
       );
-
       setGoogleButtonWidth(safeWidth);
     };
 
     const observer = new ResizeObserver(updateWidth);
-
     observer.observe(element);
     updateWidth();
 
@@ -89,7 +83,6 @@ export default function LoginPage() {
   // EMAIL LOGIN
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
     setError("");
     setLoading(true);
 
@@ -137,7 +130,6 @@ export default function LoginPage() {
       }, 1100);
     } catch (err: unknown) {
       const apiError = toApiError(err);
-
       setGoogleAuthStage("idle");
       setError(apiError.message);
     }
@@ -149,12 +141,9 @@ export default function LoginPage() {
 
         {/* LEFT BRANDING PANEL */}
         <section className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-[#1d1038] via-[#150b2b] to-[#0d0719] lg:flex lg:flex-col lg:justify-between">
-
-          {/* BACKGROUND DECORATION */}
           <div className="absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-purple-600/30 blur-[110px]" />
           <div className="absolute -bottom-32 -right-24 h-[420px] w-[420px] rounded-full bg-fuchsia-500/20 blur-[110px]" />
 
-          {/* SUBTLE GRID */}
           <div
             className="absolute inset-0 opacity-[0.07]"
             style={{
@@ -168,7 +157,6 @@ export default function LoginPage() {
             }}
           />
 
-          {/* LARGE LOGO WATERMARK */}
           <div className="absolute inset-0 flex items-center justify-center">
             <Image
               src="/OrnderLogo.png"
@@ -180,7 +168,6 @@ export default function LoginPage() {
             />
           </div>
 
-          {/* TOP BRAND */}
           <div className="relative z-10 flex items-center gap-2.5 px-10 pt-8 xl:px-14">
             <Image
               src="/OrnderLogo.png"
@@ -190,13 +177,11 @@ export default function LoginPage() {
               priority
               className="h-8 w-8 object-contain"
             />
-
             <span className="text-lg font-semibold tracking-tight text-white">
               Ornder
             </span>
           </div>
 
-          {/* BRAND MESSAGE */}
           <div className="relative z-10 max-w-xl px-10 pb-14 xl:px-14 xl:pb-16">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-purple-200 backdrop-blur-md">
               <span className="relative flex h-1.5 w-1.5">
@@ -215,8 +200,8 @@ export default function LoginPage() {
             </h1>
 
             <p className="mt-4 max-w-sm text-[13px] leading-6 text-white/55">
-              Express yourself freely, share your thoughts, and
-              connect with people who understand your story.
+              Express yourself freely, share your thoughts, and connect
+              with people who understand your story.
             </p>
 
             <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white/60">
@@ -225,7 +210,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* BOTTOM FOOTER */}
           <div className="relative z-10 px-10 pb-6 text-[11px] text-white/30 xl:px-14">
             © {new Date().getFullYear()} Ornder. All rights reserved.
           </div>
@@ -233,8 +217,6 @@ export default function LoginPage() {
 
         {/* RIGHT LOGIN PANEL */}
         <section className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8 sm:px-8 lg:px-10">
-
-          {/* SOFT GLOW BEHIND CARD */}
           <div className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/10 blur-[100px] dark:bg-purple-600/10" />
 
           <div className="relative w-full max-w-[400px]">
@@ -249,7 +231,6 @@ export default function LoginPage() {
                 priority
                 className="h-8 w-8 object-contain"
               />
-
               <span className="text-lg font-semibold tracking-tight text-foreground">
                 Ornder
               </span>
@@ -257,8 +238,6 @@ export default function LoginPage() {
 
             {/* AUTH CARD */}
             <div className="rounded-2xl border border-black/[0.05] bg-white/90 p-5 shadow-[0_24px_70px_-20px_rgba(60,30,120,0.18)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#14101d]/90 sm:p-6">
-
-              {/* AUTH TOGGLE */}
               <AuthModeToggle active="login" />
 
               <div className="auth-fade-in">
@@ -314,11 +293,11 @@ export default function LoginPage() {
                             );
                           }}
                           theme="outline"
-                          size="medium"
+                          size="large"
                           shape="rectangular"
-                          text="continue_with"
+                          text="signin_with"
                           width={String(googleButtonWidth)}
-                          logo_alignment="center"
+                          logo_alignment="left"
                           useOneTap={false}
                         />
                       </div>
@@ -342,18 +321,14 @@ export default function LoginPage() {
                 {/* DIVIDER */}
                 <div className="mb-4 flex items-center gap-3">
                   <div className="h-px flex-1 bg-gradient-to-r from-transparent to-gray-200 dark:to-white/10" />
-
                   <span className="text-[11px] text-gray-400">
                     or continue with email
                   </span>
-
                   <div className="h-px flex-1 bg-gradient-to-l from-transparent to-gray-200 dark:to-white/10" />
                 </div>
 
                 {/* LOGIN FORM */}
                 <form onSubmit={handleSubmit} className="space-y-3">
-
-                  {/* EMAIL */}
                   <div>
                     <label htmlFor="email" className={`${labelClass} mb-1`}>
                       Email address
@@ -361,7 +336,6 @@ export default function LoginPage() {
 
                     <div className="group relative">
                       <Mail size={15} className={iconClass} />
-
                       <input
                         id="email"
                         type="email"
@@ -375,7 +349,6 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  {/* PASSWORD */}
                   <div>
                     <div className="mb-1 flex items-center justify-between">
                       <label htmlFor="password" className={labelClass}>
@@ -392,7 +365,6 @@ export default function LoginPage() {
 
                     <div className="group relative">
                       <LockKeyhole size={15} className={iconClass} />
-
                       <input
                         id="password"
                         type={showPassword ? "text" : "password"}
@@ -408,9 +380,7 @@ export default function LoginPage() {
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
                         aria-label={
-                          showPassword
-                            ? "Hide password"
-                            : "Show password"
+                          showPassword ? "Hide password" : "Show password"
                         }
                         className={eyeButtonClass}
                       >
@@ -466,15 +436,12 @@ export default function LoginPage() {
                     Privacy Policy
                   </Link>.
                 </p>
-
               </div>
             </div>
 
-            {/* BOTTOM NOTE */}
             <p className="mt-4 text-center text-[11px] text-gray-400">
               Your space. Your voice. Your story.
             </p>
-
           </div>
         </section>
       </div>
