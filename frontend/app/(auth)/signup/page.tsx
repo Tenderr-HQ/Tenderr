@@ -38,8 +38,32 @@ const inputClass =
 const eyeButtonClass =
   "absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 transition hover:text-purple-600 dark:hover:text-purple-400";
 
+
+type GoogleOneTapProps = {
+  onSuccess: (credential?: string) => void | Promise<void>;
+  disabled: boolean;
+};
+
+// Keep the One Tap hook inside a component that is only mounted
+// when GoogleOAuthProvider is available.
+function GoogleOneTap({ onSuccess, disabled }: GoogleOneTapProps) {
+  useGoogleOneTapLogin({
+    onSuccess: (response) => {
+      void onSuccess(response.credential);
+    },
+    onError: () => {
+      // One Tap may be unavailable or dismissed; the regular button remains usable.
+    },
+    disabled,
+    cancel_on_tap_outside: true,
+  });
+
+  return null;
+}
+
 export default function SignupPage() {
   const router = useRouter();
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
@@ -150,20 +174,14 @@ export default function SignupPage() {
     }
   }
 
-  // GOOGLE ONE TAP: show Google's account suggestion separately from the button.
-  useGoogleOneTapLogin({
-    onSuccess: (response) => {
-      void handleGoogleSuccess(response.credential);
-    },
-    onError: () => {
-      // One Tap may be unavailable or dismissed; keep the regular button usable.
-    },
-    disabled: googleLoading,
-    cancel_on_tap_outside: true,
-  });
-
   return (
     <main className="min-h-screen bg-[#f6f5fb] dark:bg-[#0b0910]">
+      {googleClientId && (
+        <GoogleOneTap
+          onSuccess={handleGoogleSuccess}
+          disabled={googleLoading}
+        />
+      )}
       <div className="grid min-h-screen lg:grid-cols-[1fr_1fr]">
 
         {/* LEFT BRANDING PANEL */}
@@ -317,7 +335,7 @@ export default function SignupPage() {
                     className="relative flex w-full justify-center overflow-hidden rounded-lg"
                     aria-busy={googleLoading}
                   >
-                    {googleButtonWidth > 0 && (
+                    {googleClientId ? googleButtonWidth > 0 && (
                       <div
                         className={`w-full max-w-[400px] overflow-hidden transition-opacity ${
                           googleLoading
@@ -344,6 +362,10 @@ export default function SignupPage() {
                           useOneTap={false}
                         />
                       </div>
+                    ) : (
+                      <p className="py-2 text-center text-xs text-gray-400">
+                        Google sign-up is temporarily unavailable.
+                      </p>
                     )}
 
                     {/* GOOGLE LOADING OVERLAY */}

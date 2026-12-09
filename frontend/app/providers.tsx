@@ -1,4 +1,3 @@
-
 "use client";
 
 import { GoogleOAuthProvider } from "@react-oauth/google";
@@ -76,10 +75,6 @@ export default function Providers({
   ) : (
     children
   );
-
-  if (!clientId) {
-    console.error("Google OAuth Client ID is missing.");
-  }
 
   return (
     <>
