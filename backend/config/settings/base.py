@@ -314,6 +314,17 @@ SOCIALACCOUNT_PROVIDERS = {
 
 GOOGLE_CLIENT_ID = _get_env('GOOGLE_CLIENT_ID', default='')
 
+
+# --- Moderation ---
+# Until the Celery worker is running on Render, new posts and comments
+# cannot be processed by the moderation pipeline, so they stay 'pending'
+# forever and never appear in the feed. Set this True to auto-approve
+# everything on creation. Flip to False (and set the env var) once the
+# worker is deployed.
+MODERATION_AUTO_APPROVE = _get_env(
+    'MODERATION_AUTO_APPROVE', default='True'
+).lower() in ('1', 'true', 'yes')
+
 # OPENAI (Moderation)
 OPENAI_API_KEY = _get_env('OPENAI_API_KEY', required=False, default='')
 

@@ -19,7 +19,7 @@ WHAT ARE SIGNALS?
   developers who might add a denormalized counter field).
 """
 import logging
-
+from django.conf import settings
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
@@ -38,6 +38,11 @@ def post_created_enqueue_moderation(sender, instance, created, **kwargs):
     """
     if not created:
         return
+
+    # Skip moderation entirely when auto-approve is on.
+    # See config/settings/base.py — MODERATION_AUTO_APPROVE.
+    if settings.MODERATION_AUTO_APPROVE:
+        return
     enqueue_moderation('post', instance.id, instance.content)
 
 
@@ -47,5 +52,8 @@ def comment_created_enqueue_moderation(sender, instance, created, **kwargs):
     Same rule as posts: moderate on creation only.
     """
     if not created:
+        return
+
+    if settings.MODERATION_AUTO_APPROVE:
         return
     enqueue_moderation('comment', instance.id, instance.content)
