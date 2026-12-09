@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -15,14 +14,18 @@ import {
   AtSign,
   ArrowRight,
 } from "lucide-react";
-import { GoogleLogin } from "@react-oauth/google";
+import { GoogleLogin, useGoogleOneTapLogin } from "@react-oauth/google";
 
 import AuthModeToggle from "@/components/auth/AuthModeToggle";
 import GoogleAuthStatusModal from "@/components/auth/GoogleAuthStatusModal";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-import { register, loginWithOAuth } from "@/lib/api/auth";
+import {
+  register,
+  loginWithOAuth,
+} from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
+// Shared styles (same look on every field)
 const labelClass =
   "mb-1 block text-[11px] font-medium text-gray-600 dark:text-gray-300";
 
@@ -35,8 +38,32 @@ const inputClass =
 const eyeButtonClass =
   "absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 transition hover:text-purple-600 dark:hover:text-purple-400";
 
+
+type GoogleOneTapProps = {
+  onSuccess: (credential?: string) => void | Promise<void>;
+  disabled: boolean;
+};
+
+// Keep the One Tap hook inside a component that is only mounted
+// when GoogleOAuthProvider is available.
+function GoogleOneTap({ onSuccess, disabled }: GoogleOneTapProps) {
+  useGoogleOneTapLogin({
+    onSuccess: (response) => {
+      void onSuccess(response.credential);
+    },
+    onError: () => {
+      // One Tap may be unavailable or dismissed; the regular button remains usable.
+    },
+    disabled,
+    cancel_on_tap_outside: true,
+  });
+
+  return null;
+}
+
 export default function SignupPage() {
   const router = useRouter();
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
@@ -48,14 +75,9 @@ export default function SignupPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [googleAuthStage, setGoogleAuthStage] = useState<
-    "idle" | "loading" | "success"
-  >("idle");
-
+  const [googleAuthStage, setGoogleAuthStage] = useState<"idle" | "loading" | "success">("idle");
   const googleLoading = googleAuthStage !== "idle";
-  const googleRedirectTimerRef =
-    useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  const googleRedirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState("");
 
   // Responsive Google button width
@@ -64,24 +86,19 @@ export default function SignupPage() {
 
   useEffect(() => {
     const element = googleButtonContainerRef.current;
+
     if (!element) return;
 
-    const updateWidth = () => {
-      const availableWidth = element.getBoundingClientRect().width;
-      const safeWidth = Math.min(
-        400,
-        Math.max(200, Math.floor(availableWidth))
+    const observer = new ResizeObserver(([entry]) => {
+      setGoogleButtonWidth(
+        Math.min(400, Math.max(200, Math.floor(entry.contentRect.width)))
       );
-      setGoogleButtonWidth(safeWidth);
-    };
+    });
 
-    const observer = new ResizeObserver(updateWidth);
     observer.observe(element);
-    updateWidth();
 
     return () => {
       observer.disconnect();
-
       if (googleRedirectTimerRef.current) {
         clearTimeout(googleRedirectTimerRef.current);
       }
@@ -109,7 +126,6 @@ export default function SignupPage() {
       });
 
       setGoogleAuthStage("success");
-
       googleRedirectTimerRef.current = setTimeout(() => {
         router.replace("/home");
         router.refresh();
@@ -124,6 +140,7 @@ export default function SignupPage() {
   // EMAIL SIGNUP
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     setError("");
 
     if (password.length < 8) {
@@ -159,13 +176,23 @@ export default function SignupPage() {
 
   return (
     <main className="min-h-screen bg-[#f6f5fb] dark:bg-[#0b0910]">
+      {googleClientId && (
+        <GoogleOneTap
+          onSuccess={handleGoogleSuccess}
+          disabled={googleLoading}
+        />
+      )}
       <div className="grid min-h-screen lg:grid-cols-[1fr_1fr]">
 
         {/* LEFT BRANDING PANEL */}
         <section className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-[#1d1038] via-[#150b2b] to-[#0d0719] lg:flex lg:flex-col lg:justify-between">
+
+          {/* BACKGROUND DECORATION */}
           <div className="absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-purple-600/30 blur-[110px]" />
+
           <div className="absolute -bottom-32 -right-24 h-[420px] w-[420px] rounded-full bg-fuchsia-500/20 blur-[110px]" />
 
+          {/* SUBTLE GRID */}
           <div
             className="absolute inset-0 opacity-[0.07]"
             style={{
@@ -179,6 +206,7 @@ export default function SignupPage() {
             }}
           />
 
+          {/* LARGE LOGO WATERMARK */}
           <div className="absolute inset-0 flex items-center justify-center">
             <Image
               src="/OrnderLogo.png"
@@ -190,6 +218,7 @@ export default function SignupPage() {
             />
           </div>
 
+          {/* TOP BRAND */}
           <div className="relative z-10 flex items-center gap-2.5 px-10 pt-7 xl:px-14">
             <Image
               src="/OrnderLogo.png"
@@ -199,12 +228,15 @@ export default function SignupPage() {
               priority
               className="h-8 w-8 object-contain"
             />
+
             <span className="text-lg font-semibold tracking-tight text-white">
               Ornder
             </span>
           </div>
 
+          {/* BRAND MESSAGE */}
           <div className="relative z-10 max-w-xl px-10 py-8 xl:px-14">
+
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-purple-200 backdrop-blur-md">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-purple-400 opacity-60" />
@@ -233,6 +265,7 @@ export default function SignupPage() {
             </div>
           </div>
 
+          {/* BOTTOM FOOTER */}
           <div className="relative z-10 px-10 pb-6 text-[11px] text-white/30 xl:px-14">
             © {new Date().getFullYear()} Ornder. All rights reserved.
           </div>
@@ -240,6 +273,8 @@ export default function SignupPage() {
 
         {/* RIGHT SIGNUP PANEL */}
         <section className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-6 sm:px-8 lg:px-10">
+
+          {/* SOFT GLOW BEHIND CARD */}
           <div className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/10 blur-[100px] dark:bg-purple-600/10" />
 
           <div className="relative w-full max-w-[420px]">
@@ -254,6 +289,7 @@ export default function SignupPage() {
                 priority
                 className="h-8 w-8 object-contain"
               />
+
               <span className="text-lg font-semibold tracking-tight text-foreground">
                 Ornder
               </span>
@@ -261,6 +297,8 @@ export default function SignupPage() {
 
             {/* SIGNUP CARD */}
             <div className="rounded-2xl border border-black/[0.05] bg-white/90 p-5 shadow-[0_24px_70px_-20px_rgba(60,30,120,0.18)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#14101d]/90 sm:p-6">
+
+              {/* AUTH TOGGLE */}
               <AuthModeToggle active="signup" />
 
               <div className="auth-fade-in">
@@ -291,13 +329,13 @@ export default function SignupPage() {
                 )}
 
                 {/* GOOGLE SIGNUP */}
-                <div className="mb-3 w-full overflow-hidden">
+                <div className="mb-3">
                   <div
                     ref={googleButtonContainerRef}
                     className="relative flex w-full justify-center overflow-hidden rounded-lg"
                     aria-busy={googleLoading}
                   >
-                    {googleButtonWidth > 0 && (
+                    {googleClientId ? googleButtonWidth > 0 && (
                       <div
                         className={`w-full max-w-[400px] overflow-hidden transition-opacity ${
                           googleLoading
@@ -324,8 +362,13 @@ export default function SignupPage() {
                           useOneTap={false}
                         />
                       </div>
+                    ) : (
+                      <p className="py-2 text-center text-xs text-gray-400">
+                        Google sign-up is temporarily unavailable.
+                      </p>
                     )}
 
+                    {/* GOOGLE LOADING OVERLAY */}
                     {googleLoading && (
                       <div
                         className="absolute inset-0 z-10 flex items-center justify-center gap-2.5 rounded-lg bg-white/90 backdrop-blur-sm dark:bg-[#14101d]/90"
@@ -333,6 +376,7 @@ export default function SignupPage() {
                         aria-live="polite"
                       >
                         <LoadingSpinner size="sm" />
+
                         <span className="text-[13px] font-medium text-foreground">
                           Creating your account...
                         </span>
@@ -344,17 +388,24 @@ export default function SignupPage() {
                 {/* DIVIDER */}
                 <div className="mb-3 flex items-center gap-3">
                   <div className="h-px flex-1 bg-gradient-to-r from-transparent to-gray-200 dark:to-white/10" />
+
                   <span className="text-[11px] text-gray-400">
                     or sign up with email
                   </span>
+
                   <div className="h-px flex-1 bg-gradient-to-l from-transparent to-gray-200 dark:to-white/10" />
                 </div>
 
                 {/* SIGNUP FORM */}
-                <form onSubmit={handleSubmit} className="space-y-2.5">
+                <form
+                  onSubmit={handleSubmit}
+                  className="space-y-2.5"
+                >
 
                   {/* FULL NAME AND USERNAME */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+
+                    {/* FULL NAME */}
                     <div>
                       <label htmlFor="fullName" className={labelClass}>
                         Full name
@@ -362,11 +413,14 @@ export default function SignupPage() {
 
                       <div className="group relative">
                         <User size={15} className={iconClass} />
+
                         <input
                           id="fullName"
                           type="text"
                           value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
+                          onChange={(e) =>
+                            setFullName(e.target.value)
+                          }
                           placeholder="Your name"
                           autoComplete="name"
                           required
@@ -375,6 +429,7 @@ export default function SignupPage() {
                       </div>
                     </div>
 
+                    {/* USERNAME */}
                     <div>
                       <label htmlFor="username" className={labelClass}>
                         Username
@@ -382,11 +437,14 @@ export default function SignupPage() {
 
                       <div className="group relative">
                         <AtSign size={15} className={iconClass} />
+
                         <input
                           id="username"
                           type="text"
                           value={username}
-                          onChange={(e) => setUsername(e.target.value)}
+                          onChange={(e) =>
+                            setUsername(e.target.value)
+                          }
                           placeholder="username"
                           autoComplete="username"
                           required
@@ -404,6 +462,7 @@ export default function SignupPage() {
 
                     <div className="group relative">
                       <Mail size={15} className={iconClass} />
+
                       <input
                         id="email"
                         type="email"
@@ -419,6 +478,8 @@ export default function SignupPage() {
 
                   {/* PASSWORD AND CONFIRM PASSWORD */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+
+                    {/* PASSWORD */}
                     <div>
                       <label htmlFor="password" className={labelClass}>
                         Password
@@ -426,11 +487,14 @@ export default function SignupPage() {
 
                       <div className="group relative">
                         <LockKeyhole size={15} className={iconClass} />
+
                         <input
                           id="password"
                           type={showPassword ? "text" : "password"}
                           value={password}
-                          onChange={(e) => setPassword(e.target.value)}
+                          onChange={(e) =>
+                            setPassword(e.target.value)
+                          }
                           placeholder="Min. 8 characters"
                           autoComplete="new-password"
                           required
@@ -439,9 +503,13 @@ export default function SignupPage() {
 
                         <button
                           type="button"
-                          onClick={() => setShowPassword(!showPassword)}
+                          onClick={() =>
+                            setShowPassword(!showPassword)
+                          }
                           aria-label={
-                            showPassword ? "Hide password" : "Show password"
+                            showPassword
+                              ? "Hide password"
+                              : "Show password"
                           }
                           className={eyeButtonClass}
                         >
@@ -454,16 +522,15 @@ export default function SignupPage() {
                       </div>
                     </div>
 
+                    {/* CONFIRM PASSWORD */}
                     <div>
-                      <label
-                        htmlFor="confirmPassword"
-                        className={labelClass}
-                      >
+                      <label htmlFor="confirmPassword" className={labelClass}>
                         Confirm password
                       </label>
 
                       <div className="group relative">
                         <LockKeyhole size={15} className={iconClass} />
+
                         <input
                           id="confirmPassword"
                           type={
@@ -482,7 +549,9 @@ export default function SignupPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            setShowConfirmPassword(!showConfirmPassword)
+                            setShowConfirmPassword(
+                              !showConfirmPassword
+                            )
                           }
                           aria-label={
                             showConfirmPassword
@@ -523,7 +592,10 @@ export default function SignupPage() {
 
                 {/* SECURITY */}
                 <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
-                  <ShieldCheck size={13} className="text-purple-500" />
+                  <ShieldCheck
+                    size={13}
+                    className="text-purple-500"
+                  />
                   <span>Your information is kept secure.</span>
                 </div>
 
@@ -544,16 +616,18 @@ export default function SignupPage() {
                     Privacy Policy
                   </Link>.
                 </p>
+
               </div>
             </div>
 
+            {/* BOTTOM NOTE */}
             <p className="mt-3 text-center text-[11px] text-gray-400">
               Your space. Your voice. Your story.
             </p>
+
           </div>
         </section>
       </div>
-
       <GoogleAuthStatusModal stage={googleAuthStage} />
     </main>
   );
