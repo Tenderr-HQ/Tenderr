@@ -84,7 +84,7 @@ export default function ReportProblemPage() {
 
           <p className="mt-2 text-sm leading-6 text-gray-400">
             Something not working properly? Tell us what happened so we can
-            investigate and improve Tenderr.
+            investigate and improve Ornder.
           </p>
         </div>
       </div>

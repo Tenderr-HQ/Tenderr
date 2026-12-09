@@ -8,10 +8,10 @@ import { NextRequest, NextResponse } from "next/server";
 const DJANGO_API_URL = process.env.DJANGO_API_URL;
 
 const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE || "tenderr_access";
+  process.env.JWT_ACCESS_COOKIE || "Ornder_access";
 
 const REFRESH_COOKIE =
-  process.env.JWT_REFRESH_COOKIE || "tenderr_refresh";
+  process.env.JWT_REFRESH_COOKIE || "Ornder_refresh";
 
 const ACCESS_MAX_AGE = 30 * 60;
 const REFRESH_MAX_AGE = 14 * 24 * 60 * 60;
@@ -182,7 +182,7 @@ async function refreshAccessToken(
 ): Promise<RefreshResult> {
   if (!DJANGO_API_URL) {
     console.error(
-      "[Tenderr Proxy] DJANGO_API_URL is missing."
+      "[Ornder Proxy] DJANGO_API_URL is missing."
     );
 
     return { status: "unavailable" };
@@ -219,7 +219,7 @@ async function refreshAccessToken(
 
     if (!response.ok) {
       console.error(
-        "[Tenderr Proxy] Refresh request rejected:",
+        "[Ornder Proxy] Refresh request rejected:",
         {
           status: response.status,
           statusText: response.statusText,
@@ -242,7 +242,7 @@ async function refreshAccessToken(
       typeof responseData !== "object"
     ) {
       console.error(
-        "[Tenderr Proxy] Invalid refresh response."
+        "[Ornder Proxy] Invalid refresh response."
       );
 
       return { status: "unavailable" };
@@ -255,14 +255,14 @@ async function refreshAccessToken(
       !tokens.access
     ) {
       console.error(
-        "[Tenderr Proxy] Refresh response has no access token."
+        "[Ornder Proxy] Refresh response has no access token."
       );
 
       return { status: "unavailable" };
     }
 
     console.info(
-      "[Tenderr Proxy] Token refreshed successfully."
+      "[Ornder Proxy] Token refreshed successfully."
     );
 
     return {
@@ -271,7 +271,7 @@ async function refreshAccessToken(
     };
   } catch (error) {
     console.error(
-      "[Tenderr Proxy] Token refresh failed:",
+      "[Ornder Proxy] Token refresh failed:",
       error
     );
 
@@ -323,7 +323,7 @@ async function handleProxy(
 
   if (!DJANGO_API_URL) {
     console.error(
-      "[Tenderr Proxy] DJANGO_API_URL is missing."
+      "[Ornder Proxy] DJANGO_API_URL is missing."
     );
 
     return errorResponse(
@@ -439,7 +439,7 @@ async function handleProxy(
     djangoResponse = await sendRequest(accessToken);
   } catch (error) {
     console.error(
-      "[Tenderr Proxy] API request failed:",
+      "[Ornder Proxy] API request failed:",
       error
     );
 
@@ -485,7 +485,7 @@ async function handleProxy(
       );
     } catch (error) {
       console.error(
-        "[Tenderr Proxy] Retry failed:",
+        "[Ornder Proxy] Retry failed:",
         error
       );
 

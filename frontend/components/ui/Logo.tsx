@@ -1,4 +1,5 @@
 
+import Image from "next/image";
 import Link from "next/link";
 
 type LogoProps = {
@@ -12,15 +13,15 @@ export default function Logo({
 }: LogoProps) {
   const sizes = {
     small: {
-      icon: "h-8 w-8 text-base",
+      icon: "h-8 w-8",
       text: "text-lg",
     },
     medium: {
-      icon: "h-10 w-10 text-xl",
+      icon: "h-10 w-10",
       text: "text-xl",
     },
     large: {
-      icon: "h-12 w-12 text-2xl",
+      icon: "h-12 w-12",
       text: "text-2xl",
     },
   };
@@ -28,21 +29,22 @@ export default function Logo({
   return (
     <Link
       href={href}
-      aria-label="Tenderr home"
+      aria-label="Ornder home"
       className="inline-flex items-center gap-2.5"
     >
-      {/* Logo icon */}
-      <span
-        className={`flex items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-700 font-bold text-white ${sizes[size].icon}`}
-      >
-        T
-      </span>
+      <Image
+        src="/OrnderLogo.png"
+        alt="Ornder logo"
+        width={48}
+        height={48}
+        priority
+        className={`${sizes[size].icon} shrink-0 object-contain`}
+      />
 
-      {/* Theme-aware brand name */}
       <span
         className={`font-bold tracking-tight text-foreground transition-colors duration-200 ${sizes[size].text}`}
       >
-        Tenderr
+        Ornder
       </span>
     </Link>
   );

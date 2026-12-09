@@ -42,7 +42,7 @@ export default function AccountSecurityPage() {
         </h1>
 
         <p className="mt-2 text-sm text-muted">
-          Manage your account details and keep your Tenderr account secure.
+          Manage your account details and keep your Ornder account secure.
         </p>
       </div>
 

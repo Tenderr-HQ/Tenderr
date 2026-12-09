@@ -276,7 +276,7 @@ export default function CreatePostPage() {
                 About creating posts
               </p>
 
-              Share your thoughts, experiences, or questions on Tenderr.
+              Share your thoughts, experiences, or questions on Ornder.
               Choose a category and tell the community what you need.
               You can publish using your profile or choose to remain anonymous.
 

@@ -8,10 +8,10 @@ import { NextRequest, NextResponse } from "next/server";
 const DJANGO_API_URL = process.env.DJANGO_API_URL;
 
 const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE || "tenderr_access";
+  process.env.JWT_ACCESS_COOKIE || "Ornder_access";
 
 const REFRESH_COOKIE =
-  process.env.JWT_REFRESH_COOKIE || "tenderr_refresh";
+  process.env.JWT_REFRESH_COOKIE || "Ornder_refresh";
 
 const ACCESS_MAX_AGE = 30 * 60;
 const REFRESH_MAX_AGE = 14 * 24 * 60 * 60;
@@ -192,7 +192,7 @@ async function refreshDjangoTokens(
       !data.access
     ) {
       console.error(
-        "[Tenderr Auth] Token refresh failed:",
+        "[Ornder Auth] Token refresh failed:",
         response.status,
         data?.detail || data?.code || "Invalid refresh response"
       );
@@ -209,7 +209,7 @@ async function refreshDjangoTokens(
     };
   } catch (error) {
     console.error(
-      "[Tenderr Auth] Refresh connection error:",
+      "[Ornder Auth] Refresh connection error:",
       error
     );
 
@@ -236,7 +236,7 @@ async function handleAuthRequest(
 
   if (!DJANGO_API_URL) {
     console.error(
-      "[Tenderr Auth] DJANGO_API_URL is missing."
+      "[Ornder Auth] DJANGO_API_URL is missing."
     );
 
     return jsonResponse(
@@ -372,7 +372,7 @@ async function handleAuthRequest(
       clearAuthCookies(response);
       return response;
     } catch (error) {
-      console.error("[Tenderr Auth] Logout error:", error);
+      console.error("[Ornder Auth] Logout error:", error);
 
       const response = jsonResponse(
         { detail: "Unable to complete logout." },
@@ -402,7 +402,7 @@ async function handleAuthRequest(
 
     if (!djangoResponse.ok) {
       console.error(
-        "[Tenderr Auth] Django rejected the request:",
+        "[Ornder Auth] Django rejected the request:",
         djangoResponse.status,
         data
       );
@@ -418,7 +418,7 @@ async function handleAuthRequest(
         !data.refresh
       ) {
         console.error(
-          "[Tenderr Auth] Missing authentication tokens."
+          "[Ornder Auth] Missing authentication tokens."
         );
 
         return jsonResponse(
@@ -446,7 +446,7 @@ async function handleAuthRequest(
     return jsonResponse(data, djangoResponse.status);
   } catch (error) {
     console.error(
-      "[Tenderr Auth] Authentication request failed:",
+      "[Ornder Auth] Authentication request failed:",
       error
     );
 

@@ -237,7 +237,7 @@ a {
 }
 
 /* Loading spinner animation */
-@keyframes tenderr-spin {
+@keyframes Ornder-spin {
   to {
     transform: rotate(360deg);
   }
@@ -246,13 +246,13 @@ a {
 .loading-spinner {
   display: inline-block;
   flex-shrink: 0;
-  animation: tenderr-spin 0.7s linear infinite;
+  animation: Ornder-spin 0.7s linear infinite;
   transform-origin: center;
 }
 
 /* Keep loading spinner active with reduced motion */
 html[data-reduce-motion="true"] .loading-spinner {
-  animation-name: tenderr-spin !important;
+  animation-name: Ornder-spin !important;
   animation-duration: 0.7s !important;
   animation-timing-function: linear !important;
   animation-iteration-count: infinite !important;
@@ -265,4 +265,63 @@ html[data-reduce-motion="true"] .loading-spinner {
   select {
     font-size: 16px !important;
   }
+}
+
+
+/* =========================================
+   AUTHENTICATION PAGES
+   Appearance settings must not affect login
+   and signup pages.
+========================================= */
+
+:root[data-auth-page="true"] {
+  color-scheme: dark;
+
+  --background: #0b0812;
+  --surface: #15111e;
+  --surface-elevated: #1d1629;
+  --border: #2b2038;
+
+  --foreground: #f8f5fc;
+  --muted: #a69bb4;
+
+  --primary: #9333ea;
+  --primary-hover: #a855f7;
+  --primary-soft: rgba(147, 51, 234, 0.12);
+
+  --post-font-size: 14px;
+  --post-line-height: 1.65;
+}
+
+/* Keep authentication typography independent */
+html[data-auth-page="true"] {
+  font-size: 16px;
+
+  --post-font-size: 14px;
+  --post-line-height: 1.65;
+
+  scroll-behavior: auto;
+}
+
+/* Keep authentication backgrounds independent */
+html[data-auth-page="true"] body {
+  background: #0b0812;
+  color: #f8f5fc;
+}
+
+/* Keep authentication controls consistent */
+html[data-auth-page="true"] button,
+html[data-auth-page="true"] input,
+html[data-auth-page="true"] textarea,
+html[data-auth-page="true"] select {
+  font-family: "Inter", Arial, Helvetica, sans-serif;
+}
+
+/* Preserve authentication animations */
+html[data-auth-page="true"] .auth-fade-in {
+  animation: authFadeIn 450ms ease-out both;
+}
+
+html[data-auth-page="true"] .loading-spinner {
+  animation: Ornder-spin 0.7s linear infinite;
 }

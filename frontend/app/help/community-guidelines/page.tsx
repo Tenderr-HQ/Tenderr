@@ -6,7 +6,7 @@ const guidelines = [
     number: "01",
     title: "Respect everyone",
     description:
-      "Treat other people with kindness and respect. People come to Tenderr with different experiences, opinions and backgrounds. Disagreement is allowed; harassment and personal attacks are not.",
+      "Treat other people with kindness and respect. People come to Ornder with different experiences, opinions and backgrounds. Disagreement is allowed; harassment and personal attacks are not.",
   },
   {
     number: "02",
@@ -42,7 +42,7 @@ const guidelines = [
     number: "07",
     title: "No harmful or illegal content",
     description:
-      "Do not use Tenderr to promote violence, exploitation, illegal activities or content that puts other people at risk.",
+      "Do not use Ornder to promote violence, exploitation, illegal activities or content that puts other people at risk.",
   },
   {
     number: "08",
@@ -69,7 +69,7 @@ export default function CommunityGuidelinesPage() {
           </div>
 
           <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-purple-400">
-            Tenderr community
+            Ornder community
           </p>
 
           <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
@@ -77,7 +77,7 @@ export default function CommunityGuidelinesPage() {
           </h1>
 
           <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-400">
-            Tenderr is a space where your voice matters. Everyone deserves to
+            Ornder is a space where your voice matters. Everyone deserves to
             express themselves, feel heard and participate without fear of
             harassment or abuse. These guidelines help us protect that space.
           </p>
@@ -135,7 +135,7 @@ export default function CommunityGuidelinesPage() {
 
       <section className="rounded-2xl border border-purple-500/20 bg-purple-500/[0.06] p-6">
         <h2 className="text-base font-semibold text-white">
-          Help us keep Tenderr safe
+          Help us keep Ornder safe
         </h2>
 
         <p className="mt-2 text-sm leading-6 text-gray-400">
@@ -152,7 +152,7 @@ export default function CommunityGuidelinesPage() {
       </section>
 
       <p className="pb-4 text-center text-xs leading-6 text-gray-500">
-        These are starter community standards for Tenderr. Review them and
+        These are starter community standards for Ornder. Review them and
         align them with your moderation and enforcement policies before launch.
       </p>
     </div>

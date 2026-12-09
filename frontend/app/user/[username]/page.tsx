@@ -120,7 +120,7 @@ function mapPostToCard(post: PostDto): PostCardData {
 
     author: isAnonymous
       ? "Anonymous"
-      : author.display || author.username || "Tenderr member",
+      : author.display || author.username || "Ornder member",
 
     username: canViewAuthor
       ? author.username ?? undefined

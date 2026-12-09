@@ -188,7 +188,7 @@ export default function SavedPostsPage() {
                             ? "Hidden identity"
                             : author.username
                               ? `@${author.username.replace(/^@/, "")}`
-                              : "Tenderr member"}{" "}
+                              : "Ornder member"}{" "}
                           · {new Date(post.created_at).toLocaleString()}
                         </p>
                       </div>

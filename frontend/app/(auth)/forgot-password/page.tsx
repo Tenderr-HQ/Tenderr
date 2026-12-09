@@ -9,7 +9,7 @@ export default function ForgotPasswordPage() {
         {/* Brand */}
         <div className="text-center mb-10">
           <h1 className="text-4xl font-bold tracking-wide text-purple-400">
-            Tenderr
+            Ornder
           </h1>
         </div>
 
@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
 
             <p className="text-gray-400 text-sm mt-3 leading-relaxed">
               Don't worry, it happens. Enter the email address
-              associated with your Tenderr account and we'll
+              associated with your Ornder account and we'll
               send you instructions to reset your password.
             </p>
           </div>

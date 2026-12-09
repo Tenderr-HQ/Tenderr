@@ -219,7 +219,7 @@ export default function DataStorageSettingsPage() {
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          Manage how Tenderr stores your information and control
+          Manage how Ornder stores your information and control
           what happens to your account data.
         </p>
       </div>
@@ -327,7 +327,7 @@ export default function DataStorageSettingsPage() {
                   Download your data
                 </h2>
                 <p className="text-xs text-muted">
-                  Request a copy of your Tenderr data.
+                  Request a copy of your Ornder data.
                 </p>
               </div>
             </div>

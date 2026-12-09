@@ -85,7 +85,7 @@ export default function ActiveSessionsPage() {
         </h1>
 
         <p className="mt-2 text-sm text-muted">
-          Review the devices currently signed in to your Tenderr account.
+          Review the devices currently signed in to your Ornder account.
         </p>
       </div>
 

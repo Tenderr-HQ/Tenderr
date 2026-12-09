@@ -20,12 +20,15 @@ import {
   UserRound,
   LogOut,
   UserPlus,
-  CircleHelp,
+  CircleHelp, 
   AlertCircle,
 } from "lucide-react";
 
 import Logo from "../ui/Logo";
-import { getMe } from "@/lib/api/accounts";
+import {
+  getCachedMe,
+  clearCachedMe,
+} from "@/lib/api/accounts";
 import { logout } from "@/lib/api/auth";
 
 type NavItem = {
@@ -34,7 +37,7 @@ type NavItem = {
   icon: LucideIcon;
 };
 
-type CurrentUser = Awaited<ReturnType<typeof getMe>>;
+type CurrentUser = Awaited<ReturnType<typeof getCachedMe>>;
 
 interface SidebarProps {
   collapsed: boolean;
@@ -62,20 +65,26 @@ export default function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
 
-  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [currentUser, setCurrentUser] =
+    useState<CurrentUser | null>(null);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
 
   const accountRef = useRef<HTMLDivElement>(null);
 
+  // Load the shared authenticated user.
   useEffect(() => {
     let mounted = true;
 
     const loadUser = async () => {
       try {
-        const user = await getMe();
-        if (mounted) setCurrentUser(user);
+        const user = await getCachedMe();
+
+        if (mounted) {
+          setCurrentUser(user);
+        }
       } catch (error) {
         console.error("Unable to load sidebar user:", error);
       }
@@ -88,6 +97,7 @@ export default function Sidebar({
     };
   }, []);
 
+  // Close dropdown when clicking outside.
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
       if (
@@ -117,11 +127,17 @@ export default function Sidebar({
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/home";
-    return pathname === href || pathname.startsWith(`${href}/`);
+
+    return (
+      pathname === href ||
+      pathname.startsWith(`${href}/`)
+    );
   };
 
   const displayName =
-    currentUser?.display_name || currentUser?.username || "Your Account";
+    currentUser?.display_name ||
+    currentUser?.username ||
+    "Your Account";
 
   const username = currentUser?.username
     ? `@${currentUser.username}`
@@ -135,6 +151,7 @@ export default function Sidebar({
     .join("")
     .toUpperCase();
 
+  // Logout.
   const handleLogout = async () => {
     if (loggingOut) return;
 
@@ -143,11 +160,18 @@ export default function Sidebar({
 
     try {
       await logout();
+
+      // Clear the cached authenticated user.
+      clearCachedMe();
+
+      setCurrentUser(null);
       setMenuOpen(false);
+
       router.replace("/login");
       router.refresh();
     } catch (error) {
       console.error("Logout failed:", error);
+
       setLogoutError("Unable to log out. Please try again.");
       setLoggingOut(false);
     }
@@ -248,8 +272,7 @@ export default function Sidebar({
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className="
             flex h-8 w-8 shrink-0 items-center justify-center
-            rounded-lg text-muted
-            transition-all duration-200
+            rounded-lg text-muted transition-all duration-200
             hover:bg-purple-500/10 hover:text-purple-400
             focus-visible:outline-none focus-visible:ring-2
             focus-visible:ring-purple-500/60
@@ -460,46 +483,38 @@ export default function Sidebar({
                 Manage accounts
               </Link>
 
-              <div
-                className="
-                  flex items-center justify-between rounded-lg
-                  px-3 py-2.5 text-sm text-muted
-                "
-              >
+              <div className="
+                flex items-center justify-between rounded-lg
+                px-3 py-2.5 text-sm text-muted
+              ">
                 <span className="flex items-center gap-3">
                   <UserPlus size={17} />
                   Switch account
                 </span>
 
-                <span
-                  className="
-                    rounded-full bg-purple-500/10
-                    px-2 py-0.5 text-[10px]
-                    font-medium text-purple-400
-                  "
-                >
+                <span className="
+                  rounded-full bg-purple-500/10
+                  px-2 py-0.5 text-[10px]
+                  font-medium text-purple-400
+                ">
                   Soon
                 </span>
               </div>
 
-              <div
-                className="
-                  flex items-center justify-between rounded-lg
-                  px-3 py-2.5 text-sm text-muted
-                "
-              >
+              <div className="
+                flex items-center justify-between rounded-lg
+                px-3 py-2.5 text-sm text-muted
+              ">
                 <span className="flex items-center gap-3">
                   <CircleHelp size={17} />
                   Help and support
                 </span>
 
-                <span
-                  className="
-                    rounded-full bg-purple-500/10
-                    px-2 py-0.5 text-[10px]
-                    font-medium text-purple-400
-                  "
-                >
+                <span className="
+                  rounded-full bg-purple-500/10
+                  px-2 py-0.5 text-[10px]
+                  font-medium text-purple-400
+                ">
                   Soon
                 </span>
               </div>

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2, Users, RefreshCw } from "lucide-react";
 
 import CommunityCard from "./community-card";
@@ -12,11 +12,12 @@ import type { CommunityDto, Paginated } from "@/lib/api/types";
 export default function CommunityList() {
   const [communities, setCommunities] = useState<CommunityDto[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
-  const fetchInitialCommunities = async () => {
+  const fetchInitialCommunities = useCallback(async () => {
     try {
       setIsLoading(true);
       setError("");
@@ -25,16 +26,17 @@ export default function CommunityList() {
 
       setCommunities(response.results);
       setNextPage(response.next);
-    } catch {
+    } catch (err) {
+      console.error("Unable to load communities:", err);
       setError("Unable to load communities. Please try again.");
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchInitialCommunities();
-  }, []);
+    void fetchInitialCommunities();
+  }, [fetchInitialCommunities]);
 
   const loadMore = async () => {
     if (!nextPage || isLoadingMore) return;
@@ -47,13 +49,21 @@ export default function CommunityList() {
         nextPage,
       );
 
-      setCommunities((previous) => [
-        ...previous,
-        ...data.results,
-      ]);
+      setCommunities((previous) => {
+        const existingSlugs = new Set(
+          previous.map((community) => community.slug)
+        );
+
+        const newCommunities = data.results.filter(
+          (community) => !existingSlugs.has(community.slug)
+        );
+
+        return [...previous, ...newCommunities];
+      });
 
       setNextPage(data.next);
-    } catch {
+    } catch (err) {
+      console.error("Unable to load more communities:", err);
       setError("Unable to load more communities. Please try again.");
     } finally {
       setIsLoadingMore(false);
@@ -65,18 +75,21 @@ export default function CommunityList() {
     isMember: boolean,
   ) => {
     setCommunities((previous) =>
-      previous.map((community) =>
-        community.slug === slug
-          ? {
-              ...community,
-              is_member: isMember,
-              member_count: Math.max(
-                0,
-                community.member_count + (isMember ? 1 : -1),
-              ),
-            }
-          : community,
-      ),
+      previous.map((community) => {
+        if (community.slug !== slug) return community;
+
+        // Prevent accidental double count changes.
+        if (community.is_member === isMember) return community;
+
+        return {
+          ...community,
+          is_member: isMember,
+          member_count: Math.max(
+            0,
+            community.member_count + (isMember ? 1 : -1),
+          ),
+        };
+      }),
     );
   };
 
@@ -98,7 +111,7 @@ export default function CommunityList() {
 
         <button
           type="button"
-          onClick={fetchInitialCommunities}
+          onClick={() => void fetchInitialCommunities()}
           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-purple-500"
         >
           <RefreshCw size={15} />
@@ -111,10 +124,7 @@ export default function CommunityList() {
   if (communities.length === 0) {
     return (
       <div className="rounded-2xl border border-theme bg-surface px-6 py-14 text-center">
-        <Users
-          size={32}
-          className="mx-auto text-muted"
-        />
+        <Users size={32} className="mx-auto text-muted" />
 
         <h3 className="mt-4 text-base font-semibold text-foreground">
           No communities yet
@@ -177,7 +187,9 @@ export default function CommunityList() {
               <Loader2 size={16} className="animate-spin" />
             )}
 
-            {isLoadingMore ? "Loading..." : "Load more communities"}
+            {isLoadingMore
+              ? "Loading..."
+              : "Load more communities"}
           </button>
         </div>
       )}

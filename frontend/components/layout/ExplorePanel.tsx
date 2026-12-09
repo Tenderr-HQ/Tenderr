@@ -22,7 +22,7 @@ import {
 
 type SearchTab = "users" | "posts" | "communities";
 
-const HISTORY_KEY = "tenderr_explore_search_history";
+const HISTORY_KEY = "Ornder_explore_search_history";
 const MAX_HISTORY = 15;
 
 export default function ExplorePanel() {
@@ -189,7 +189,7 @@ export default function ExplorePanel() {
           type="text"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search Tenderr..."
+          placeholder="Search Ornder..."
           className="w-full rounded-xl border border-theme bg-surface-elevated py-3 pl-11 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500/60"
         />
 
@@ -268,7 +268,7 @@ export default function ExplorePanel() {
             <div className="rounded-xl border border-dashed border-theme bg-surface px-4 py-8 text-center">
               <Compass size={26} className="mx-auto text-muted" />
               <p className="mt-3 text-sm font-medium text-foreground">
-                Explore Tenderr
+                Explore Ornder
               </p>
               <p className="mt-1 text-xs leading-5 text-muted">
                 Find people, discover conversations and join communities.

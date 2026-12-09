@@ -389,7 +389,7 @@ export default function NotificationsPage() {
                             : ""}
                         </span>
                       )}
-                      {isSystem && <span>Tenderr</span>}
+                      {isSystem && <span>Ornder</span>}
                       <span>·</span>
                       <span>{formatTime(notification.created_at)}</span>
                     </span>
