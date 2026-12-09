@@ -4,6 +4,7 @@ import Script from "next/script";
 import Providers from "./providers";
 import AppearanceController from "@/components/AppearanceController";
 import "./globals.css";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: {
@@ -74,7 +75,10 @@ export default function RootLayout({
         />
 
         <Providers>
-          <AppearanceController />
+          <Suspense fallback={null}>
+            <AppearanceController />
+          </Suspense>
+
           {children}
         </Providers>
       </body>
