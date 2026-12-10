@@ -7,9 +7,9 @@ import {
   ArrowLeft,
   Languages,
   Check,
-  Loader2,
   Info,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getLanguageSettings,
@@ -155,7 +155,7 @@ export default function LanguageSettingsPage() {
 
       {loading ? (
         <div className="mt-8 flex items-center justify-center gap-3 rounded-2xl border border-theme bg-surface p-10 text-sm text-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-purple-400" />
+          <OrnderSpinner size={22} label="Loading language settings" className="text-purple-400" />
           Loading language preferences...
         </div>
       ) : settings ? (
@@ -246,7 +246,7 @@ export default function LanguageSettingsPage() {
 
       {saving && (
         <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <OrnderSpinner size={16} label="Saving language preference" className="text-current" />
           Saving your language preference...
         </p>
       )}

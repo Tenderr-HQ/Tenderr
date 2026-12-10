@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 export default function CommunityPostsRoute() {
   return (
-    <Suspense fallback={<div className="flex min-h-60 items-center justify-center"><Loader2 size={28} className="animate-spin text-purple-500" /></div>}>
+    <Suspense fallback={<div className="flex min-h-60 items-center justify-center"><OrnderSpinner size={32} label="Loading community posts" className="text-purple-500" /></div>}>
       <CommunityPostsRedirect />
     </Suspense>
   );
@@ -22,7 +22,7 @@ function CommunityPostsRedirect() {
 
   return (
     <div className="flex min-h-60 items-center justify-center text-sm text-muted" role="status">
-      <Loader2 size={20} className="mr-2 animate-spin text-purple-500" /> Opening community posts...
+      <OrnderSpinner size={22} label="Opening community posts" className="mr-2 text-purple-500" /> Opening community posts...
     </div>
   );
 }

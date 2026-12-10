@@ -8,10 +8,10 @@ import {
   ShieldCheck,
   Smartphone,
   Mail,
-  Loader2,
   Info,
   LockKeyhole,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getSecuritySettings,
@@ -170,7 +170,7 @@ export default function SecuritySettingsPage() {
 
       {loading ? (
         <div className="mt-8 flex items-center justify-center gap-3 rounded-2xl border border-theme bg-surface p-10 text-sm text-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-purple-500" />
+          <OrnderSpinner size={22} label="Loading security settings" className="text-purple-500" />
           Loading security settings...
         </div>
       ) : settings ? (

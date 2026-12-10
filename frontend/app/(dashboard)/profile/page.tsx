@@ -8,7 +8,8 @@ import { getCommunities, getMyCommunities } from "@/lib/api/communities";
 import { apiClient } from "@/lib/api/client";
 import { getMyPosts } from "@/lib/api/posts";
 import type { CommunityDto, MeDto, MembershipDto, Paginated, PostDto } from "@/lib/api/types";
-import { Loader2, Users } from "lucide-react";
+import { Users } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 import PostCardTools from "@/components/posts/PostCardTools";
 import { deletePost } from "@/lib/api/posts";
@@ -342,7 +343,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl animate-pulse">
+      <div className="mx-auto max-w-4xl ornder-skeleton">
         <div className="h-40 rounded-2xl bg-surface-elevated" />
         <div className="mt-5 h-8 w-48 rounded bg-surface-elevated" />
         <div className="mt-3 h-4 w-32 rounded bg-surface-elevated" />
@@ -484,7 +485,7 @@ export default function ProfilePage() {
             [1, 2].map((item) => (
               <div
                 key={item}
-                className="animate-pulse rounded-2xl border border-theme bg-surface p-6"
+                className="ornder-skeleton rounded-2xl border border-theme bg-surface p-6"
               >
                 <div className="h-10 w-40 rounded bg-surface-elevated" />
                 <div className="mt-5 h-4 w-full rounded bg-surface-elevated" />
@@ -669,7 +670,7 @@ export default function ProfilePage() {
         <section className="mt-5">
           {communitiesLoading ? (
             <div className="flex min-h-48 items-center justify-center rounded-2xl border border-theme bg-surface">
-              <Loader2 size={24} className="animate-spin text-purple-500" aria-label="Loading communities" />
+              <OrnderSpinner size={30} label="Loading communities" className="text-purple-500" />
             </div>
           ) : communitiesError ? (
             <div className="rounded-2xl border border-theme bg-surface p-6 text-center">

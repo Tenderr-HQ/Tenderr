@@ -209,7 +209,7 @@ export default function EditProfilePage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl">
-        <div className="animate-pulse space-y-6">
+        <div className="ornder-skeleton space-y-6">
           <div className="h-8 w-48 rounded-lg bg-surface-elevated" />
           <div className="h-4 w-72 rounded-lg bg-surface-elevated" />
 

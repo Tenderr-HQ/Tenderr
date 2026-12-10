@@ -9,11 +9,10 @@ import {
   FileDown,
   Trash2,
   ShieldCheck,
-  Loader2,
-  Info,
   AlertTriangle,
   X,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getDataStorageSettings,
@@ -226,7 +225,7 @@ export default function DataStorageSettingsPage() {
 
       {loading ? (
         <div className="mt-8 flex items-center justify-center gap-3 rounded-2xl border border-theme bg-surface p-10 text-sm text-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-purple-400" />
+          <OrnderSpinner size={22} label="Loading data settings" className="text-purple-400" />
           Loading data settings...
         </div>
       ) : settings ? (
@@ -358,7 +357,7 @@ export default function DataStorageSettingsPage() {
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {exporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <OrnderSpinner size={18} label="Requesting export" className="text-current" />
                 ) : (
                   <FileDown className="h-4 w-4" />
                 )}
@@ -417,7 +416,7 @@ export default function DataStorageSettingsPage() {
                     className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-theme px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {cancelling && (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <OrnderSpinner size={18} label="Updating account deletion" className="text-current" />
                     )}
                     {cancelling
                       ? "Cancelling..."
@@ -566,7 +565,7 @@ export default function DataStorageSettingsPage() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {deleting && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <OrnderSpinner size={18} label="Cancelling account deletion" className="text-current" />
                 )}
                 {deleting
                   ? "Scheduling..."

@@ -8,12 +8,12 @@ import {
   ArrowLeft,
   MessageCircle,
   ShieldCheck,
-  Loader2,
   RefreshCw,
   Lock,
   AlertTriangle,
   Plus,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getCommunity,
@@ -34,7 +34,7 @@ type DiscussionFilter = "open" | "closed";
 
 export default function CommunityDiscussionsPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-60 items-center justify-center"><Loader2 size={28} className="animate-spin text-purple-500" /></div>}>
+    <Suspense fallback={<div className="flex min-h-60 items-center justify-center"><OrnderSpinner size={32} label="Loading discussions" className="text-purple-500" /></div>}>
       <CommunityDiscussionsContent />
     </Suspense>
   );
@@ -175,7 +175,7 @@ function CommunityDiscussionsContent() {
       {/* Loading */}
       {isLoading && (
         <div className="flex min-h-60 items-center justify-center">
-          <Loader2 size={28} className="animate-spin text-purple-500" />
+          <OrnderSpinner size={32} label="Loading discussions" className="text-purple-500" />
         </div>
       )}
 
@@ -310,7 +310,7 @@ function CommunityDiscussionsContent() {
       {!isLoading && !error && nextPage && (
         <div className="mt-6 text-center">
           <button type="button" onClick={() => void loadMore()} disabled={isLoadingMore} className="inline-flex items-center gap-2 rounded-xl border border-theme bg-surface px-5 py-3 text-sm font-medium transition hover:border-purple-500/40 hover:text-purple-500 disabled:opacity-60">
-            {isLoadingMore && <Loader2 size={16} className="animate-spin" />}
+            {isLoadingMore && <OrnderSpinner size={18} label="Loading more discussions" className="text-purple-500" />}
             {isLoadingMore ? "Loading..." : "Load more discussions"}
           </button>
         </div>

@@ -5,12 +5,12 @@ import { useRef, useState } from "react";
 import {
   ImagePlus,
   Video,
-  Loader2,
   Send,
   X,
   Eye,
   EyeOff,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import { createCommunityPost } from "@/lib/api/communities";
 import { ApiError } from "@/lib/api/errors";
@@ -301,7 +301,7 @@ export default function CommunityPostComposer({
         >
           {isSubmitting ? (
             <>
-              <Loader2 size={17} className="animate-spin" />
+              <OrnderSpinner size={18} label="Publishing post" className="text-current" />
               Publishing...
             </>
           ) : (

@@ -10,10 +10,10 @@ import {
   Moon,
   Type,
   Eye,
-  Loader2,
   Check,
   Info,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getAppearanceSettings,
@@ -201,7 +201,7 @@ export default function AppearanceSettingsPage() {
 
       {loading ? (
         <div className="mt-8 flex items-center justify-center gap-3 rounded-2xl border border-theme bg-surface p-10 text-sm text-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-purple-400" />
+          <OrnderSpinner size={22} label="Loading appearance settings" className="text-purple-400" />
           Loading appearance settings...
         </div>
       ) : settings ? (

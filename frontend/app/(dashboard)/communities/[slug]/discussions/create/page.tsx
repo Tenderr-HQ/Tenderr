@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, AlertTriangle, Loader2, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft, AlertTriangle, MessageCircle, Send } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import { getCachedMe } from "@/lib/api/accounts";
 import { createDiscussion, getCommunity } from "@/lib/api/communities";
@@ -16,7 +17,7 @@ function localDateTimeValue(date: Date) {
 
 export default function CreateCommunityDiscussionPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-72 items-center justify-center"><Loader2 size={28} className="animate-spin text-purple-500" /></div>}>
+    <Suspense fallback={<div className="flex min-h-72 items-center justify-center"><OrnderSpinner size={32} label="Loading discussion form" className="text-purple-500" /></div>}>
       <CreateCommunityDiscussionContent />
     </Suspense>
   );
@@ -103,7 +104,7 @@ function CreateCommunityDiscussionContent() {
   };
 
   if (isLoading) {
-    return <div className="flex min-h-72 items-center justify-center"><Loader2 size={28} className="animate-spin text-purple-500" /></div>;
+    return <div className="flex min-h-72 items-center justify-center"><OrnderSpinner size={32} label="Loading discussion form" className="text-purple-500" /></div>;
   }
 
   if (error && !community) {
@@ -176,7 +177,7 @@ function CreateCommunityDiscussionContent() {
           {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
           <button type="submit" disabled={isSubmitting || !title.trim() || !description.trim()} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50">
-            {isSubmitting ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
+            {isSubmitting ? <OrnderSpinner size={18} label="Creating discussion" className="text-current" /> : <Send size={17} />}
             {isSubmitting ? "Creating..." : "Create discussion"}
           </button>
         </form>

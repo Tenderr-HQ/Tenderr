@@ -12,7 +12,6 @@ import {
   Share2,
   Send,
   X,
-  LoaderCircle,
   Reply,
   ChevronDown,
   ChevronUp,
@@ -31,6 +30,7 @@ import {
 import { getCachedMe } from "@/lib/api/accounts";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 import PostCardTools from "@/components/posts/PostCardTools";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import type {
   ReactionType,
@@ -579,7 +579,7 @@ export default function PostCard({
               className="mt-1 flex items-center gap-1 px-2 text-xs font-semibold text-purple-500 hover:text-purple-400"
             >
               {repliesLoading.includes(comment.id) ? (
-                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                <OrnderSpinner size={16} label="Updating post" className="text-current" />
               ) : expandedReplies.includes(comment.id) ? (
                 <ChevronUp className="h-3.5 w-3.5" />
               ) : (
@@ -784,7 +784,7 @@ export default function PostCard({
             className="ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-purple-500 transition hover:bg-purple-500/10 disabled:opacity-40"
           >
             {commentSubmitting ? (
-              <LoaderCircle className="h-5 w-5 animate-spin" />
+              <OrnderSpinner size={22} label="Loading comments" className="text-purple-500" />
             ) : (
               <Send className="h-5 w-5" />
             )}
@@ -807,7 +807,7 @@ export default function PostCard({
     if (commentsLoading && !commentsLoaded) {
       return (
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted">
-          <LoaderCircle className="h-4 w-4 animate-spin" />
+          <OrnderSpinner size={18} label="Submitting comment" className="text-current" />
           Loading comments...
         </div>
       );
@@ -1369,7 +1369,7 @@ export default function PostCard({
                     className="inline-flex items-center gap-2 rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {letterSubmitting && (
-                      <LoaderCircle className="h-4 w-4 animate-spin" />
+                      <OrnderSpinner size={18} label="Sending letter" className="text-current" />
                     )}
                     Send letter
                   </button>

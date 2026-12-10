@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, MessageCircle } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import CommunityPostComposer from "@/components/communities/community-post-composer";
 import { getCommunity } from "@/lib/api/communities";
@@ -11,7 +12,7 @@ import type { CommunityDetailDto } from "@/lib/api/types";
 
 export default function CreateCommunityPostPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-72 items-center justify-center"><Loader2 size={28} className="animate-spin text-purple-500" /></div>}>
+    <Suspense fallback={<div className="flex min-h-72 items-center justify-center"><OrnderSpinner size={32} label="Loading post composer" className="text-purple-500" /></div>}>
       <CreateCommunityPostContent />
     </Suspense>
   );
@@ -42,7 +43,7 @@ function CreateCommunityPostContent() {
   }, [loadCommunity]);
 
   if (loading) {
-    return <div className="flex min-h-72 items-center justify-center"><Loader2 size={28} className="animate-spin text-purple-500" /></div>;
+    return <div className="flex min-h-72 items-center justify-center"><OrnderSpinner size={32} label="Loading post composer" className="text-purple-500" /></div>;
   }
 
   if (error || !community) {

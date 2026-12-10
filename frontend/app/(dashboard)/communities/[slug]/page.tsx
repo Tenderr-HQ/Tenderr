@@ -8,13 +8,13 @@ import {
   ArrowLeft,
   Users,
   MessageCircle,
-  Loader2,
   RefreshCw,
   ShieldCheck,
   Pin,
   Image as ImageIcon,
   Video,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getCommunity,
@@ -54,7 +54,7 @@ function formatDate(date: string) {
 
 export default function CommunityDetailPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="animate-spin text-purple-500" size={30} /></div>}>
+    <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><OrnderSpinner size={36} label="Loading community" className="text-purple-500" /></div>}>
       <CommunityDetailContent />
     </Suspense>
   );
@@ -260,7 +260,7 @@ function CommunityDetailContent() {
   if (isLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="animate-spin text-purple-500" size={30} />
+        <OrnderSpinner size={36} label="Loading community" className="text-purple-500" />
       </div>
     );
   }
@@ -354,7 +354,7 @@ function CommunityDetailContent() {
             }`}
           >
             {isMembershipLoading && (
-              <Loader2 size={17} className="animate-spin" />
+              <OrnderSpinner size={18} label="Updating membership" className="text-current" />
             )}
 
             {community.is_member ? "Leave community" : "Join community"}
@@ -610,7 +610,7 @@ function CommunityDetailContent() {
               className="inline-flex items-center gap-2 rounded-xl border border-theme px-5 py-3 text-sm font-medium transition hover:border-purple-500/40 hover:text-purple-500 disabled:opacity-60"
             >
               {isLoadingMore && (
-                <Loader2 size={16} className="animate-spin" />
+                <OrnderSpinner size={18} label="Archiving post" className="text-purple-500" />
               )}
 
               {isLoadingMore ? "Loading..." : "Load more posts"}
