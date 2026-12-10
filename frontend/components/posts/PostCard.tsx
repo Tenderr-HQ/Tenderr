@@ -127,7 +127,6 @@ export default function PostCard({
   // Private letter state
   const [letterOpen, setLetterOpen] = useState(false);
   const [letterContent, setLetterContent] = useState("");
-  const [letterAnonymous, setLetterAnonymous] = useState(true);
   const [letterSubmitting, setLetterSubmitting] = useState(false);
   const [letterSent, setLetterSent] = useState(false);
   const [letterError, setLetterError] = useState("");
@@ -377,7 +376,7 @@ export default function PostCard({
     try {
       await sendLetter(String(post.id), {
         content,
-        is_sender_anonymous: letterAnonymous,
+        is_sender_anonymous: true,
       });
 
       setLetterSent(true);
@@ -1340,17 +1339,14 @@ export default function PostCard({
                   <span>{letterContent.length}/500</span>
                 </div>
 
-                <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl bg-background p-3">
-                  <input
-                    type="checkbox"
-                    checked={letterAnonymous}
-                    onChange={(event) => setLetterAnonymous(event.target.checked)}
-                    className="h-4 w-4 accent-purple-600"
-                  />
-                  <span className="text-sm text-foreground">
-                    Send anonymously
-                  </span>
-                </label>
+                <div className="mt-4 flex items-center gap-3 rounded-xl border border-purple-500/15 bg-purple-500/5 p-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-purple-500">
+                    <VenetianMask className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted">
+                    Your letter will be sent anonymously. Your identity won&apos;t be shared with the recipient.
+                  </p>
+                </div>
 
                 {letterError && (
                   <p className="mt-3 text-xs leading-relaxed text-red-500">
