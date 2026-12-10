@@ -260,6 +260,10 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.notifications.tasks.purge_expired_notifications_task',
         'schedule': 60.0 * 60 * 24,  # daily
     },
+    'expire-community-warnings': {
+    'task': 'apps.communities.tasks.expire_community_warnings_task',
+    'schedule': 60.0 * 60 * 24,  # daily
+    },
 }
 
 

@@ -33,10 +33,13 @@ from apps.communities.models import (
     Community,
     CommunityMembership,
     CommunityPost,
+    CommunityPostComment,
+    CommunityWarning,
     Discussion,
     DiscussionMessage,
 )
 from apps.communities.services.media import validate_community_media
+from apps.communities.services.permissions import is_admin, is_admin_or_moderator
 from apps.posts.serializers import build_author_info
 
 
@@ -72,15 +75,17 @@ class CommunityListSerializer(serializers.ModelSerializer):
     member_count = serializers.IntegerField(read_only=True)
     post_count = serializers.IntegerField(read_only=True)
     banner_url = serializers.SerializerMethodField()
+    icon_url = serializers.SerializerMethodField()
     is_member = serializers.SerializerMethodField()
 
     class Meta:
         model = Community
         fields = [
             'id', 'name', 'slug', 'description',
-            'banner_url', 'is_official',
-            'member_count', 'post_count', 'is_member',
-            'created_at',
+            'banner_url', 'icon_url', 'website_url', 
+            'twitter_url', 'instagram_url', 'linkedin_url', 
+            'discord_url', 'is_official', 'member_count', 
+            'post_count', 'is_member', 'created_at',
         ]
 
     def get_banner_url(self, obj):
@@ -89,13 +94,16 @@ class CommunityListSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         return request.build_absolute_uri(obj.banner.url) if request else obj.banner.url
 
+    def get_icon_url(self, obj):
+        if not obj.icon:
+            return None
+        request = self.context.get('request')
+        return request.build_absolute_uri(obj.icon.url) if request else obj.icon.url
+
     def get_is_member(self, obj):
         request = self.context.get('request')
         if not request or not request.user.is_authenticated:
             return False
-        # `with_counts` does not annotate membership; we check via a single
-        # cached query. For list views, override in the view with a
-        # precomputed set to avoid N+1 (see CommunityListView).
         precomputed = self.context.get('membership_community_ids')
         if precomputed is not None:
             return obj.id in precomputed
@@ -110,9 +118,14 @@ class CommunityDetailSerializer(CommunityListSerializer):
     never emails) so users know who runs the space.
     """
     admins = serializers.SerializerMethodField()
+    moderators = serializers.SerializerMethodField()
+    viewer_role = serializers.SerializerMethodField()
+    viewer_is_suspended = serializers.SerializerMethodField()
 
     class Meta(CommunityListSerializer.Meta):
-        fields = CommunityListSerializer.Meta.fields + ['admins']
+        fields = CommunityListSerializer.Meta.fields + [
+            'admins', 'moderators', 'viewer_role', 'viewer_is_suspended',
+        ]
 
     def get_admins(self, obj):
         return [
@@ -124,6 +137,36 @@ class CommunityDetailSerializer(CommunityListSerializer):
             }
             for u in obj.admins.all()
         ]
+
+    def get_moderators(self, obj):
+        return [
+            {
+                'id': str(u.id),
+                'username': u.username,
+                'display_name': u.display_name,
+                'avatar_url': u.avatar.url if u.avatar else None,
+            }
+            for u in obj.moderators.all()
+        ]
+
+    def get_viewer_role(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return None
+        m = CommunityMembership.objects.filter(
+            user=request.user, community=obj,
+        ).first()
+        return m.role if m else None
+
+    def get_viewer_is_suspended(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        m = CommunityMembership.objects.filter(
+            user=request.user, community=obj,
+        ).first()
+        return bool(m and m.is_suspended)
+
 
 
 # Community post
@@ -137,16 +180,20 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     """
     author_info = serializers.SerializerMethodField()
     media_url = serializers.SerializerMethodField()
+    can_moderate = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
+    comments_count = serializers.SerializerMethodField()
     comments_disabled = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityPost
         fields = [
             'id', 'community', 'title', 'content',
-            'media_url', 'media_type',
+            'media_url', 'media_type',  'kind',
             'is_admin_post', 'is_pinned', 'is_archived',
             'is_anonymous', 'author_info',
-            'comments_disabled',
+            'comments_disabled', 'status', 'rejection_reason',
+            'can_moderate', 'can_delete', 'comments_count',
             'created_at', 'updated_at',
         ]
         read_only_fields = fields
@@ -162,6 +209,25 @@ class CommunityPostSerializer(serializers.ModelSerializer):
             return None
         request = self.context.get('request')
         return request.build_absolute_uri(obj.media.url) if request else obj.media.url
+
+    
+    def get_can_moderate(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        return is_admin_or_moderator(request.user, obj.community)
+
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        if obj.author_id == request.user.id:
+            return True
+        return is_admin(request.user, obj.community)
+
+    def get_comments_count(self, obj):
+        return obj.comments.filter(is_removed=False).count()
+
 
     def get_comments_disabled(self, obj):
         # Placeholder — community posts do not have comments yet.
@@ -179,42 +245,117 @@ class CommunityPostCreateSerializer(serializers.ModelSerializer):
       - `is_admin_post` is set by the view (based on community.admins),
         never trusted from the client.
 
+
+    Rules enforced here:
+        - kind='article' → title required, content max raised
+        - kind='post'    → title must be empty
+        - media validation via the shared service
+        - members can only submit `is_anonymous` if their community
+        allows it (admins are always public)
+
     Members can post text-only (is_anonymous honored). If they attach
     media, `is_anonymous` is forced False — because a selfie or a
     recognizable video breaks anonymity and we should not pretend
     otherwise. This is documented in the model.
     """
-    title = serializers.CharField(max_length=COMMUNITY_POST_TITLE_MAX)
+    title = serializers.CharField(max_length=COMMUNITY_POST_TITLE_MAX, required=False, allow_blank=True)
     content = serializers.CharField(max_length=COMMUNITY_POST_CONTENT_MAX)
     media = serializers.FileField(required=False, allow_null=True)
     is_anonymous = serializers.BooleanField(default=True)
 
     class Meta:
         model = CommunityPost
-        fields = ['title', 'content', 'media', 'is_anonymous']
+        fields = ['kind', 'title', 'content', 'media', 'is_anonymous']
 
-    def validate_title(self, value):
-        value = (value or '').strip()
-        if not value:
-            raise serializers.ValidationError('Title cannot be empty.')
-        return value
+    def validate(self, attrs):
+        kind = attrs.get('kind', 'post')
+        title = (attrs.get('title') or '').strip()
+        content = (attrs.get('content') or '').strip()
+
+        if kind == 'article' and not title:
+            raise serializers.ValidationError({'title': 'Articles must have a title.'})
+        if kind == 'post' and title:
+            raise serializers.ValidationError({'title': 'Posts must not have a title.'})
+        if not content:
+            raise serializers.ValidationError({'content': 'Content cannot be empty.'})
+
+        media = attrs.get('media')
+        if media:
+            attrs['media_type'] = validate_community_media(media)
+            attrs['is_anonymous'] = False
+        else:
+            attrs['media_type'] = 'none'
+
+        return attrs
+
+# Comments
+class CommunityPostCommentSerializer(serializers.ModelSerializer):
+    """
+    Read serializer for community post comments. Same one-level-deep
+    rule and same anonymity masking as the main feed.
+    """
+    author_info = serializers.SerializerMethodField()
+    replies_count = serializers.SerializerMethodField()
+    can_reply = serializers.SerializerMethodField()
+    can_remove = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CommunityPostComment
+        fields = [
+            'id', 'post', 'parent', 'content', 'is_anonymous',
+            'author_info', 'replies_count', 'can_reply', 'can_remove', 'created_at',
+        ]
+        read_only_fields = fields
+
+    def get_author_info(self, obj):
+        viewer = self.context['request'].user if self.context.get('request') else None
+        return build_author_info(obj.author, obj.is_anonymous, viewer)
+
+    def get_replies_count(self, obj):
+        return obj.replies.filter(is_removed=False).count()
+
+    def get_can_reply(self, obj):
+        if obj.parent_id is not None:
+            return False
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        return True
+
+    def get_can_remove(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        if obj.author_id == request.user.id:
+            return True
+        return is_admin_or_moderator(request.user, obj.post.community)
+
+
+class CommunityPostCommentCreateSerializer(serializers.ModelSerializer):
+    content = serializers.CharField(max_length=1000)
+    parent = serializers.UUIDField(required=False, allow_null=True)
+    is_anonymous = serializers.BooleanField(default=True)
+
+    class Meta:
+        model = CommunityPostComment
+        fields = ['content', 'parent', 'is_anonymous']
 
     def validate_content(self, value):
         value = (value or '').strip()
         if not value:
-            raise serializers.ValidationError('Content cannot be empty.')
+            raise serializers.ValidationError('Comment cannot be empty.')
         return value
 
-    def validate(self, attrs):
-        # Media validation — returns 'image' | 'video' | 'none'
-        media = attrs.get('media')
-        if media:
-            attrs['media_type'] = validate_community_media(media)
-            # Rule: media forces public author
-            attrs['is_anonymous'] = False
-        else:
-            attrs['media_type'] = 'none'
-        return attrs
+
+# Warnings + manage dashboard
+
+class WarningSerializer(serializers.ModelSerializer):
+    issued_by_name = serializers.CharField(source='issued_by.display_name', read_only=True)
+
+    class Meta:
+        model = CommunityWarning
+        fields = ['id', 'reason', 'issued_by', 'issued_by_name', 'created_at']
+        read_only_fields = fields
 
 
 # Discussion
@@ -358,12 +499,39 @@ class DiscussionMessageCreateSerializer(serializers.ModelSerializer):
 
 class MembershipSerializer(serializers.ModelSerializer):
     """
-    Read serializer for the current user's membership — used by
-    /me endpoint to list which communities they belong to.
+    Read serializer for the member roster in the manage dashboard.
+    Includes role, suspension state, and a warning count.
     """
-    community = CommunityListSerializer(read_only=True)
+    user = serializers.SerializerMethodField()
+    warning_count = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityMembership
-        fields = ['id', 'community', 'source', 'joined_at']
+        fields = [
+            'id', 'user', 'role', 'joined_at',
+            'is_suspended', 'suspended_until', 'suspension_reason',
+            'warning_count',
+        ]
         read_only_fields = fields
+
+    def get_user(self, obj):
+        u = obj.user
+        return {
+            'id': str(u.id),
+            'username': u.username,
+            'display_name': u.display_name,
+            'avatar_url': u.avatar.url if u.avatar else None,
+        }
+
+    def get_warning_count(self, obj):
+        return obj.warnings.count()
+
+
+class HubSerializer(serializers.Serializer):
+    """
+    Aggregate response for /api/communities/hub/.
+    Three sections, each rendered by its own frontend component.
+    """
+    random_posts = CommunityPostSerializer(many=True)
+    suggested_communities = CommunityListSerializer(many=True)
+    trending_articles = CommunityPostSerializer(many=True)

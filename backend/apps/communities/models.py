@@ -59,11 +59,26 @@ class Community(models.Model):
         blank=True,
         help_text='Users allowed to post admin content and create discussions.',
     )
+    moderators = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, related_name='moderator_communities', blank=True,
+    )
+
+
+    # External presence
+    website_url = models.URLField(max_length=500, blank=True)
+    twitter_url = models.URLField(max_length=300, blank=True)
+    instagram_url = models.URLField(max_length=300, blank=True)
+    linkedin_url = models.URLField(max_length=300, blank=True)
+    discord_url = models.URLField(max_length=300, blank=True)
+
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = CommunityManager()
+
+    MAX_ADMINS = 5
+    MAX_MODERATORS = 10
 
     class Meta:
         db_table = 'communities_community'
@@ -83,7 +98,19 @@ class CommunityMembership(models.Model):
     follower/audience graph here — you can't see who else is a
     member, only that you are one. This matches the privacy
     posture of the whole platform.
+
+    Joining a community. Roles:
+      - admin      : can remove/suspend members, assign moderators
+      - moderator  : can review/approve/reject posts, warn members
+      - member     : default role
+    Suspension fields track temporary bans from warnings.
     """
+
+    ROLE_CHOICES = (
+        ('admin', 'Admin'),
+        ('moderator', 'Moderator'),
+        ('member', 'Member'),
+    )
 
     id = models.BigAutoField(primary_key=True)
 
@@ -97,68 +124,101 @@ class CommunityMembership(models.Model):
         on_delete=models.CASCADE,
         related_name='memberships',
     )
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='member')
+
     source = models.CharField(
         max_length=20, choices=MEMBERSHIP_SOURCE, default='organic',
         help_text='For analytics — how did the user join?',
     )
     joined_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
+    # Suspension state
+    is_suspended = models.BooleanField(default=False, db_index=True)
+    suspended_until = models.DateTimeField(null=True, blank=True)
+    suspension_reason = models.CharField(max_length=255, blank=True)
+
+
     objects = CommunityMembershipManager()
 
     class Meta:
         db_table = 'communities_membership'
         unique_together = ('user', 'community')
-        indexes = [models.Index(fields=['community', '-joined_at'])]
+        indexes = [
+            models.Index(fields=['community', '-joined_at']),
+            models.Index(fields=['community', 'role']),
+        ]
 
-    def __str__(self):
-        return f'{self.user_id} member of {self.community_id}'
+
+    def is_active_member(self) -> bool:
+        """True if the user can currently post in this community."""
+        if not self.is_suspended:
+            return True
+        if self.suspended_until and self.suspended_until < timezone.now():
+            # Suspension expired — clear it lazily
+            self.is_suspended = False
+            self.suspended_until = None
+            self.save(update_fields=['is_suspended', 'suspended_until'])
+            return True
+        return False
 
 
 class CommunityPost(models.Model):
     """
-    A post inside a community. Unlike the anonymous feed, community
-    posts can carry an image or video — awareness content lives here.
+    A post or article inside a community.
 
-    Two kinds of authors:
-      - `is_admin_post=True`  : authored by a community admin.
-                                 Shows the admin's public identity.
-      - `is_admin_post=False` : authored by a regular member.
-                                 Respects `is_anonymous` like the
-                                 rest of the app.
+    POSTS    : short text, optional media, no title. Fast content.
+    ARTICLES : long-form with a title, rich-text content, optional
+               cover image. Similar to LinkedIn articles.
 
-    `is_pinned=True` pins a post to the top of the community's post list.
-    `is_archived=True` hides it without deleting data (for moderation).
+    Both need moderator approval before appearing publicly.
+    Members can author either. Only admins/mods get auto-approval.
     """
+    KIND_CHOICES = (
+        ('post', 'Post'),
+        ('article', 'Article'),
+    )
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    )
+    MEDIA_TYPES = (('image', 'Image'), ('video', 'Video'), ('none', 'None'))
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-
-    community = models.ForeignKey(
-        Community, on_delete=models.CASCADE, related_name='posts',
-    )
+    community = models.ForeignKey(Community, on_delete=models.CASCADE, related_name='posts')
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
         related_name='community_posts',
     )
 
-    is_admin_post = models.BooleanField(default=False)
-    is_pinned = models.BooleanField(default=False)
-    is_archived = models.BooleanField(default=False)
-
-    title = models.CharField(max_length=COMMUNITY_POST_TITLE_MAX)
-    content = models.TextField(max_length=COMMUNITY_POST_CONTENT_MAX)
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default='post')
+    title = models.CharField(
+        max_length=300, blank=True,
+        help_text='Required for articles, forbidden for posts.',
+    )
+    content = models.TextField()
 
     media = models.FileField(
         upload_to='communities/posts/%Y/%m/', null=True, blank=True,
-        help_text='Optional image or video. Max 50 MB.',
     )
-    media_type = models.CharField(
-        max_length=10, choices=COMMUNITY_POST_MEDIA_TYPES, default='none',
-    )
+    media_type = models.CharField(max_length=10, choices=MEDIA_TYPES, default='none')
 
-    is_anonymous = models.BooleanField(
-        default=True,
-        help_text='Ignored when is_admin_post=True — admins are always public.',
+    # Admin posts are always public. Member posts respect this flag.
+    is_admin_post = models.BooleanField(default=False)
+    is_pinned = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+    is_anonymous = models.BooleanField(default=True)
+
+    # Moderation
+    status = models.CharField(
+        max_length=10, choices=STATUS_CHOICES, default='pending', db_index=True,
     )
+    rejection_reason = models.CharField(max_length=255, blank=True)
+    moderated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='community_moderations',
+    )
+    moderated_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -169,12 +229,52 @@ class CommunityPost(models.Model):
         db_table = 'communities_post'
         ordering = ['-is_pinned', '-created_at']
         indexes = [
-            models.Index(fields=['community', '-is_pinned', '-created_at']),
+            models.Index(fields=['community', 'status', 'kind', '-is_pinned', '-created_at']),
             models.Index(fields=['author', '-created_at']),
         ]
 
-    def __str__(self):
-        return f'[{self.community.slug}] {self.title}'
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.kind == 'article' and not self.title:
+            raise ValidationError({'title': 'Articles must have a title.'})
+        if self.kind == 'post' and self.title:
+            raise ValidationError({'title': 'Posts must not have a title.'})
+
+
+class CommunityPostComment(models.Model):
+    """
+    A comment on a community post or article.
+
+    Same one-level-deep rule as the main feed. Community moderators
+    can delete inappropriate comments at any time.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    post = models.ForeignKey(
+        CommunityPost, on_delete=models.CASCADE, related_name='comments',
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='community_comments',
+    )
+    parent = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.CASCADE, related_name='replies',
+    )
+    content = models.TextField(max_length=1000)
+    is_anonymous = models.BooleanField(default=True)
+    is_removed = models.BooleanField(default=False)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='community_comments_removed',
+    )
+    removed_reason = models.CharField(max_length=255, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+    class Meta:
+        db_table = 'communities_comment'
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['post', 'created_at'])]
 
 
 class Discussion(models.Model):
@@ -285,6 +385,12 @@ class DiscussionMessage(models.Model):
     content = models.TextField(max_length=DISCUSSION_MESSAGE_MAX)
     is_removed = models.BooleanField(default=False)
 
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='community_messages_removed',
+    )
+    removed_reason = models.CharField(max_length=255, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     objects = DiscussionMessageManager()
@@ -299,3 +405,28 @@ class DiscussionMessage(models.Model):
 
     def __str__(self):
         return f'Msg<{self.id}> in {self.discussion_id}'
+
+
+class CommunityWarning(models.Model):
+    """
+    A formal warning issued by a moderator/admin to a member.
+
+    Rules (enforced in services/membership.py):
+      - 3 warnings within 7 days → automatic 3-month suspension.
+      - Warnings auto-expire after 14 days if the count stays under 3.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    membership = models.ForeignKey(
+        CommunityMembership, on_delete=models.CASCADE, related_name='warnings',
+    )
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='community_warnings_issued',
+    )
+    reason = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'communities_warning'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['membership', '-created_at'])]

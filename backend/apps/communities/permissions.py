@@ -5,6 +5,22 @@ Each permission class answers one narrow question. Views compose
 them together.
 """
 from rest_framework.permissions import BasePermission, SAFE_METHODS
+from apps.communities.services.permissions import (
+    is_admin,
+    is_admin_or_moderator,
+    is_moderator,
+)
+
+class IsCommunityAdminStrict(BasePermission):
+    """Object-level: the target's community's admins include request.user."""
+
+    def has_object_permission(self, request, view, obj):
+        if not request.user.is_authenticated:
+            return False
+        community = getattr(obj, 'community', None)
+        return bool(community and is_admin(request.user, community))
+
+
 
 
 class IsCommunityAdmin(BasePermission):
@@ -72,3 +88,13 @@ class DiscussionIsOpen(BasePermission):
     def has_object_permission(self, request, view, obj):
         # obj is a Discussion
         return bool(getattr(obj, 'is_active', False))
+
+
+class IsCommunityModerator(BasePermission):
+    """Object-level: moderator or admin."""
+
+    def has_object_permission(self, request, view, obj):
+        if not request.user.is_authenticated:
+            return False
+        community = getattr(obj, 'community', None)
+        return bool(community and is_admin_or_moderator(request.user, community))
