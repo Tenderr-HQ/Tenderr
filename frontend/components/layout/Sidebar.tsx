@@ -13,7 +13,6 @@ import {
   ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
-  BadgeCheck,
   type LucideIcon,
   Settings,
   Bell,
@@ -23,6 +22,7 @@ import {
   CircleHelp,
   AlertCircle,
 } from "lucide-react";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 import Logo from "../ui/Logo";
 import {
@@ -410,10 +410,7 @@ export default function Sidebar({
               </p>
 
               {currentUser?.is_verified_admin && (
-                <BadgeCheck
-                  className="h-4 w-4 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
-                  fill="currentColor"
-                />
+                <VerifiedAdminBadge size={16} />
               )}
             </div>
 

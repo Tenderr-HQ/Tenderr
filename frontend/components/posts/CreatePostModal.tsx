@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import { createPost } from "@/lib/api/posts";
-import { getMe } from "@/lib/api/accounts";
+import { getCachedMe } from "@/lib/api/accounts";
 import type { MeDto, PostCategory, PostIntent } from "@/lib/api/types";
 
 type CreatePostModalProps = {
@@ -207,7 +207,7 @@ export default function CreatePostModal({
 
     async function loadUser() {
       try {
-        const user = await getMe();
+        const user = await getCachedMe();
 
         if (mounted) {
           setCurrentUser(user);
@@ -581,7 +581,7 @@ export default function CreatePostModal({
               htmlFor="post-content"
               className="sr-only"
             >
-              What's on your mind?
+              What&apos;s on your mind?
             </label>
 
             <textarea

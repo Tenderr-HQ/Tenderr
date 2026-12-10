@@ -57,6 +57,8 @@ export default function Providers({
         sessionStorage.getItem(SPLASH_KEY) === "true";
 
       if (completed) {
+        // Restore the session-only splash preference after hydration.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setShowSplash(false);
       }
     } catch {

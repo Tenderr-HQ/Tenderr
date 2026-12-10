@@ -43,7 +43,7 @@ export default function ResetPasswordPage() {
 
             <p className="text-gray-400 text-sm mt-3 leading-relaxed">
               Create a new password for your Ornder account.
-              Make sure it's strong and easy for you to remember.
+              Make sure it&apos;s strong and easy for you to remember.
             </p>
           </div>
 

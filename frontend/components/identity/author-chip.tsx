@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import type { AuthorInfo } from "@/lib/api/types";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 interface AuthorChipProps {
   author: AuthorInfo;
@@ -73,13 +74,7 @@ export default function AuthorChip({
           {author.display}
         </span>
 
-        {author.is_admin && (
-          <ShieldCheck
-            size={15}
-            className="shrink-0 text-purple-500"
-            aria-label="Verified administrator"
-          />
-        )}
+        {author.is_admin && <VerifiedAdminBadge size={18} />}
       </span>
     </>
   );

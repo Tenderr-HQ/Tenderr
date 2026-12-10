@@ -286,7 +286,7 @@ export default function CreatePostPage() {
         </div>
 
         <p className="mt-2 text-sm leading-6 text-muted">
-          Share what's on your mind. Your voice matters.
+          Share what&apos;s on your mind. Your voice matters.
         </p>
       </div>
 
@@ -342,7 +342,7 @@ export default function CreatePostPage() {
               htmlFor="post-content"
               className="block text-sm font-semibold text-foreground"
             >
-              What's on your mind?
+              What&apos;s on your mind?
             </label>
 
             <p className="mt-1 text-xs text-muted">

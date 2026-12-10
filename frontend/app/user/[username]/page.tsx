@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import {
-  BadgeCheck,
   Lock,
   MessageCircle,
   ArrowLeft,
@@ -16,6 +15,7 @@ import { getPublicProfile } from "@/lib/api/accounts";
 import { getUserPosts } from "@/lib/api/posts";
 
 import PostCard from "@/components/posts/PostCard";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 import type { PostCardData } from "@/components/posts/PostCard";
 
 import type {
@@ -371,7 +371,7 @@ export default function PublicProfilePage() {
 
               {user.is_verified_admin && (
                 <span className="inline-flex items-center gap-1 rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-2 text-xs font-medium text-purple-300">
-                  <BadgeCheck size={15} />
+                  <VerifiedAdminBadge size={15} />
                   Verified
                 </span>
               )}
@@ -390,10 +390,7 @@ export default function PublicProfilePage() {
               </h1>
 
               {user.is_verified_admin && (
-                <BadgeCheck
-                  size={19}
-                  className="text-purple-400"
-                />
+                <VerifiedAdminBadge size={19} />
               )}
 
             </div>
@@ -494,7 +491,7 @@ export default function PublicProfilePage() {
               </h2>
 
               <p className="mt-2 text-sm text-gray-500">
-                Posts from this account aren't publicly available.
+                Posts from this account aren&apos;t publicly available.
               </p>
 
             </div>
@@ -519,7 +516,7 @@ export default function PublicProfilePage() {
               </h2>
 
               <p className="mt-2 text-sm text-gray-500">
-                This user hasn't shared any public posts yet.
+                This user hasn&apos;t shared any public posts yet.
               </p>
 
             </div>

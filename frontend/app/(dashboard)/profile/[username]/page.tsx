@@ -4,13 +4,14 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, LockKeyhole, MessageCircle } from "lucide-react";
+import { LockKeyhole, MessageCircle } from "lucide-react";
 
 import { getPublicProfile } from "@/lib/api/accounts";
 import { getFeed } from "@/lib/api/posts";
 
 import type { PublicUserDto, PostDto } from "@/lib/api/types";
 import PostCard, { type PostCardData } from "@/components/posts/PostCard";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 function formatPostDate(date: string) {
   const parsedDate = new Date(date);
@@ -192,11 +193,7 @@ export default function PublicProfilePage() {
               </h1>
 
               {profile.is_verified_admin && (
-                <BadgeCheck
-                  className="h-5 w-5 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
-                  fill="currentColor"
-                  aria-label="Verified account"
-                />
+                <VerifiedAdminBadge />
               )}
             </div>
 
@@ -226,7 +223,7 @@ export default function PublicProfilePage() {
                 </h2>
 
                 <p className="mt-1 text-sm leading-6 text-muted">
-                  This user's profile activity is not available to you.
+                  This user&apos;s profile activity is not available to you.
                 </p>
               </div>
             </div>

@@ -15,11 +15,11 @@ import {
 } from "lucide-react";
 
 import Logo from "../ui/Logo";
-import { getMe } from "@/lib/api/accounts";
+import { getCachedMe } from "@/lib/api/accounts";
 import { logout } from "@/lib/api/auth";
 import { useUnreadNotifications } from "@/lib/hooks/useUnreadNotifications";
 
-type CurrentUser = Awaited<ReturnType<typeof getMe>>;
+type CurrentUser = Awaited<ReturnType<typeof getCachedMe>>;
 
 export default function Header() {
   const router = useRouter();
@@ -36,7 +36,7 @@ export default function Header() {
 
     async function loadUser() {
       try {
-        const user = await getMe();
+        const user = await getCachedMe();
         if (mounted) setCurrentUser(user);
       } catch (error) {
         console.error("Unable to load header user:", error);

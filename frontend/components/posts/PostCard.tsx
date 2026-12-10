@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
-  BadgeCheck,
   Check,
   Heart,
   MessageCircle,
@@ -27,6 +26,7 @@ import {
   createComment,
 } from "@/lib/api/posts";
 import { getCachedMe } from "@/lib/api/accounts";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 import type {
   ReactionType,
@@ -181,6 +181,8 @@ export default function PostCard({
 
   // Synchronize reactions with the latest server data.
   useEffect(() => {
+    // These effects reconcile local interaction state with updated post props.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setReactionCounts({
       love: post.reactions?.love ?? 0,
       me_too: post.reactions?.me_too ?? 0,
@@ -196,11 +198,13 @@ export default function PostCard({
 
   // Synchronize saved state.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaved(post.saved ?? false);
   }, [post.id, post.saved]);
 
   // Synchronize comment count.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCommentsCount(post.comments ?? 0);
   }, [post.id, post.comments]);
 
@@ -261,6 +265,8 @@ export default function PostCard({
 
   useEffect(() => {
     if (commentsOpen && !commentsLoaded) {
+      // Loading is asynchronous and updates state after the API call completes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       loadComments();
     }
   }, [commentsOpen, commentsLoaded, loadComments]);
@@ -476,11 +482,17 @@ export default function PostCard({
         <div className="min-w-0 flex-1">
           <div className="inline-block max-w-full rounded-2xl bg-background px-3 py-2.5">
             {authorProfileUrl && author?.clickable ? (
-              <Link href={authorProfileUrl} className="mb-1 block truncate text-xs font-semibold text-foreground hover:text-purple-500">
-                {displayName}
-              </Link>
+              <div className="mb-1 flex min-w-0 items-center gap-1">
+                <Link href={authorProfileUrl} className="truncate text-xs font-semibold text-foreground hover:text-purple-500">
+                  {displayName}
+                </Link>
+                {author?.is_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
+              </div>
             ) : (
-              <p className="mb-1 text-xs font-semibold text-foreground">{displayName}</p>
+              <div className="mb-1 flex min-w-0 items-center gap-1">
+                <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
+                {author?.is_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
+              </div>
             )}
 
             <div className="mb-1 flex items-center gap-2">
@@ -878,11 +890,7 @@ export default function PostCard({
               )}
 
               {showVerifiedBadge && (
-                <BadgeCheck
-                  className="h-5 w-5 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
-                  fill="currentColor"
-                  aria-label="Verified account"
-                />
+                <VerifiedAdminBadge />
               )}
             </div>
 

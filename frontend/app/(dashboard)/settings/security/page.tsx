@@ -22,6 +22,59 @@ import type { SecuritySettingsDto } from "@/lib/api/types";
 
 type SecurityKey = keyof SecuritySettingsDto;
 
+type SecurityToggleProps = {
+  settings: SecuritySettingsDto;
+  saving: SecurityKey | null;
+  settingKey: SecurityKey;
+  title: string;
+  description: string;
+  icon: typeof ShieldCheck;
+  onToggle: (key: SecurityKey) => void;
+};
+
+function SecurityToggle({
+  settings,
+  saving,
+  settingKey,
+  title,
+  description,
+  icon: Icon,
+  onToggle,
+}: SecurityToggleProps) {
+  const enabled = settings[settingKey];
+
+  return (
+    <div className="flex items-center gap-4 border-b border-theme p-5 last:border-b-0">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500">
+        <Icon className="h-5 w-5" />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        <p className="mt-1 text-xs leading-5 text-muted">{description}</p>
+      </div>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        aria-label={title}
+        disabled={saving !== null}
+        onClick={() => onToggle(settingKey)}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+          enabled ? "bg-purple-600" : "bg-surface-elevated border border-theme"
+        } disabled:cursor-not-allowed disabled:opacity-50`}
+      >
+        <span
+          className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${
+            enabled ? "left-6" : "left-1"
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
 export default function SecuritySettingsPage() {
   const [settings, setSettings] = useState<SecuritySettingsDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,57 +144,6 @@ export default function SecuritySettingsPage() {
     }
   }
 
-  function SecurityToggle({
-    settingKey,
-    title,
-    description,
-    icon: Icon,
-  }: {
-    settingKey: SecurityKey;
-    title: string;
-    description: string;
-    icon: typeof ShieldCheck;
-  }) {
-    if (!settings) return null;
-
-    const enabled = settings[settingKey];
-
-    return (
-      <div className="flex items-center gap-4 border-b border-theme p-5 last:border-b-0">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500">
-          <Icon className="h-5 w-5" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-foreground">
-            {title}
-          </h3>
-          <p className="mt-1 text-xs leading-5 text-muted">
-            {description}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          aria-label={title}
-          disabled={saving !== null}
-          onClick={() => handleToggle(settingKey)}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-            enabled ? "bg-purple-600" : "bg-surface-elevated border border-theme"
-          } disabled:cursor-not-allowed disabled:opacity-50`}
-        >
-          <span
-            className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${
-              enabled ? "left-6" : "left-1"
-            }`}
-          />
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto max-w-3xl pb-10">
       <Link
@@ -191,6 +193,9 @@ export default function SecuritySettingsPage() {
 
             <div className="overflow-hidden rounded-2xl border border-theme bg-surface">
               <SecurityToggle
+                settings={settings}
+                saving={saving}
+                onToggle={handleToggle}
                 settingKey="two_factor_enabled"
                 title="Two-factor authentication"
                 description="Save your preference for an additional verification step when signing in."
@@ -227,6 +232,9 @@ export default function SecuritySettingsPage() {
 
             <div className="overflow-hidden rounded-2xl border border-theme bg-surface">
               <SecurityToggle
+                settings={settings}
+                saving={saving}
+                onToggle={handleToggle}
                 settingKey="login_alerts"
                 title="New login alerts"
                 description="Receive an email when a new login is detected from an IP address."

@@ -13,6 +13,7 @@
  *   - Block: one-way, prevents all interaction in both directions.
  */
 import { apiClient, withMultipart } from './client';
+import { ApiError } from './errors';
 import type {
   AvatarHistoryItem, BlockItem, CompanionItem, DeactivatePayload,
   MeDto, Paginated, PublicUserDto, SessionItem, StandWithItem,
@@ -29,6 +30,8 @@ import type {
  */
 let cachedMe: MeDto | null = null;
 let meRequest: Promise<MeDto> | null = null;
+let meThrottleUntil = 0;
+let meThrottleError: ApiError | null = null;
 
 /**
  * GET /api/accounts/me/
@@ -49,6 +52,15 @@ export async function getMe(): Promise<MeDto> {
  * - Caches successful responses.
  */
 export async function getCachedMe(): Promise<MeDto> {
+  if (meThrottleError && Date.now() < meThrottleUntil) {
+    throw meThrottleError;
+  }
+
+  if (meThrottleUntil && Date.now() >= meThrottleUntil) {
+    meThrottleUntil = 0;
+    meThrottleError = null;
+  }
+
   if (cachedMe) {
     return cachedMe;
   }
@@ -58,6 +70,16 @@ export async function getCachedMe(): Promise<MeDto> {
       .then((user) => {
         cachedMe = user;
         return user;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.isRateLimited) {
+          const retrySeconds = error.message.match(/available in (\d+) seconds?/i);
+          if (retrySeconds) {
+            meThrottleUntil = Date.now() + Number(retrySeconds[1]) * 1000;
+            meThrottleError = error;
+          }
+        }
+        throw error;
       })
       .finally(() => {
         meRequest = null;
@@ -75,6 +97,8 @@ export async function getCachedMe(): Promise<MeDto> {
 export function clearCachedMe(): void {
   cachedMe = null;
   meRequest = null;
+  meThrottleUntil = 0;
+  meThrottleError = null;
 }
 
 /**

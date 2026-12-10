@@ -9,11 +9,11 @@ import {
   Users,
   MessageCircle,
   Compass,
-  BadgeCheck,
   Clock,
   X,
   Trash2,
 } from "lucide-react";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 import {
   searchEverything,
@@ -42,6 +42,8 @@ export default function ExplorePanel() {
         const parsed: unknown = JSON.parse(savedHistory);
 
         if (Array.isArray(parsed)) {
+          // Restore persisted search history after reading browser storage.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setSearchHistory(
             parsed.filter(
               (item): item is string =>
@@ -99,6 +101,8 @@ export default function ExplorePanel() {
     const trimmedQuery = query.trim();
 
     if (trimmedQuery.length < 2) {
+      // Clear stale search results when the query is no longer searchable.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setResults(null);
       setError("");
       setIsLoading(false);
@@ -333,7 +337,7 @@ export default function ExplorePanel() {
             <div className="py-8 text-center">
               <Search size={24} className="mx-auto text-muted" />
               <p className="mt-3 text-sm text-muted">
-                No results for "{query}".
+                No results for &quot;{query}&quot;.
               </p>
             </div>
           ) : (
@@ -366,10 +370,7 @@ export default function ExplorePanel() {
                           {user.display_name || user.username}
                         </p>
                         {user.is_verified_admin && (
-                          <BadgeCheck
-                            size={14}
-                            className="shrink-0 text-purple-500"
-                          />
+                          <VerifiedAdminBadge size={14} />
                         )}
                       </div>
                       <p className="truncate text-xs text-muted">
@@ -391,8 +392,27 @@ export default function ExplorePanel() {
                       <span className="text-xs font-medium capitalize text-purple-500">
                         {post.category.replace("_", " ")}
                       </span>
-                      <span className="text-[10px] text-muted">
-                        {post.author_info.display}
+                      <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] text-muted">
+                        {post.author_info.type !== "anonymous" && (
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-[10px] font-semibold text-purple-500">
+                            {post.author_info.avatar_url ? (
+                              <img src={post.author_info.avatar_url} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              post.author_info.display.charAt(0).toUpperCase()
+                            )}
+                          </span>
+                        )}
+                        <span className="min-w-0">
+                          <span className="inline-flex max-w-full items-center gap-1">
+                            <span className="truncate">
+                              {post.author_info.type === "anonymous" ? "Anonymous" : post.author_info.display}
+                            </span>
+                            {post.author_info.type !== "anonymous" && post.author_info.is_admin && <VerifiedAdminBadge size={14} />}
+                          </span>
+                          {post.author_info.type !== "anonymous" && post.author_info.username && (
+                            <span className="block truncate">@{post.author_info.username.replace(/^@/, "")}</span>
+                          )}
+                        </span>
                       </span>
                     </div>
 

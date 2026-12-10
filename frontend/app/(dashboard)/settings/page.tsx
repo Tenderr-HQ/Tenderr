@@ -14,12 +14,12 @@ import {
   Database,
   LifeBuoy,
   ChevronRight,
-  BadgeCheck,
   Pencil,
 } from "lucide-react";
 
-import { getMe } from "@/lib/api/accounts";
+import { getCachedMe } from "@/lib/api/accounts";
 import type { MeDto } from "@/lib/api/types";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 type SettingsItem = {
   title: string;
@@ -148,7 +148,7 @@ export default function SettingsPage() {
 
     async function loadUser() {
       try {
-        const profile = await getMe();
+        const profile = await getCachedMe();
 
         if (mounted) {
           setUser(profile);
@@ -218,10 +218,7 @@ export default function SettingsPage() {
             </h2>
 
             {user?.is_verified_admin && (
-              <BadgeCheck
-                className="h-4 w-4 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
-                fill="currentColor"
-              />
+              <VerifiedAdminBadge size={16} />
             )}
           </div>
 

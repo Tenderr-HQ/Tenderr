@@ -20,6 +20,8 @@ export function useUnreadNotifications() {
   }, []);
 
   useEffect(() => {
+    // Initial refresh starts an async request; state updates after it resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshUnreadCount();
 
     const interval = window.setInterval(() => {

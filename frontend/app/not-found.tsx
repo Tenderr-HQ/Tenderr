@@ -14,7 +14,7 @@ export default function AuthNotFound() {
         </h2>
 
         <p className="text-gray-400 mt-2">
-          Sorry, we couldn't find this page.
+          Sorry, we couldn&apos;t find this page.
         </p>
 
         <Link
