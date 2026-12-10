@@ -3,8 +3,6 @@ import { Resend } from "resend";
 
 import VerifyEmail, { type VerifyEmailProps } from "@/emails/verify-email";
 
-export const runtime = "nodejs";
-
 const MAX_REQUEST_BYTES = 16 * 1024;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
