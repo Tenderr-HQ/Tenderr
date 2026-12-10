@@ -16,6 +16,7 @@ import {
   Reply,
   ChevronDown,
   ChevronUp,
+  VenetianMask,
 } from "lucide-react";
 
 import {
@@ -24,9 +25,12 @@ import {
   getComments,
   getCommentReplies,
   createComment,
+  deletePost,
+  toggleSavePost,
 } from "@/lib/api/posts";
 import { getCachedMe } from "@/lib/api/accounts";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
+import PostCardTools from "@/components/posts/PostCardTools";
 
 import type {
   ReactionType,
@@ -52,11 +56,13 @@ export type PostCardData = {
   avatar?: string;
   anonymous: boolean;
   verified?: boolean;
+  isMine?: boolean;
   category: string;
   intent: PostIntent;
   allowComments: boolean;
   content: string;
   time: string;
+  createdAt?: string;
   likes: number;
   comments: number;
   saved?: boolean;
@@ -67,12 +73,16 @@ type PostCardProps = {
   post: PostCardData;
   showCategory?: boolean;
   showAuthorLink?: boolean;
+  onArchived?: () => void;
+  onSavedChange?: (saved: boolean) => void;
 };
 
 export default function PostCard({
   post,
   showCategory = true,
   showAuthorLink = true,
+  onArchived,
+  onSavedChange,
 }: PostCardProps) {
   const [reactionCounts, setReactionCounts] = useState({
     love: post.reactions?.love ?? 0,
@@ -87,6 +97,9 @@ export default function PostCard({
   const [reactionPanelOpen, setReactionPanelOpen] = useState(false);
 
   const [saved, setSaved] = useState(post.saved ?? false);
+  const [saveLoading, setSaveLoading] = useState(false);
+  const [isArchived, setIsArchived] = useState(false);
+  const [postActionError, setPostActionError] = useState("");
   const [shareNotice, setShareNotice] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [isClamped, setIsClamped] = useState(false);
@@ -114,7 +127,6 @@ export default function PostCard({
   // Private letter state
   const [letterOpen, setLetterOpen] = useState(false);
   const [letterContent, setLetterContent] = useState("");
-  const [letterAnonymous, setLetterAnonymous] = useState(true);
   const [letterSubmitting, setLetterSubmitting] = useState(false);
   const [letterSent, setLetterSent] = useState(false);
   const [letterError, setLetterError] = useState("");
@@ -364,7 +376,7 @@ export default function PostCard({
     try {
       await sendLetter(String(post.id), {
         content,
-        is_sender_anonymous: letterAnonymous,
+        is_sender_anonymous: true,
       });
 
       setLetterSent(true);
@@ -398,6 +410,32 @@ export default function PostCard({
     } catch {
       // Sharing was cancelled or failed.
     }
+  };
+
+  const handleToggleSaved = async () => {
+    if (saveLoading) return;
+
+    const previousSaved = saved;
+    setSaved(!previousSaved);
+    setSaveLoading(true);
+    setPostActionError("");
+
+    try {
+      const result = await toggleSavePost(String(post.id));
+      setSaved(result.saved);
+      onSavedChange?.(result.saved);
+    } catch {
+      setSaved(previousSaved);
+      setPostActionError("Unable to update your saved posts. Please try again.");
+    } finally {
+      setSaveLoading(false);
+    }
+  };
+
+  const handleArchive = async () => {
+    await deletePost(String(post.id));
+    setIsArchived(true);
+    onArchived?.();
   };
 
   // Add, replace or remove a reaction.
@@ -445,6 +483,14 @@ export default function PostCard({
 
   const showVerifiedBadge =
     !post.anonymous && post.verified === true;
+
+  if (isArchived) {
+    return (
+      <div role="status" className="rounded-2xl border border-theme bg-surface px-4 py-5 text-sm text-muted">
+        Post archived.
+      </div>
+    );
+  }
 
   const intentLabels: Record<PostIntent, string> = {
     vent: "Just venting",
@@ -830,10 +876,10 @@ export default function PostCard({
   };
 
   return (
-    <article className="rounded-2xl border border-theme bg-surface p-3 shadow-sm transition-all duration-200 hover:border-purple-500/40 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6">
+    <article className="overflow-visible rounded-2xl border border-theme bg-surface p-4 shadow-sm transition-all duration-200 hover:border-purple-500/35 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6">
 
       {/* Author information */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-2.5 sm:gap-4">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
 
           {/* Author avatar */}
@@ -841,7 +887,7 @@ export default function PostCard({
             <Link
               href={profileUrl!}
               aria-label={`View ${post.author}'s profile`}
-              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white transition-opacity hover:opacity-80 focus-visible:outline-none sm:h-11 sm:w-11 sm:text-base"
+              className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-sm font-semibold text-white ring-2 ring-purple-500/15 transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-12 sm:w-12 sm:text-base"
             >
               {post.avatar ? (
                 <img
@@ -854,13 +900,9 @@ export default function PostCard({
               )}
             </Link>
           ) : (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-sm font-semibold text-white sm:h-11 sm:w-11 sm:text-base">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 sm:h-12 sm:w-12 sm:text-base ${post.anonymous ? "bg-purple-500/10 text-purple-500 ring-purple-500/10" : "bg-gradient-to-br from-purple-500 to-indigo-600 ring-purple-500/15"}`}>
               {post.anonymous ? (
-                <img
-                  src="/anonymous-avatar.png"
-                  alt="Anonymous avatar"
-                  className="h-full w-full rounded-full object-cover"
-                />
+                <VenetianMask className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               ) : post.avatar ? (
                 <img
                   src={post.avatar}
@@ -894,14 +936,20 @@ export default function PostCard({
               )}
             </div>
 
+            {!post.anonymous && post.username && (
+              <p className="mt-0.5 truncate text-[11px] text-muted sm:text-xs">
+                @{post.username.replace(/^@/, "")}
+              </p>
+            )}
+
             <p className="mt-0.5 text-[11px] text-muted sm:text-xs">
               {post.time}
             </p>
           </div>
         </div>
 
-        {/* Category and post intent */}
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="flex shrink-0 items-start gap-1">
+          <div className="hidden flex-wrap items-center justify-end gap-1.5 sm:flex">
           {showCategory && (
             <Link
               href={`/category/${post.category
@@ -915,7 +963,31 @@ export default function PostCard({
           <span className="max-w-40 truncate rounded-full bg-surface-elevated px-2.5 py-1 text-[10px] font-medium text-muted sm:max-w-none sm:px-3 sm:py-1.5 sm:text-xs">
             {intentLabels[post.intent]}
           </span>
+          </div>
+          <PostCardTools
+            postId={String(post.id)}
+            isAnonymous={post.anonymous}
+            category={post.category}
+            createdAt={post.createdAt}
+            commentsEnabled={post.allowComments}
+            canArchive={post.isMine === true}
+            onArchive={post.isMine ? handleArchive : undefined}
+          />
         </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:hidden">
+        {showCategory && (
+          <Link
+            href={`/category/${post.category.toLowerCase().replace(/\s+/g, "-")}`}
+            className="rounded-full bg-purple-500/10 px-2.5 py-1 text-[10px] font-medium text-purple-500 ring-1 ring-inset ring-purple-500/20"
+          >
+            {post.category}
+          </Link>
+        )}
+        <span className="rounded-full bg-surface-elevated px-2.5 py-1 text-[10px] font-medium text-muted">
+          {intentLabels[post.intent]}
+        </span>
       </div>
 
       {/* Post content */}
@@ -1091,10 +1163,11 @@ export default function PostCard({
 
           <button
             type="button"
-            onClick={() => setSaved(!saved)}
+            onClick={() => void handleToggleSaved()}
+            disabled={saveLoading}
             aria-label={saved ? "Remove saved post" : "Save post"}
             aria-pressed={saved}
-            className={`flex h-8 w-8 items-center justify-center rounded-full outline-none transition-all duration-150 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:h-9 sm:w-9 ${
+            className={`flex h-8 w-8 items-center justify-center rounded-full outline-none transition-all duration-150 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 disabled:cursor-wait disabled:opacity-50 sm:h-9 sm:w-9 ${
               saved
                 ? "bg-purple-500/10 text-purple-500"
                 : "text-muted hover:bg-purple-500/10 hover:text-purple-500"
@@ -1107,6 +1180,12 @@ export default function PostCard({
           </button>
         </div>
       </div>
+
+      {postActionError && (
+        <p role="alert" className="mt-3 text-right text-xs text-red-500">
+          {postActionError}
+        </p>
+      )}
 
       {/* Share confirmation */}
       {shareNotice && (
@@ -1260,17 +1339,14 @@ export default function PostCard({
                   <span>{letterContent.length}/500</span>
                 </div>
 
-                <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl bg-background p-3">
-                  <input
-                    type="checkbox"
-                    checked={letterAnonymous}
-                    onChange={(event) => setLetterAnonymous(event.target.checked)}
-                    className="h-4 w-4 accent-purple-600"
-                  />
-                  <span className="text-sm text-foreground">
-                    Send anonymously
-                  </span>
-                </label>
+                <div className="mt-4 flex items-center gap-3 rounded-xl border border-purple-500/15 bg-purple-500/5 p-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-purple-500">
+                    <VenetianMask className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted">
+                    Your letter will be sent anonymously. Your identity won&apos;t be shared with the recipient.
+                  </p>
+                </div>
 
                 {letterError && (
                   <p className="mt-3 text-xs leading-relaxed text-red-500">

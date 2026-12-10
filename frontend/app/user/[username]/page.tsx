@@ -139,6 +139,8 @@ function mapPostToCard(post: PostDto): PostCardData {
     content: post.content,
 
     time: formatRelativeTime(post.created_at),
+    createdAt: post.created_at,
+    isMine: post.is_mine,
 
     likes: post.reactions.love,
 

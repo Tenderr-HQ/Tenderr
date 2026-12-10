@@ -10,9 +10,11 @@ import {
   getPost,
   toggleReaction,
   toggleSavePost,
+  deletePost,
 } from "@/lib/api/posts";
 import type { CommentDto, PostDto } from "@/lib/api/types";
 import AuthorChip from "@/components/identity/author-chip";
+import PostCardTools from "@/components/posts/PostCardTools";
 
 function formatDate(date: string) {
   const value = new Date(date);
@@ -225,9 +227,23 @@ export default function PostDetailsPage() {
             <p className="mt-1 pl-11 text-xs text-muted">{formatDate(post.created_at)}</p>
           </div>
 
-          <span className="rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-400">
-            {categoryLabels[post.category] || post.category}
-          </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="hidden rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-400 sm:inline-flex">
+              {categoryLabels[post.category] || post.category}
+            </span>
+            <PostCardTools
+              postId={post.id}
+              isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
+              category={categoryLabels[post.category] || post.category}
+              createdAt={post.created_at}
+              commentsEnabled={post.allow_comments}
+              canArchive={post.is_mine}
+              onArchive={post.is_mine ? async () => {
+                await deletePost(post.id);
+                router.replace("/home");
+              } : undefined}
+            />
+          </div>
         </div>
 
         <p className="mt-6 whitespace-pre-wrap text-sm leading-8 text-foreground sm:text-base">

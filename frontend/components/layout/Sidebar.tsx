@@ -16,6 +16,7 @@ import {
   type LucideIcon,
   Settings,
   Bell,
+  Mail,
   UserRound,
   LogOut,
   UserPlus,
@@ -53,6 +54,7 @@ const navigation: NavItem[] = [
 const personal: NavItem[] = [
   { label: "My Posts", href: "/my-posts", icon: FileText },
   { label: "Saved Posts", href: "/saved", icon: Bookmark },
+  { label: "Letters", href: "/letters", icon: Mail },
   { label: "Notifications", href: "/notifications", icon: Bell },
   { label: "Settings", href: "/settings", icon: Settings },
 ];

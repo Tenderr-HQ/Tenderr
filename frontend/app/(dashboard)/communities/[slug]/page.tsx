@@ -29,6 +29,7 @@ import { apiClient } from "@/lib/api/client";
 
 import CommunityPostComposer from "@/components/communities/community-post-composer";
 import AuthorChip from "@/components/identity/author-chip";
+import PostCardTools from "@/components/posts/PostCardTools";
 
 import type {
   CommunityDetailDto,
@@ -160,6 +161,7 @@ function CommunityDetailContent() {
     } catch (err) {
       console.error("Community post archive error:", err);
       setPostActionError(err instanceof Error ? err.message : "Unable to archive this post.");
+      throw err;
     } finally {
       setDeletingPostId(null);
     }
@@ -486,10 +488,11 @@ function CommunityDetailContent() {
           {posts.map((post) => (
             <article
               key={post.id}
-              className="overflow-hidden rounded-2xl border border-theme bg-surface p-5 sm:p-6"
+              id={`post-${post.id}`}
+              className="overflow-visible rounded-2xl border border-theme bg-surface p-4 shadow-sm transition-all duration-200 hover:border-purple-500/35 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6"
             >
               {/* Author */}
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <AuthorChip
                     author={post.author_info}
@@ -500,12 +503,25 @@ function CommunityDetailContent() {
                   </p>
                 </div>
 
-                {post.is_pinned && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-500">
-                    <Pin size={13} />
-                    Pinned
-                  </span>
-                )}
+                <div className="flex shrink-0 items-center gap-1">
+                  {post.is_pinned && (
+                    <span className="hidden items-center gap-1 rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-500 sm:inline-flex">
+                      <Pin size={13} />
+                      Pinned
+                    </span>
+                  )}
+                  <PostCardTools
+                    postId={post.id}
+                    postHref={`/communities/${slug}#post-${post.id}`}
+                    isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
+                    category={post.is_admin_post ? "Admin post" : undefined}
+                    community={community?.name}
+                    createdAt={post.created_at}
+                    commentsEnabled={!post.comments_disabled}
+                    canArchive={canDeletePost(post)}
+                    onArchive={() => handleDeletePost(post)}
+                  />
+                </div>
               </div>
 
               {/* Post text */}
@@ -526,7 +542,7 @@ function CommunityDetailContent() {
                     src={post.media_url}
                     alt={post.title}
                     loading="lazy"
-                    className="max-h-[500px] w-full object-cover"
+                    className="max-h-[70vh] w-full bg-background object-contain"
                   />
                 </div>
               )}
@@ -538,7 +554,7 @@ function CommunityDetailContent() {
                     src={post.media_url}
                     controls
                     preload="metadata"
-                    className="max-h-[500px] w-full"
+                    className="max-h-[70vh] w-full"
                   />
                 </div>
               )}
@@ -573,17 +589,6 @@ function CommunityDetailContent() {
                   <span>Comments disabled</span>
                 )}
 
-                {canDeletePost(post) && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDeletePost(post)}
-                    disabled={deletingPostId === post.id}
-                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
-                  >
-                    {deletingPostId === post.id && <Loader2 size={13} className="animate-spin" />}
-                    Archive post
-                  </button>
-                )}
               </div>
             </article>
           ))}

@@ -6,6 +6,7 @@ import { AlertCircle, Inbox } from "lucide-react";
 import PostCard, {
   type PostCardData,
 } from "@/components/posts/PostCard";
+import { mapPostToCardData } from "@/components/posts/post-card-utils";
 
 import {
   getFeed,
@@ -15,13 +16,6 @@ import {
 } from "@/lib/api/posts";
 
 import type { PostDto } from "@/lib/api/types";
-
-const categoryLabels: Record<string, string> = {
-  love: "Love",
-  life: "Life",
-  mental_health: "Mental Health",
-  family: "Family",
-};
 
 export default function HomePage() {
   const [posts, setPosts] = useState<PostCardData[]>([]);
@@ -46,59 +40,7 @@ export default function HomePage() {
 
         const feedPosts: PostDto[] = response.results ?? [];
 
-        console.log(`Posts received for ${activeTab}:`, feedPosts);
-
-        const formattedPosts: PostCardData[] = feedPosts.map(
-          (post) => {
-            const anonymous =
-              post.is_anonymous ||
-              post.author_info.type === "anonymous";
-
-            return {
-              id: post.id,
-
-              author: anonymous
-                ? "Anonymous"
-                : post.author_info.display,
-
-              username: anonymous
-                ? undefined
-                : post.author_info.username ?? undefined,
-
-              avatar: anonymous
-                ? undefined
-                : post.author_info.avatar_url ?? undefined,
-
-              anonymous,
-
-              // Verification badge
-              verified:
-                !anonymous &&
-                post.author_info.is_admin === true,
-
-              category:
-                categoryLabels[post.category] ?? post.category,
-
-              content: post.content,
-
-              time: new Date(post.created_at).toLocaleString(),
-
-              likes:
-                post.reactions.love + post.reactions.me_too,
-
-              comments: post.comments_count ?? 0,
-
-              saved: post.is_saved,
-
-              // Post information
-              intent: post.intent,
-              allowComments: post.allow_comments,
-
-              // Reaction information
-              reactions: post.reactions,
-            };
-          }
-        );
+        const formattedPosts: PostCardData[] = feedPosts.map(mapPostToCardData);
 
         setPosts(formattedPosts);
       } catch (err) {
