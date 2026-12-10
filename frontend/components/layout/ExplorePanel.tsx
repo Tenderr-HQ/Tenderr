@@ -347,7 +347,7 @@ export default function ExplorePanel() {
                 results.users.results.map((user) => (
                   <Link
                     key={user.id}
-                    href={`/profile/${encodeURIComponent(user.username)}`}
+                    href={`/user/${encodeURIComponent(user.username)}`}
                     className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-surface-elevated"
                   >
                     {user.avatar_url ? (

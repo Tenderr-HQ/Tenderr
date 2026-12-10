@@ -1127,7 +1127,7 @@ export default function PostCard({
           </div>
 
           {/* Comments button: only available when comments are enabled */}
-          {post.allowComments && !isOwnPost && (
+          {post.allowComments && (
             <button
               type="button"
               onClick={handleOpenComments}
@@ -1139,7 +1139,7 @@ export default function PostCard({
               {commentsCount} comments
             </button>
           )}
-          {post.allowComments && (
+          {post.allowComments && !isOwnPost && (
             <button
               type="button"
               onClick={() => {
@@ -1279,7 +1279,7 @@ export default function PostCard({
       )}
 
       {/* Send Letter modal */}
-      {letterOpen && (
+      {letterOpen && !isOwnPost && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
           <button
             type="button"

@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 import {
   Lock,
@@ -11,7 +11,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 
-import { getPublicProfile } from "@/lib/api/accounts";
+import { getCachedMe, getPublicProfile } from "@/lib/api/accounts";
 import { getUserPosts } from "@/lib/api/posts";
 
 import PostCard from "@/components/posts/PostCard";
@@ -163,6 +163,7 @@ function mapPostToCard(post: PostDto): PostCardData {
 
 export default function PublicProfilePage() {
   const params = useParams<{ username: string }>();
+  const router = useRouter();
 
   const username = decodeURIComponent(
     params.username || ""
@@ -174,7 +175,6 @@ export default function PublicProfilePage() {
 
   const [posts, setPosts] = useState<PostDto[]>([]);
 
-  const [postCount, setPostCount] = useState(0);
 
   const [activeTab, setActiveTab] =
     useState<ProfileTab>("posts");
@@ -207,6 +207,18 @@ export default function PublicProfilePage() {
         setPostsLoading(true);
         setError("");
 
+        // Feed author links can use this legacy route. Send the account
+        // owner to the normal profile page instead of the follow view.
+        try {
+          const me = await getCachedMe();
+          if (me.username?.toLowerCase() === username.toLowerCase()) {
+            router.replace("/profile");
+            return;
+          }
+        } catch {
+          // Keep this public route usable for signed-out visitors.
+        }
+
         // Fetch public profile.
         const profile = await getPublicProfile(username);
 
@@ -217,7 +229,6 @@ export default function PublicProfilePage() {
         // Do not request or display posts for private profiles.
         if (profile.is_private) {
           setPosts([]);
-          setPostCount(0);
           return;
         }
 
@@ -237,12 +248,6 @@ export default function PublicProfilePage() {
         );
 
         setPosts(publicPosts);
-
-        setPostCount(
-          publicPosts.length === postsResponse.results.length
-            ? postsResponse.count
-            : publicPosts.length
-        );
       } catch (err) {
         console.error(
           "Unable to load public profile:",
@@ -267,7 +272,7 @@ export default function PublicProfilePage() {
     return () => {
       active = false;
     };
-  }, [username]);
+  }, [username, router]);
 
   // =====================================================
   // PROFILE DISPLAY DATA
@@ -418,22 +423,6 @@ export default function PublicProfilePage() {
                 This account is private.
               </div>
             )}
-
-          </div>
-
-          {/* Profile statistics */}
-
-          <div className="mt-7 flex gap-10 border-t border-[#2b2038] pt-6">
-
-            <div>
-              <p className="text-lg font-bold text-white">
-                {postCount}
-              </p>
-
-              <p className="mt-1 text-xs text-gray-500">
-                Posts
-              </p>
-            </div>
 
           </div>
 

@@ -87,7 +87,7 @@ export default function AuthorChip({
   ) {
     return (
       <Link
-        href={`/profile/${encodeURIComponent(author.username)}`}
+        href={`/user/${encodeURIComponent(author.username)}`}
         className={`inline-flex min-w-0 items-center gap-2 transition hover:opacity-80 ${className}`}
       >
         {identity}
