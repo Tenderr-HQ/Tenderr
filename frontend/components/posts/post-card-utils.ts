@@ -29,7 +29,7 @@ export function mapPostToCardData(post: PostDto): PostCardData {
         : undefined,
     avatar: anonymous ? undefined : author.avatar_url ?? undefined,
     anonymous,
-    verified: !anonymous && author.is_admin === true,
+    verified: !anonymous && author.is_verified_admin === true,
     isMine: post.is_mine,
     category: categoryLabels[post.category] ?? post.category.replaceAll("_", " "),
     intent: post.intent,

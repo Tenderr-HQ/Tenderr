@@ -393,6 +393,8 @@ export default function ExplorePanel() {
                       </span>
                       <PostCardTools
                         postId={post.id}
+                        authorUsername={post.author_info.type === "public" && !post.is_mine ? post.author_info.username ?? undefined : undefined}
+                        isOwnPost={post.is_mine}
                         isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
                         category={post.category.replace("_", " ")}
                         createdAt={post.created_at}
@@ -413,25 +415,22 @@ export default function ExplorePanel() {
                     </div>
                     <Link href={`/post/${post.id}`} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-purple-500">
                       <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] text-muted">
-                        {post.author_info.type !== "anonymous" && (
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-[10px] font-semibold text-purple-500">
-                            {post.author_info.avatar_url ? (
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-[10px] font-semibold text-purple-500">
+                            {post.author_info.type === "anonymous" ? (
+                              <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full object-cover" />
+                            ) : post.author_info.avatar_url ? (
                               <img src={post.author_info.avatar_url} alt="" className="h-full w-full object-cover" />
                             ) : (
                               post.author_info.display.charAt(0).toUpperCase()
                             )}
-                          </span>
-                        )}
+                        </span>
                         <span className="min-w-0">
                           <span className="inline-flex max-w-full items-center gap-1">
                             <span className="truncate">
                               {post.author_info.type === "anonymous" ? "Anonymous" : post.author_info.display}
                             </span>
-                            {post.author_info.type !== "anonymous" && post.author_info.is_admin && <VerifiedAdminBadge size={14} />}
+                            {post.author_info.type !== "anonymous" && post.author_info.is_verified_admin && <VerifiedAdminBadge size={14} />}
                           </span>
-                          {post.author_info.type !== "anonymous" && post.author_info.username && (
-                            <span className="block truncate">@{post.author_info.username.replace(/^@/, "")}</span>
-                          )}
                         </span>
                       </span>
 

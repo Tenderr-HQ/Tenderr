@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Bookmark,
@@ -9,7 +10,6 @@ import {
   Heart,
   MessageCircle,
   Mail,
-  Share2,
   Send,
   X,
   Reply,
@@ -100,7 +100,6 @@ export default function PostCard({
   const [saveLoading, setSaveLoading] = useState(false);
   const [isArchived, setIsArchived] = useState(false);
   const [postActionError, setPostActionError] = useState("");
-  const [shareNotice, setShareNotice] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [isClamped, setIsClamped] = useState(false);
 
@@ -395,27 +394,6 @@ export default function PostCard({
     }
   };
 
-  // Share post.
-  const handleShare = async () => {
-    const url = `${window.location.origin}/post/${post.id}`;
-
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "Join this conversation on Ornder",
-          text: post.content.slice(0, 120),
-          url,
-        });
-      } else {
-        await navigator.clipboard.writeText(url);
-        setShareNotice(true);
-        window.setTimeout(() => setShareNotice(false), 2500);
-      }
-    } catch {
-      // Sharing was cancelled or failed.
-    }
-  };
-
   const handleToggleSaved = async () => {
     if (saveLoading) return;
 
@@ -491,7 +469,7 @@ export default function PostCard({
   if (isArchived) {
     return (
       <div role="status" className="rounded-2xl border border-theme bg-surface px-4 py-5 text-sm text-muted">
-        Post archived.
+        Post deleted.
       </div>
     );
   }
@@ -536,12 +514,12 @@ export default function PostCard({
                 <Link href={authorProfileUrl} className="truncate text-xs font-semibold text-foreground hover:text-purple-500">
                   {displayName}
                 </Link>
-                {author?.is_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
+                {author?.is_verified_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
               </div>
             ) : (
               <div className="mb-1 flex min-w-0 items-center gap-1">
                 <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
-                {author?.is_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
+                {author?.is_verified_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
               </div>
             )}
 
@@ -906,7 +884,11 @@ export default function PostCard({
           ) : (
             <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 sm:h-12 sm:w-12 sm:text-base ${post.anonymous ? "bg-purple-500/10 text-purple-500 ring-purple-500/10" : "bg-gradient-to-br from-purple-500 to-indigo-600 ring-purple-500/15"}`}>
               {post.anonymous ? (
-                <VenetianMask className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                <img
+                  src="/anonymous-avatar.png"
+                  alt="Anonymous avatar"
+                  className="h-full w-full object-cover"
+                />
               ) : post.avatar ? (
                 <img
                   src={post.avatar}
@@ -936,15 +918,9 @@ export default function PostCard({
               )}
 
               {showVerifiedBadge && (
-                <VerifiedAdminBadge />
+                <VerifiedAdminBadge size={16} />
               )}
             </div>
-
-            {!post.anonymous && post.username && (
-              <p className="mt-0.5 truncate text-[11px] text-muted sm:text-xs">
-                @{post.username.replace(/^@/, "")}
-              </p>
-            )}
 
             <p className="mt-0.5 text-[11px] text-muted sm:text-xs">
               {post.time}
@@ -953,25 +929,13 @@ export default function PostCard({
         </div>
 
         <div className="flex shrink-0 items-start gap-1">
-          <div className="hidden flex-wrap items-center justify-end gap-1.5 sm:flex">
-          {showCategory && (
-            <Link
-              href={`/category/${post.category
-                .toLowerCase()
-                .replace(/\s+/g, "-")}`}
-              className="rounded-full bg-purple-500/10 px-2.5 py-1 text-[10px] font-medium text-purple-500 ring-1 ring-inset ring-purple-500/20 outline-none transition-colors hover:bg-purple-500/20 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:px-3 sm:py-1.5 sm:text-xs"
-            >
-              {post.category}
-            </Link>
-          )}
-          <span className="max-w-40 truncate rounded-full bg-surface-elevated px-2.5 py-1 text-[10px] font-medium text-muted sm:max-w-none sm:px-3 sm:py-1.5 sm:text-xs">
-            {intentLabels[post.intent]}
-          </span>
-          </div>
           <PostCardTools
             postId={String(post.id)}
+            authorUsername={!isOwnPost && !post.anonymous ? post.username?.replace(/^@/, "") : undefined}
+            isOwnPost={isOwnPost}
             isAnonymous={post.anonymous}
             category={post.category}
+            intent={intentLabels[post.intent]}
             createdAt={post.createdAt}
             commentsEnabled={post.allowComments}
             canArchive={post.isMine === true}
@@ -1160,15 +1124,6 @@ export default function PostCard({
         <div className="flex items-center gap-0.5 sm:gap-1">
           <button
             type="button"
-            onClick={handleShare}
-            aria-label="Share post"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-muted outline-none transition-all duration-150 hover:bg-purple-500/10 hover:text-purple-500 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:h-9 sm:w-9"
-          >
-            <Share2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-          </button>
-
-          <button
-            type="button"
             onClick={() => void handleToggleSaved()}
             disabled={saveLoading}
             aria-label={saved ? "Remove saved post" : "Save post"}
@@ -1190,14 +1145,6 @@ export default function PostCard({
       {postActionError && (
         <p role="alert" className="mt-3 text-right text-xs text-red-500">
           {postActionError}
-        </p>
-      )}
-
-      {/* Share confirmation */}
-      {shareNotice && (
-        <p className="mt-3 flex items-center justify-end gap-1.5 text-xs font-medium text-green-500">
-          <Check size={14} />
-          Link copied to clipboard.
         </p>
       )}
 
@@ -1280,7 +1227,8 @@ export default function PostCard({
 
       {/* Send Letter modal */}
       {letterOpen && !isOwnPost && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
+        createPortal(
+        <div className="fixed inset-0 z-[70] flex h-screen min-h-screen items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4">
           <button
             type="button"
             aria-label="Close letter dialog"
@@ -1383,7 +1331,9 @@ export default function PostCard({
               </>
             )}
           </section>
-        </div>
+        </div>,
+        document.body
+        )
       )}
     </article>
   );

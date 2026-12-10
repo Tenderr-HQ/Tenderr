@@ -1,19 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
-  Check,
+  Ban,
+  Copy,
+  Flag,
   Info,
-  MoreHorizontal,
+  MoreVertical,
+  Share2,
   Trash2,
   X,
 } from "lucide-react";
+import { getPublicProfile, toggleBlock } from "@/lib/api/accounts";
+import { submitReport } from "@/lib/api/moderation";
+import type { ReportReason } from "@/lib/api/types";
 
 interface PostCardToolsProps {
   postId: string;
   postHref?: string;
+  authorUsername?: string;
+  isOwnPost?: boolean;
   isAnonymous: boolean;
   category?: string;
+  intent?: string;
   community?: string;
   createdAt?: string;
   commentsEnabled?: boolean;
@@ -25,54 +35,76 @@ interface PostCardToolsProps {
 export default function PostCardTools({
   postId,
   postHref,
-  isAnonymous,
+  authorUsername,
+  isOwnPost = false,
   category,
+  intent,
   community,
   createdAt,
-  commentsEnabled,
   canArchive = false,
   onArchive,
-  archiveLabel = "Archive post",
+  archiveLabel = "Delete post",
 }: PostCardToolsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [blocked, setBlocked] = useState<boolean | null>(null);
+  const [reportReason, setReportReason] = useState<ReportReason | "">("");
+  const [reportDetails, setReportDetails] = useState("");
   const [feedback, setFeedback] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen || !authorUsername || blocked !== null) return;
+
+    let active = true;
+    getPublicProfile(authorUsername)
+      .then((profile) => {
+        if (!active) return;
+        setBlocked(profile.blocked_by_me ?? false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setBlocked(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [menuOpen, authorUsername, blocked]);
+
+  useEffect(() => {
+    if (!menuOpen && !infoOpen) return;
 
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) {
         setMenuOpen(false);
+        setInfoOpen(false);
       }
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
     };
 
     document.addEventListener("pointerdown", closeOnOutsideClick);
-    document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
-      document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [menuOpen]);
+  }, [menuOpen, infoOpen]);
 
   useEffect(() => {
-    if (!infoOpen && !confirmOpen) return;
+    if (!infoOpen && !confirmOpen && !reportOpen) return;
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) {
         setInfoOpen(false);
         setConfirmOpen(false);
+        setReportOpen(false);
       }
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [infoOpen, confirmOpen, busy]);
+  }, [infoOpen, confirmOpen, reportOpen, busy]);
 
   async function copyPostLink() {
     try {
@@ -81,6 +113,59 @@ export default function PostCardTools({
       setFeedback("Link copied");
     } catch {
       setFeedback("Could not copy the link");
+    }
+  }
+
+  async function sharePost() {
+    const url = new URL(postHref ?? `/post/${postId}`, window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Join this conversation on Ornder", url });
+        setMenuOpen(false);
+      } else {
+        await navigator.clipboard.writeText(url);
+        setFeedback("Link copied");
+      }
+    } catch {
+      setFeedback("Could not share this post");
+    }
+  }
+
+  async function toggleAuthorBlock() {
+    if (!authorUsername || actionBusy) return;
+    setActionBusy(true);
+    setFeedback("");
+    try {
+      const result = await toggleBlock(authorUsername);
+      setBlocked(result.blocked);
+      setFeedback(result.blocked ? "User blocked" : "User unblocked");
+    } catch {
+      setFeedback("Unable to update block. Please try again.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function reportPost() {
+    if (!reportReason || actionBusy) return;
+    setActionBusy(true);
+    setFeedback("");
+    try {
+      await submitReport({
+        content_type: "post",
+        object_id: postId,
+        reason: reportReason,
+        details: reportDetails.trim(),
+      });
+      setReportOpen(false);
+      setReportReason("");
+      setReportDetails("");
+      setMenuOpen(true);
+      setFeedback("Post reported");
+    } catch {
+      setFeedback("Unable to submit report. It may already be reported.");
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -105,9 +190,14 @@ export default function PostCardTools({
       <div ref={menuRef} className="relative flex shrink-0 items-center gap-1">
         <button
           type="button"
-          onClick={() => setInfoOpen(true)}
+          onClick={() => {
+            setMenuOpen(false);
+            setInfoOpen((open) => !open);
+          }}
           aria-label="Post information"
           title="Post information"
+          aria-haspopup="dialog"
+          aria-expanded={infoOpen}
           className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-purple-500/10 hover:text-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
         >
           <Info className="h-[18px] w-[18px]" />
@@ -116,6 +206,7 @@ export default function PostCardTools({
           type="button"
           onClick={() => {
             setFeedback("");
+            setInfoOpen(false);
             setMenuOpen((open) => !open);
           }}
           aria-label="More post actions"
@@ -123,7 +214,7 @@ export default function PostCardTools({
           aria-expanded={menuOpen}
           className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-surface-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
         >
-          <MoreHorizontal className="h-5 w-5" />
+          <MoreVertical className="h-5 w-5" />
         </button>
 
         {menuOpen && (
@@ -132,15 +223,56 @@ export default function PostCardTools({
             aria-label="Post actions"
             className="absolute right-0 top-11 z-40 w-52 rounded-xl border border-theme bg-surface p-1.5 shadow-xl shadow-black/15 animate-in fade-in zoom-in-95 duration-150"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => void copyPostLink()}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
-            >
-              <Check className="h-4 w-4 text-muted" />
-              Copy post link
-            </button>
+            {authorUsername && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void toggleAuthorBlock()}
+                  disabled={actionBusy}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated disabled:opacity-50"
+                >
+                  <Ban className="h-4 w-4 text-muted" />
+                  {blocked ? "Unblock user" : "Block user"}
+                </button>
+              </>
+            )}
+            {!isOwnPost && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setReportOpen(true);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
+              >
+                <Flag className="h-4 w-4 text-muted" />
+                Report post
+              </button>
+            )}
+            {!isOwnPost && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void sharePost()}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
+                >
+                  <Share2 className="h-4 w-4 text-muted" />
+                  Share post
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void copyPostLink()}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
+                >
+                  <Copy className="h-4 w-4 text-muted" />
+                  Copy post link
+                </button>
+              </>
+            )}
             {canArchive && onArchive && (
               <button
                 type="button"
@@ -162,28 +294,16 @@ export default function PostCardTools({
             )}
           </div>
         )}
-      </div>
 
-      {infoOpen && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <button
-            type="button"
-            aria-label="Close post information"
-            onClick={() => setInfoOpen(false)}
-            className="absolute inset-0"
-          />
+        {infoOpen && (
           <section
             role="dialog"
-            aria-modal="true"
             aria-labelledby={`post-info-title-${postId}`}
-            className="relative z-10 w-full max-w-sm rounded-t-3xl border border-theme bg-surface p-5 shadow-2xl sm:rounded-2xl"
+            className="absolute right-0 top-11 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-theme bg-surface p-4 shadow-xl shadow-black/15 animate-in fade-in zoom-in-95 duration-150"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-purple-500">
-                  Post information
-                </p>
-                <h2 id={`post-info-title-${postId}`} className="mt-1 text-lg font-semibold text-foreground">
+                <h2 id={`post-info-title-${postId}`} className="text-sm font-semibold text-foreground">
                   About this post
                 </h2>
               </div>
@@ -196,31 +316,23 @@ export default function PostCardTools({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <dl className="mt-5 divide-y divide-theme rounded-xl border border-theme bg-background px-4">
-              <div className="flex items-start justify-between gap-4 py-3">
-                <dt className="text-sm text-muted">Identity</dt>
-                <dd className="text-right text-sm font-medium text-foreground">
-                  {isAnonymous ? "Anonymous" : "Public identity"}
-                </dd>
-              </div>
+            <dl className="mt-3 divide-y divide-theme rounded-xl border border-theme bg-background px-3">
               {category && (
                 <div className="flex items-start justify-between gap-4 py-3">
                   <dt className="text-sm text-muted">Topic</dt>
                   <dd className="text-right text-sm font-medium text-foreground">{category}</dd>
                 </div>
               )}
+              {intent && (
+                <div className="flex items-start justify-between gap-4 py-3">
+                  <dt className="text-sm text-muted">Intent</dt>
+                  <dd className="text-right text-sm font-medium text-foreground">{intent}</dd>
+                </div>
+              )}
               {community && (
                 <div className="flex items-start justify-between gap-4 py-3">
                   <dt className="text-sm text-muted">Community</dt>
                   <dd className="text-right text-sm font-medium text-foreground">{community}</dd>
-                </div>
-              )}
-              {typeof commentsEnabled === "boolean" && (
-                <div className="flex items-start justify-between gap-4 py-3">
-                  <dt className="text-sm text-muted">Comments</dt>
-                  <dd className="text-right text-sm font-medium text-foreground">
-                    {commentsEnabled ? "Enabled" : "Disabled"}
-                  </dd>
                 </div>
               )}
               {createdAt && (
@@ -232,14 +344,9 @@ export default function PostCardTools({
                 </div>
               )}
             </dl>
-            {isAnonymous && (
-              <p className="mt-4 text-xs leading-5 text-muted">
-                The author chose to post anonymously. Their identity is not shown in this information panel.
-              </p>
-            )}
           </section>
-        </div>
-      )}
+        )}
+      </div>
 
       {confirmOpen && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
@@ -256,10 +363,10 @@ export default function PostCardTools({
             className="relative z-10 w-full max-w-sm rounded-2xl border border-theme bg-surface p-5 shadow-2xl"
           >
             <h2 id={`post-archive-title-${postId}`} className="text-lg font-semibold text-foreground">
-              Archive this post?
+              Delete this post?
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted">
-              This post will be removed from the feed.
+                This post will be removed from the feed.
             </p>
             {feedback && <p role="alert" className="mt-3 text-sm text-red-500">{feedback}</p>}
             <div className="mt-5 flex justify-end gap-2">
@@ -277,11 +384,87 @@ export default function PostCardTools({
                 disabled={busy}
                 className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {busy ? "Archiving..." : archiveLabel}
+                {busy ? "Deleting..." : archiveLabel}
               </button>
             </div>
           </section>
         </div>
+      )}
+
+      {reportOpen && createPortal(
+        <div className="fixed inset-0 z-[90] flex h-screen min-h-screen items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
+          <button
+            type="button"
+            aria-label="Close report dialog"
+            onClick={() => setReportOpen(false)}
+            className="absolute inset-0"
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`post-report-title-${postId}`}
+            className="relative z-10 w-full max-w-sm rounded-2xl border border-theme bg-surface p-5 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id={`post-report-title-${postId}`} className="text-lg font-semibold text-foreground">
+                  Report post
+                </h2>
+                <p className="mt-1 text-sm text-muted">Choose the reason that best describes the issue.</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setReportOpen(false)}
+                className="rounded-full p-2 text-muted transition hover:bg-surface-elevated hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <select
+              value={reportReason}
+              onChange={(event) => setReportReason(event.target.value as ReportReason | "")}
+              className="mt-4 w-full rounded-xl border border-theme bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-purple-500"
+            >
+              <option value="">Select a reason</option>
+              <option value="harassment">Harassment or bullying</option>
+              <option value="hate">Hate speech</option>
+              <option value="self_harm">Self-harm or suicide risk</option>
+              <option value="violence">Violence or threats</option>
+              <option value="spam">Spam or scam</option>
+              <option value="misinformation">Misinformation</option>
+              <option value="other">Other</option>
+            </select>
+            <textarea
+              value={reportDetails}
+              onChange={(event) => setReportDetails(event.target.value.slice(0, 1000))}
+              maxLength={1000}
+              rows={3}
+              placeholder="Add details (optional)"
+              className="mt-3 w-full resize-none rounded-xl border border-theme bg-background p-3 text-sm text-foreground outline-none focus:border-purple-500"
+            />
+            {feedback && <p role="alert" className="mt-3 text-sm text-red-500">{feedback}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                disabled={actionBusy}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-muted transition hover:bg-surface-elevated disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void reportPost()}
+                disabled={!reportReason || actionBusy}
+                className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {actionBusy ? "Submitting..." : "Submit report"}
+              </button>
+            </div>
+          </section>
+        </div>,
+        document.body
       )}
     </>
   );

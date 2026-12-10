@@ -38,7 +38,7 @@ export interface AuthorInfo {
   clickable: boolean;
   username: string | null;
   avatar_url: string | null;
-  is_admin?: boolean;
+  is_verified_admin?: boolean;
 }
 
 /** Every authenticated API call returns the current user in this shape. */

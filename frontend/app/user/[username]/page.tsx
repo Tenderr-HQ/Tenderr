@@ -9,10 +9,13 @@ import {
   Lock,
   MessageCircle,
   ArrowLeft,
+  Heart,
+  Info,
 } from "lucide-react";
 
-import { getCachedMe, getPublicProfile } from "@/lib/api/accounts";
+import { getCachedMe, getPublicProfile, toggleStandWith } from "@/lib/api/accounts";
 import { getUserPosts } from "@/lib/api/posts";
+import { ApiError } from "@/lib/api/errors";
 
 import PostCard from "@/components/posts/PostCard";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
@@ -133,7 +136,7 @@ function mapPostToCard(post: PostDto): PostCardData {
 
     anonymous: isAnonymous,
 
-    verified: !isAnonymous && author.is_admin === true,
+    verified: !isAnonymous && author.is_verified_admin === true,
 
     category: formatCategory(post.category),
 
@@ -174,6 +177,9 @@ export default function PublicProfilePage() {
   const [user, setUser] = useState<PublicUserDto | null>(null);
 
   const [posts, setPosts] = useState<PostDto[]>([]);
+  const [standBusy, setStandBusy] = useState(false);
+  const [standNotice, setStandNotice] = useState("");
+  const [standInfoOpen, setStandInfoOpen] = useState(false);
 
 
   const [activeTab, setActiveTab] =
@@ -273,6 +279,37 @@ export default function PublicProfilePage() {
       active = false;
     };
   }, [username, router]);
+
+  async function handleToggleStandWith() {
+    if (!user || standBusy) return;
+
+    const wasStandingWith = user.standing_with ?? false;
+    const nextStandingWith = !wasStandingWith;
+    setUser((current) => current ? { ...current, standing_with: nextStandingWith } : current);
+    setStandNotice("");
+    setStandBusy(true);
+
+    try {
+      const result = await toggleStandWith(user.username);
+      setUser((current) => current ? { ...current, standing_with: result.standing_with } : current);
+      setStandNotice(
+        result.standing_with
+          ? `You're standing with ${displayName}.`
+          : `You've stopped standing with ${displayName}.`
+      );
+    } catch (error) {
+      setUser((current) => current ? { ...current, standing_with: wasStandingWith } : current);
+      setStandNotice(
+        error instanceof ApiError && error.status === 404
+          ? "User not found."
+          : error instanceof ApiError && error.status === 403
+            ? "This action isn't available."
+            : "Unable to update Stand with. Please try again."
+      );
+    } finally {
+      setStandBusy(false);
+    }
+  }
 
   // =====================================================
   // PROFILE DISPLAY DATA
@@ -410,6 +447,46 @@ export default function PublicProfilePage() {
             <p className="mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-gray-400">
               {user.bio || "This user hasn't added a bio yet."}
             </p>
+
+            {!user.is_private && !user.has_blocked_me && !user.blocked_by_me && (
+              <div className="mt-4">
+                <div className="relative flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStandInfoOpen((open) => !open)}
+                    aria-label="About Stand With"
+                    aria-expanded={standInfoOpen}
+                    className="rounded-full p-1.5 text-gray-400 transition hover:bg-purple-500/10 hover:text-purple-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                  >
+                    <Info size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleStandWith()}
+                    disabled={standBusy}
+                    aria-pressed={user.standing_with ?? false}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-60 ${
+                      user.standing_with
+                        ? "border-purple-600 bg-purple-600 text-white"
+                        : "border-purple-500/40 bg-purple-500/5 text-purple-300 hover:bg-purple-500/10"
+                    }`}
+                  >
+                    <Heart size={17} fill={user.standing_with ? "currentColor" : "none"} aria-hidden="true" />
+                    {user.standing_with ? "Standing with" : "Stand with"}
+                  </button>
+                  {standInfoOpen && (
+                    <p className="absolute left-0 top-full z-20 mt-2 w-64 rounded-xl border border-[#49345e] bg-[#1d1629] p-3 text-xs leading-5 text-gray-300 shadow-xl">
+                      Stand With is a private bookmark of care. Only you can see it; this person will not be notified.
+                    </p>
+                  )}
+                </div>
+                {standNotice && (
+                  <p role="status" className="mt-2 text-xs text-gray-400">
+                    {standNotice}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Private account notice */}
 

@@ -571,16 +571,10 @@ export default function ProfilePage() {
                               {authorName}
                             </span>
 
-                            {!isAnonymous && author.is_admin && (
-                              <VerifiedAdminBadge />
+                            {!isAnonymous && author.is_verified_admin && (
+                              <VerifiedAdminBadge size={16} />
                             )}
                           </div>
-
-                          {!isAnonymous && author.username && (
-                            <p className="truncate text-xs text-muted">
-                              @{author.username}
-                            </p>
-                          )}
 
                           <p className="mt-0.5 text-xs text-muted">
                             {formatPostDate(post.created_at)} ·{" "}
@@ -595,6 +589,8 @@ export default function ProfilePage() {
                         </span>
                         <PostCardTools
                           postId={post.id}
+                          authorUsername={post.author_info.type === "public" && !post.is_mine ? post.author_info.username ?? undefined : undefined}
+                          isOwnPost
                           isAnonymous={isAnonymous}
                           category={categoryLabels[post.category] || post.category}
                           createdAt={post.created_at}
