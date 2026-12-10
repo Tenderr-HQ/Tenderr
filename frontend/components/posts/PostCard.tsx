@@ -142,6 +142,10 @@ export default function PostCard({
 
   const canViewProfile =
     showAuthorLink && !post.anonymous && Boolean(profileUrl);
+  const isOwnPost = post.isMine === true || Boolean(
+    currentUser?.username &&
+    post.username?.replace(/^@/, "").toLowerCase() === currentUser.username.toLowerCase()
+  );
 
   // Fetch the authenticated user's real profile for normal comments.
   useEffect(() => {
@@ -366,7 +370,7 @@ export default function PostCard({
   const handleSendLetter = async () => {
     const content = letterContent.trim();
 
-    if (!content || content.length > 500 || letterSubmitting || letterSent) {
+    if (isOwnPost || !content || content.length > 500 || letterSubmitting || letterSent) {
       return;
     }
 
@@ -1026,10 +1030,12 @@ export default function PostCard({
               This post is a quiet space.
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Comments are turned off, but you can still send the author a private, supportive letter.
+              {isOwnPost
+                ? "Comments are turned off on this post."
+                : "Comments are turned off, but you can still send the author a private, supportive letter."}
             </p>
           </div>
-          <button
+          {!isOwnPost && <button
             type="button"
             onClick={() => {
               setLetterOpen(true);
@@ -1040,7 +1046,7 @@ export default function PostCard({
           >
             <Mail className="h-4 w-4" />
             Send a letter
-          </button>
+          </button>}
         </div>
       )}
 
@@ -1121,7 +1127,7 @@ export default function PostCard({
           </div>
 
           {/* Comments button: only available when comments are enabled */}
-          {post.allowComments && (
+          {post.allowComments && !isOwnPost && (
             <button
               type="button"
               onClick={handleOpenComments}
