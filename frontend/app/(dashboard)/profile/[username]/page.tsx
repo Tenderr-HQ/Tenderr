@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { LockKeyhole, MessageCircle } from "lucide-react";
 
-import { getPublicProfile } from "@/lib/api/accounts";
+import { getPublicProfile, respondToCompanion } from "@/lib/api/accounts";
 import { getFeed } from "@/lib/api/posts";
 
 import type { PublicUserDto, PostDto } from "@/lib/api/types";
@@ -73,6 +73,33 @@ export default function PublicProfilePage() {
   const [loading, setLoading] = useState(true);
   const [postsLoading, setPostsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [companionAction, setCompanionAction] = useState<"accept" | "decline" | null>(null);
+  const [companionError, setCompanionError] = useState("");
+
+  async function handleCompanionResponse(action: "accept" | "decline") {
+    const relationship = profile?.companion_status;
+    if (!relationship || relationship.status !== "pending" || relationship.initiated_by_me) {
+      return;
+    }
+
+    setCompanionAction(action);
+    setCompanionError("");
+
+    try {
+      await respondToCompanion(relationship.id, action);
+      setProfile((current) => current ? {
+        ...current,
+        companion_status: {
+          ...relationship,
+          status: action === "accept" ? "accepted" : "declined",
+        },
+      } : current);
+    } catch {
+      setCompanionError("We couldn't update this companion request. Please try again.");
+    } finally {
+      setCompanionAction(null);
+    }
+  }
 
   useEffect(() => {
     if (!username) return;
@@ -226,6 +253,41 @@ export default function PublicProfilePage() {
                   This user&apos;s profile activity is not available to you.
                 </p>
               </div>
+            </div>
+          )}
+
+          {!profile.is_private && profile.companion_status && (
+            <div className="mt-6 rounded-xl border border-theme bg-background p-4">
+              {profile.companion_status.status === "accepted" ? (
+                <p className="text-sm font-medium text-purple-500">You are companions</p>
+              ) : profile.companion_status.status === "pending" && profile.companion_status.initiated_by_me ? (
+                <p className="text-sm font-medium text-muted">Companion request sent</p>
+              ) : profile.companion_status.status === "pending" ? (
+                <div>
+                  <p className="text-sm font-medium text-foreground">This person sent you a companion request</p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => void handleCompanionResponse("accept")}
+                      disabled={companionAction !== null}
+                      className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {companionAction === "accept" ? "Accepting..." : "Accept Companion Request"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCompanionResponse("decline")}
+                      disabled={companionAction !== null}
+                      className="rounded-lg border border-theme px-4 py-2 text-sm font-semibold text-muted transition hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {companionAction === "decline" ? "Declining..." : "Decline"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted">Companion request declined</p>
+              )}
+              {companionError && <p role="alert" className="mt-2 text-sm text-red-500">{companionError}</p>}
             </div>
           )}
         </div>
