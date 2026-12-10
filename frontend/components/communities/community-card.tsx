@@ -3,7 +3,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Users, MessageCircle, Loader2 } from "lucide-react";
+import { Users, MessageCircle } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import { joinCommunity, leaveCommunity } from "@/lib/api/communities";
 import type { CommunityDto } from "@/lib/api/types";
@@ -130,7 +131,7 @@ export default function CommunityCard({
             }`}
           >
             {isLoading && (
-              <Loader2 size={15} className="animate-spin" />
+              <OrnderSpinner size={16} label="Updating membership" className="text-current" />
             )}
 
             {isLoading

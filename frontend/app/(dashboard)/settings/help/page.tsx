@@ -13,8 +13,8 @@ import {
   Phone,
   ExternalLink,
   AlertTriangle,
-  Loader2,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import { getHelpSupport } from "@/lib/api/settings";
 import type { HelpSupportDto } from "@/lib/api/types";
@@ -79,7 +79,7 @@ export default function HelpSupportPage() {
 
       {loading ? (
         <div className="mt-8 flex items-center justify-center gap-3 rounded-2xl border border-theme bg-surface p-10 text-sm text-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-purple-400" />
+          <OrnderSpinner size={22} label="Loading help resources" className="text-purple-400" />
           Loading support information...
         </div>
       ) : error ? (

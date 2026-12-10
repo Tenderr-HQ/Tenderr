@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Check, Heart, VenetianMask, X } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getNotifications,
@@ -371,7 +372,7 @@ export default function NotificationsPage() {
 
         {loading ? (
           <div className="rounded-xl border border-theme bg-surface px-5 py-14 text-center">
-            <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-purple-500 border-t-transparent" />
+            <OrnderSpinner size={28} label="Loading notifications" className="mx-auto text-purple-500" />
             <p className="mt-3 text-sm text-muted">
               Loading notifications...
             </p>
@@ -469,7 +470,7 @@ export default function NotificationsPage() {
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-red-500/10 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {deletingIds.includes(notification.id) ? (
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    <OrnderSpinner size={16} label="Deleting notification" className="text-current" />
                   ) : (
                     <svg
                       viewBox="0 0 24 24"

@@ -176,7 +176,7 @@ export default function CompanionsPage() {
           [1, 2, 3].map((item) => (
             <div
               key={item}
-              className="animate-pulse rounded-2xl border border-[#2b2038] bg-[#15101e] p-5"
+              className="ornder-skeleton rounded-2xl border border-[#2b2038] bg-[#15101e] p-5"
             >
               <div className="flex items-center gap-4">
                 <div className="h-12 w-12 rounded-full bg-[#30243c]" />

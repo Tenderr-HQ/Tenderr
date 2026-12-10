@@ -102,7 +102,7 @@ export default function HomePage() {
         [1, 2, 3].map((item) => (
           <div
             key={item}
-            className="animate-pulse rounded-2xl border border-theme bg-surface p-5 sm:p-6"
+            className="ornder-skeleton rounded-2xl border border-theme bg-surface p-5 sm:p-6"
           >
             <div className="flex items-center gap-3">
               <div className="h-11 w-11 rounded-full bg-surface-elevated" />

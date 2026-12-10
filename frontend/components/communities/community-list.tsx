@@ -2,7 +2,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Users, RefreshCw } from "lucide-react";
+import { Users, RefreshCw } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import CommunityCard from "./community-card";
 import { getCommunities } from "@/lib/api/communities";
@@ -100,10 +101,7 @@ export default function CommunityList() {
   if (isLoading) {
     return (
       <div className="flex min-h-[300px] items-center justify-center">
-        <Loader2
-          size={28}
-          className="animate-spin text-purple-500"
-        />
+        <OrnderSpinner size={32} label="Loading communities" className="text-purple-500" />
       </div>
     );
   }
@@ -188,7 +186,7 @@ export default function CommunityList() {
             className="inline-flex items-center gap-2 rounded-xl border border-theme bg-surface px-6 py-3 text-sm font-medium text-foreground transition hover:border-purple-500/40 hover:bg-surface-elevated disabled:opacity-50"
           >
             {isLoadingMore && (
-              <Loader2 size={16} className="animate-spin" />
+              <OrnderSpinner size={18} label="Loading more communities" className="text-purple-500" />
             )}
 
             {isLoadingMore

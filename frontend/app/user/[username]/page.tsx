@@ -16,6 +16,7 @@ import { getUserPosts } from "@/lib/api/posts";
 
 import PostCard from "@/components/posts/PostCard";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import type { PostCardData } from "@/components/posts/PostCard";
 
 import type {
@@ -290,7 +291,7 @@ export default function PublicProfilePage() {
     return (
       <div className="mx-auto flex min-h-[50vh] max-w-4xl items-center justify-center">
         <div className="text-center">
-          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-purple-500/20 border-t-purple-500" />
+          <OrnderSpinner size={40} label="Loading profile" className="mx-auto text-purple-500" />
 
           <p className="mt-4 text-sm text-gray-400">
             Loading profile...

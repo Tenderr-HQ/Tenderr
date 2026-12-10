@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Heart,
   Inbox,
-  LoaderCircle,
   Mail,
   MailOpen,
   RefreshCw,
@@ -15,6 +14,7 @@ import {
   VenetianMask,
   X,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import { getLetterInbox, markLetterRead } from "@/lib/api/posts";
 import type { LetterDto } from "@/lib/api/types";
@@ -190,7 +190,7 @@ export default function LettersPage({
             disabled={isLoading || isRefreshing}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-theme bg-surface px-3 text-sm font-medium text-muted transition hover:border-purple-500/30 hover:text-foreground disabled:opacity-50"
           >
-            <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+            {isRefreshing ? <OrnderSpinner size={16} label="Refreshing letters" className="text-purple-500" /> : <RefreshCw className="h-4 w-4" />}
             Refresh
           </button>
         </div>
@@ -213,7 +213,7 @@ export default function LettersPage({
         {isLoading && (
           <div className="space-y-3" aria-label="Loading letters">
             {[0, 1, 2].map((item) => (
-              <div key={item} className="animate-pulse rounded-2xl border border-theme bg-surface p-4 sm:p-5">
+              <div key={item} className="ornder-skeleton rounded-2xl border border-theme bg-surface p-4 sm:p-5">
                 <div className="flex items-center gap-3">
                   <div className="h-12 w-12 rounded-xl bg-surface-elevated" />
                   <div className="flex-1 space-y-2">
@@ -345,7 +345,7 @@ export default function LettersPage({
 
               {phase !== "open" ? (
                 <div className="mt-7 flex items-center justify-center gap-2 text-sm text-muted" aria-live="polite">
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  <OrnderSpinner size={18} label="Opening letter" className="text-purple-500" />
                   Opening your letter…
                 </div>
               ) : (

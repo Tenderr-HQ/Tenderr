@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Search,
-  Loader2,
   Users,
   MessageCircle,
   Compass,
@@ -13,6 +12,7 @@ import {
   X,
   Trash2,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 import PostCardTools from "@/components/posts/PostCardTools";
 import { deletePost } from "@/lib/api/posts";
@@ -200,9 +200,10 @@ export default function ExplorePanel() {
         />
 
         {isLoading ? (
-          <Loader2
-            size={17}
-            className="absolute right-4 top-1/2 -translate-y-1/2 animate-spin text-purple-500"
+          <OrnderSpinner
+            size={20}
+            label="Searching"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-purple-500"
           />
         ) : query.length > 0 ? (
           <button
@@ -294,10 +295,7 @@ export default function ExplorePanel() {
       {/* Loading */}
       {query.trim().length >= 2 && isLoading && (
         <div className="flex justify-center py-10">
-          <Loader2
-            size={22}
-            className="animate-spin text-purple-500"
-          />
+          <OrnderSpinner size={28} label="Searching" className="text-purple-500" />
         </div>
       )}
 

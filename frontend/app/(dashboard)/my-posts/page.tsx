@@ -57,7 +57,7 @@ export default function MyPostsPage() {
       {isLoading && (
         <div className="mt-5 space-y-4" aria-label="Loading your posts">
           {[1, 2, 3].map((item) => (
-            <div key={item} className="animate-pulse rounded-2xl border border-theme bg-surface p-6">
+            <div key={item} className="ornder-skeleton rounded-2xl border border-theme bg-surface p-6">
               <div className="h-4 w-36 rounded bg-surface-elevated" />
               <div className="mt-5 h-4 w-full rounded bg-surface-elevated" />
               <div className="mt-3 h-4 w-2/3 rounded bg-surface-elevated" />

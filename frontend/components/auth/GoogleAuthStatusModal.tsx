@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 type GoogleAuthStatusModalProps = {
   stage: "idle" | "loading" | "success";
@@ -22,19 +23,15 @@ export default function GoogleAuthStatusModal({
       aria-label={isSuccess ? "Welcome in" : "Signing you in"}
     >
       <div className="flex w-full max-w-[320px] flex-col items-center rounded-3xl border border-white/10 bg-[#171121]/95 px-8 py-10 text-center shadow-[0_25px_100px_rgba(0,0,0,0.5)] animate-[authModalIn_300ms_ease-out]">
-        <div
-          className={`flex h-[68px] w-[68px] items-center justify-center rounded-full transition-all duration-500 ease-out ${
-            isSuccess
-              ? "scale-100 border border-black bg-black shadow-[0_0_35px_rgba(0,0,0,0.35)]"
-              : "scale-100 border-[4px] border-purple-400/20 border-t-purple-400 border-r-fuchsia-400 bg-purple-500/10 shadow-[0_0_35px_rgba(147,51,234,0.2)] animate-spin"
-          }`}
-        >
-          {isSuccess && (
+        <div className="flex h-[68px] w-[68px] items-center justify-center rounded-full transition-all duration-300 ease-out">
+          {isSuccess ? (
             <Check
               size={32}
               strokeWidth={3}
               className="animate-[authCheckIn_350ms_ease-out] text-white"
             />
+          ) : (
+            <OrnderSpinner size={48} label="Signing you in" className="text-purple-300" />
           )}
         </div>
 

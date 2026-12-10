@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   AlertTriangle,
   Clock3,
-  Loader2,
   LockKeyhole,
   MessageCircle,
   RefreshCw,
@@ -15,6 +14,7 @@ import {
   Users,
   Eye,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import AuthorChip from "@/components/identity/author-chip";
 import {
@@ -87,7 +87,7 @@ export default function DiscussionDetailPage() {
     <Suspense
       fallback={
         <main className="flex min-h-72 items-center justify-center text-foreground">
-          <Loader2 size={30} className="animate-spin text-purple-500" aria-label="Loading discussion" />
+          <OrnderSpinner size={36} label="Loading discussion" className="text-purple-500" />
         </main>
       }
     >
@@ -286,7 +286,7 @@ function DiscussionContent({ id }: { id: string }) {
   if (isLoading) {
     return (
       <main className="flex min-h-72 items-center justify-center text-foreground">
-        <Loader2 size={30} className="animate-spin text-purple-500" aria-label="Loading discussion" />
+        <OrnderSpinner size={36} label="Loading discussion" className="text-purple-500" />
       </main>
     );
   }
@@ -388,7 +388,7 @@ function DiscussionContent({ id }: { id: string }) {
                 disabled={isClosing}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold transition hover:border-red-500/40 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
-                {isClosing ? <Loader2 size={16} className="animate-spin" /> : <LockKeyhole size={16} />}
+                {isClosing ? <OrnderSpinner size={18} label="Closing discussion" className="text-current" /> : <LockKeyhole size={16} />}
                 Close discussion early
               </button>
             )}
@@ -450,7 +450,7 @@ function DiscussionContent({ id }: { id: string }) {
                 disabled={isJoining}
                 className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
-                {isJoining && <Loader2 size={16} className="animate-spin" />}
+                {isJoining && <OrnderSpinner size={18} label="Joining community" className="text-current" />}
                 Join community
               </button>
             </div>
@@ -486,7 +486,7 @@ function DiscussionContent({ id }: { id: string }) {
               disabled={!content.trim() || isSending}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
-              {isSending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+              {isSending ? <OrnderSpinner size={18} label="Sending message" className="text-current" /> : <Send size={16} />}
               {isSending ? "Sending..." : "Send message"}
             </button>
           </div>

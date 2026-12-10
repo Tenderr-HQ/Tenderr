@@ -10,9 +10,9 @@ import {
   MessageCircle,
   Heart,
   Smartphone,
-  Loader2,
   Info,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getNotificationSettings,
@@ -222,7 +222,7 @@ export default function NotificationSettingsPage() {
 
       {loading ? (
         <div className="mt-8 flex items-center justify-center gap-3 rounded-2xl border border-theme bg-surface p-10 text-sm text-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-purple-500" />
+          <OrnderSpinner size={22} label="Loading notification settings" className="text-purple-500" />
           Loading notification preferences...
         </div>
       ) : settings ? (

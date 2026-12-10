@@ -2,6 +2,7 @@
 "use client";
 
 import { GoogleOAuthProvider } from "@react-oauth/google";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import {
   useEffect,
   useLayoutEffect,
@@ -33,7 +34,7 @@ function OrnderSplashScreen({
           className="h-20 w-20 object-contain sm:w-44"
         />
 
-        <div className="mt-10 h-9 w-9 animate-spin rounded-full border-[3px] border-purple-400/20 border-t-purple-500 border-r-fuchsia-400 motion-reduce:animate-none" />
+        <OrnderSpinner size={38} label="Loading Ornder" className="mt-10 text-purple-400" />
       </div>
     </div>
   );
@@ -81,7 +82,7 @@ export default function Providers({
     let minimumTimer: number | undefined;
 
     const minimumDisplayTime = new Promise<void>((resolve) => {
-      minimumTimer = window.setTimeout(resolve, 1500);
+      minimumTimer = window.setTimeout(resolve, 700);
     });
 
     const pageReady = new Promise<void>((resolve) => {

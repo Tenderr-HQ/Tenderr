@@ -9,8 +9,8 @@ import {
   EyeOff,
   Search,
   UserRound,
-  Loader2,
 } from "lucide-react";
+import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import {
   getPrivacySettings,
@@ -148,7 +148,7 @@ export default function PrivacySettingsPage() {
       <div className="mt-8 overflow-hidden rounded-2xl border border-theme bg-surface">
         {loading ? (
           <div className="flex items-center justify-center gap-3 p-10 text-sm text-muted">
-            <Loader2 className="h-5 w-5 animate-spin text-purple-500" />
+            <OrnderSpinner size={22} label="Loading privacy settings" className="text-purple-500" />
             Loading privacy settings...
           </div>
         ) : settings ? (

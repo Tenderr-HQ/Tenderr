@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CheckCircle2, X } from "lucide-react";
 
 import Sidebar from "./Sidebar";
@@ -11,6 +11,7 @@ import Header from "./Header";
 import MobileNav from "./MobileNav";
 import ExplorePanel from "./ExplorePanel";
 import CreatePostModal from "../posts/CreatePostModal";
+import FloatingLetter from "@/components/letters/FloatingLetter";
 
 export default function DashboardLayout({
   children,
@@ -18,6 +19,7 @@ export default function DashboardLayout({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
@@ -82,7 +84,9 @@ export default function DashboardLayout({
                 sidebarCollapsed ? "max-w-6xl" : "max-w-4xl"
               }`}
             >
-              {children}
+              <div key={pathname} className="route-enter">
+                {children}
+              </div>
             </main>
           </div>
 
@@ -97,6 +101,9 @@ export default function DashboardLayout({
 
       {/* Mobile Navigation */}
       <MobileNav onCreatePost={openCreatePost} />
+
+      {/* Unread anonymous letters */}
+      <FloatingLetter />
 
       {/* Create Post Modal */}
       {isCreatePostOpen && (
