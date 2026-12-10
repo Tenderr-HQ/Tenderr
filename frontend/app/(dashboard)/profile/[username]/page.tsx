@@ -57,6 +57,8 @@ function mapPostToCard(post: PostDto): PostCardData {
     category: formatCategory(post.category),
     content: post.content,
     time: formatPostDate(post.created_at),
+    createdAt: post.created_at,
+    isMine: post.is_mine,
     likes: post.reactions.love + post.reactions.me_too,
     comments: post.comments_count ?? 0,
     saved: post.is_saved,

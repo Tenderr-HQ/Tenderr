@@ -14,6 +14,8 @@ import {
   Trash2,
 } from "lucide-react";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
+import PostCardTools from "@/components/posts/PostCardTools";
+import { deletePost } from "@/lib/api/posts";
 
 import {
   searchEverything,
@@ -383,15 +385,35 @@ export default function ExplorePanel() {
               {/* Posts */}
               {activeTab === "posts" &&
                 results.posts.results.map((post) => (
-                  <Link
+                  <article
                     key={post.id}
-                    href={`/posts/${post.id}`}
-                    className="block rounded-xl border border-theme bg-surface p-3 transition hover:bg-surface-elevated"
+                    className="rounded-xl border border-theme bg-surface p-3 transition hover:border-purple-500/30 hover:bg-surface-elevated"
                   >
-                    <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="mb-2 flex items-start justify-between gap-2">
                       <span className="text-xs font-medium capitalize text-purple-500">
                         {post.category.replace("_", " ")}
                       </span>
+                      <PostCardTools
+                        postId={post.id}
+                        isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
+                        category={post.category.replace("_", " ")}
+                        createdAt={post.created_at}
+                        commentsEnabled={post.allow_comments}
+                        canArchive={post.is_mine}
+                        onArchive={post.is_mine ? async () => {
+                          await deletePost(post.id);
+                          setResults((current) => current ? {
+                            ...current,
+                            posts: {
+                              ...current.posts,
+                              results: current.posts.results.filter((item) => item.id !== post.id),
+                              count: Math.max(0, current.posts.count - 1),
+                            },
+                          } : current);
+                        } : undefined}
+                      />
+                    </div>
+                    <Link href={`/post/${post.id}`} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-purple-500">
                       <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] text-muted">
                         {post.author_info.type !== "anonymous" && (
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-[10px] font-semibold text-purple-500">
@@ -414,7 +436,6 @@ export default function ExplorePanel() {
                           )}
                         </span>
                       </span>
-                    </div>
 
                     <p className="line-clamp-3 text-sm leading-5 text-foreground">
                       {post.content}
@@ -424,7 +445,8 @@ export default function ExplorePanel() {
                       <span>{post.reactions.love} reactions</span>
                       <span>{post.comments_count ?? 0} comments</span>
                     </div>
-                  </Link>
+                    </Link>
+                  </article>
                 ))}
 
               {/* Communities */}

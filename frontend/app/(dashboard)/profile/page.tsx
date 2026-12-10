@@ -10,6 +10,8 @@ import { getMyPosts } from "@/lib/api/posts";
 import type { CommunityDto, MeDto, MembershipDto, Paginated, PostDto } from "@/lib/api/types";
 import { Loader2, Users } from "lucide-react";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
+import PostCardTools from "@/components/posts/PostCardTools";
+import { deletePost } from "@/lib/api/posts";
 
 const categoryLabels: Record<string, string> = {
   career: "Career",
@@ -586,9 +588,23 @@ export default function ProfilePage() {
                         </div>
                       </div>
 
-                      <span className="shrink-0 rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-500">
-                        {categoryLabels[post.category] || post.category}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="hidden rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-500 sm:inline-flex">
+                          {categoryLabels[post.category] || post.category}
+                        </span>
+                        <PostCardTools
+                          postId={post.id}
+                          isAnonymous={isAnonymous}
+                          category={categoryLabels[post.category] || post.category}
+                          createdAt={post.created_at}
+                          commentsEnabled={post.allow_comments}
+                          canArchive={post.is_mine}
+                          onArchive={post.is_mine ? async () => {
+                            await deletePost(post.id);
+                            setPosts((current) => current.filter((item) => item.id !== post.id));
+                          } : undefined}
+                        />
+                      </div>
                     </div>
 
                     {/* Post content */}
