@@ -513,6 +513,16 @@ function CommunityDetailContent() {
                   <PostCardTools
                     postId={post.id}
                     postHref={`/communities/${slug}#post-${post.id}`}
+                    authorUsername={
+                      post.author_info.type === "public" &&
+                      post.author_info.username !== currentUser?.username
+                        ? post.author_info.username ?? undefined
+                        : undefined
+                    }
+                    isOwnPost={
+                      post.author_info.type === "public" &&
+                      post.author_info.username === currentUser?.username
+                    }
                     isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
                     category={post.is_admin_post ? "Admin post" : undefined}
                     community={community?.name}

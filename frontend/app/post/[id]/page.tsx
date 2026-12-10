@@ -233,6 +233,8 @@ export default function PostDetailsPage() {
             </span>
             <PostCardTools
               postId={post.id}
+              authorUsername={post.author_info.type === "public" && !post.is_mine ? post.author_info.username ?? undefined : undefined}
+              isOwnPost={post.is_mine}
               isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
               category={categoryLabels[post.category] || post.category}
               createdAt={post.created_at}

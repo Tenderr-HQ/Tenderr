@@ -4,7 +4,6 @@
 import Link from "next/link";
 import {
   ShieldCheck,
-  VenetianMask,
   UserRound,
 } from "lucide-react";
 
@@ -26,8 +25,8 @@ export default function AuthorChip({
   if (author.type === "anonymous") {
     return (
       <div className={`inline-flex items-center gap-2 ${className}`}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-purple-500">
-          <VenetianMask size={18} />
+        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
+          <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full object-cover" />
         </div>
 
         <span className="text-sm font-medium text-muted">
@@ -74,7 +73,7 @@ export default function AuthorChip({
           {author.display}
         </span>
 
-        {author.is_admin && <VerifiedAdminBadge size={18} />}
+        {author.is_verified_admin && <VerifiedAdminBadge size={16} />}
       </span>
     </>
   );
@@ -87,7 +86,7 @@ export default function AuthorChip({
   ) {
     return (
       <Link
-        href={`/profile/${encodeURIComponent(author.username)}`}
+        href={`/user/${encodeURIComponent(author.username)}`}
         className={`inline-flex min-w-0 items-center gap-2 transition hover:opacity-80 ${className}`}
       >
         {identity}
