@@ -13,7 +13,44 @@ import {
 } from "lucide-react";
 
 import { createCommunityPost } from "@/lib/api/communities";
+import { ApiError } from "@/lib/api/errors";
 import type { CommunityPostDto } from "@/lib/api/types";
+
+function sanitizeDiagnostic(
+  value: unknown,
+  privateValues: string[],
+  fieldName = "",
+): unknown {
+  if (/authorization|cookie|password|secret|token|email|username|media/i.test(fieldName)) {
+    return "[redacted]";
+  }
+
+  if (typeof value === "string") {
+    let safeValue = value;
+    for (const privateValue of privateValues) {
+      if (privateValue) safeValue = safeValue.split(privateValue).join("[redacted]");
+    }
+    return safeValue
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted email]")
+      .replace(/\bBearer\s+[^\s"']+/gi, "Bearer [redacted]")
+      .slice(0, 2500);
+  }
+
+  if (Array.isArray(value)) {
+    return value.slice(0, 20).map((item) => sanitizeDiagnostic(item, privateValues));
+  }
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).slice(0, 40).map(([key, item]) => [
+        key,
+        sanitizeDiagnostic(item, privateValues, key),
+      ]),
+    );
+  }
+
+  return value;
+}
 
 interface CommunityPostComposerProps {
   slug: string;
@@ -32,6 +69,7 @@ export default function CommunityPostComposer({
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [diagnostic, setDiagnostic] = useState("");
 
   const handleMediaChange = (file: File | undefined) => {
     if (!file) return;
@@ -62,6 +100,7 @@ export default function CommunityPostComposer({
     try {
       setIsSubmitting(true);
       setError("");
+      setDiagnostic("");
 
       const post = await createCommunityPost(slug, {
         title: title.trim(),
@@ -81,8 +120,29 @@ export default function CommunityPostComposer({
         fileInputRef.current.value = "";
       }
     } catch (err) {
-      console.error("Community post error:", err);
-      setError("Unable to publish your post. Please try again.");
+      if (err instanceof ApiError) {
+        console.error("Community post request failed", {
+          status: err.status,
+          code: err.code,
+        });
+
+        if (process.env.NODE_ENV !== "production") {
+          const response = sanitizeDiagnostic(
+            err.raw,
+            [title.trim(), content.trim(), media?.name ?? ""],
+          );
+          setDiagnostic(
+            JSON.stringify(
+              { status: err.status, code: err.code, response },
+              null,
+              2,
+            ).slice(0, 4000),
+          );
+        }
+      } else {
+        console.error("Community post request failed");
+      }
+      setError(err instanceof Error ? err.message : "Unable to publish your post. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -102,11 +162,12 @@ export default function CommunityPostComposer({
 
       <div className="space-y-4">
         <div>
-          <label className="mb-2 block text-sm font-medium">
+          <label htmlFor="community-post-title" className="mb-2 block text-sm font-medium">
             Post title
           </label>
 
           <input
+            id="community-post-title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             maxLength={200}
@@ -121,11 +182,12 @@ export default function CommunityPostComposer({
         </div>
 
         <div>
-          <label className="mb-2 block text-sm font-medium">
-            What's on your mind?
+          <label htmlFor="community-post-content" className="mb-2 block text-sm font-medium">
+            What&apos;s on your mind?
           </label>
 
           <textarea
+            id="community-post-content"
             value={content}
             onChange={(event) => setContent(event.target.value)}
             maxLength={5000}
@@ -215,13 +277,21 @@ export default function CommunityPostComposer({
 
         {media && (
           <p className="text-xs leading-5 text-amber-500">
-            Posts with attached media are public. Your identity will be
-            visible to other community members.
+            Attaching media will post publicly. Photos and videos can
+            identify you.
           </p>
         )}
 
         {error && (
-          <p className="text-sm text-red-500">{error}</p>
+          <div>
+            <p role="alert" className="text-sm text-red-500">{error}</p>
+            {diagnostic && (
+              <details className="mt-3 rounded-xl border border-theme bg-background p-3 text-xs text-muted">
+                <summary className="cursor-pointer font-medium">Development response details (sanitized)</summary>
+                <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words">{diagnostic}</pre>
+              </details>
+            )}
+          </div>
         )}
 
         <button

@@ -49,7 +49,11 @@ export default function CommunityCard({
       }
     } catch (err) {
       console.error("Community membership update failed:", err);
-      setError("Something went wrong. Please try again.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -137,7 +141,7 @@ export default function CommunityCard({
           </button>
 
           {error && (
-            <p className="mt-2 text-center text-xs text-red-500">
+            <p role="alert" className="mt-2 text-center text-xs text-red-500">
               {error}
             </p>
           )}
