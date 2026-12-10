@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { Check, Heart, VenetianMask, X } from "lucide-react";
 
 import {
   getNotifications,
@@ -12,19 +13,22 @@ import {
   markAllNotificationsRead,
   deleteNotification,
 } from "@/lib/api/notifications";
+import { getLetterInbox, markLetterRead } from "@/lib/api/posts";
 
 import type {
+  LetterDto,
   NotificationDto,
   NotificationType,
 } from "@/lib/api/types";
 
-type Filter = "All" | "Unread" | "Comments" | "Reactions";
+type Filter = "All" | "Unread" | "Comments" | "Reactions" | "Letters";
 
 const filters: Filter[] = [
   "All",
   "Unread",
   "Comments",
   "Reactions",
+  "Letters",
 ];
 
 const icons: Record<NotificationType, string> = {
@@ -76,6 +80,9 @@ export default function NotificationsPage() {
   const [markingAll, setMarkingAll] = useState(false);
   const [deletingIds, setDeletingIds] = useState<number[]>([]);
   const [error, setError] = useState("");
+  const [selectedLetter, setSelectedLetter] = useState<LetterDto | null>(null);
+  const [openingLetterId, setOpeningLetterId] = useState<number | null>(null);
+  const [letterReadError, setLetterReadError] = useState("");
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -135,6 +142,10 @@ export default function NotificationsPage() {
 
     if (activeFilter === "Reactions") {
       return item.type === "reaction";
+    }
+
+    if (activeFilter === "Letters") {
+      return item.type === "letter";
     }
 
     return true;
@@ -221,7 +232,46 @@ export default function NotificationsPage() {
   }
 
   async function handleNotificationClick(notification: NotificationDto) {
+    if (openingLetterId === notification.id) return;
     await markAsRead(notification.id);
+
+    if (notification.type === "letter" && notification.link) {
+      const letterId = notification.link.match(/\/letters\/([^/?#]+)\/?$/)?.[1];
+
+      if (letterId) {
+        setOpeningLetterId(notification.id);
+        setLetterReadError("");
+
+        try {
+          const inbox = await getLetterInbox();
+          const letter = inbox.results.find((item) => item.id === letterId);
+
+          if (letter) {
+            setSelectedLetter(letter);
+
+            if (!letter.is_read) {
+              setSelectedLetter({ ...letter, is_read: true });
+              try {
+                await markLetterRead(letter.id);
+              } catch {
+                setSelectedLetter({ ...letter, is_read: false });
+                setLetterReadError("The letter opened, but its read status couldn’t be saved.");
+              }
+            }
+          } else {
+            // The inbox endpoint is paginated and has no by-ID endpoint.
+            // Keep the existing deep link as a fallback for older letters.
+            router.push(notification.link);
+          }
+        } catch {
+          setError("We couldn’t open that letter. Please try again from your inbox.");
+        } finally {
+          setOpeningLetterId(null);
+        }
+
+        return;
+      }
+    }
 
     if (notification.link) {
       router.push(notification.link);
@@ -329,7 +379,7 @@ export default function NotificationsPage() {
         ) : filteredNotifications.length > 0 ? (
           filteredNotifications.map((notification) => {
             const actor = notification.actor_info;
-            const isAnonymous = actor.type === "anonymous";
+            const isAnonymous = notification.type === "letter" || actor.type === "anonymous";
             const isSystem = actor.type === "system";
 
             return (
@@ -344,8 +394,9 @@ export default function NotificationsPage() {
                 <button
                   type="button"
                   onClick={() => handleNotificationClick(notification)}
+                  disabled={openingLetterId === notification.id}
                   aria-label={`Open notification: ${notification.masked_title}`}
-                  className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                  className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:cursor-wait"
                 >
                   <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-lg text-purple-500">
                     {isAnonymous ? (
@@ -385,8 +436,8 @@ export default function NotificationsPage() {
                     <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                       {!isSystem && (
                         <span>
-                          {actor.display}
-                          {actor.type === "public" && actor.username
+                          {isAnonymous ? "Anonymous" : actor.display}
+                          {!isAnonymous && actor.type === "public" && actor.username
                             ? ` · @${actor.username}`
                             : ""}
                         </span>
@@ -398,7 +449,7 @@ export default function NotificationsPage() {
                   </span>
 
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-sm text-purple-500">
-                    {icons[notification.type]}
+                    {openingLetterId === notification.id ? "…" : icons[notification.type]}
                   </span>
 
                   {!notification.is_read && (
@@ -468,6 +519,69 @@ export default function NotificationsPage() {
           </button>
         )}
       </div>
+
+      {selectedLetter && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-6">
+          <button
+            type="button"
+            aria-label="Close letter"
+            onClick={() => setSelectedLetter(null)}
+            className="absolute inset-0"
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="notification-letter-title"
+            className="letter-reveal relative z-10 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-theme bg-background p-5 shadow-2xl sm:p-8"
+          >
+            <button
+              type="button"
+              aria-label="Close letter"
+              onClick={() => setSelectedLetter(null)}
+              className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-elevated hover:text-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <p className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-purple-500">A private note</p>
+            <h2 id="notification-letter-title" className="mt-2 pr-9 text-center font-serif text-2xl font-medium sm:text-3xl">Someone thought of you</h2>
+
+            <div className="letter-envelope is-opening mx-auto mt-7" aria-hidden="true">
+              <div className="letter-envelope__paper" />
+              <div className="letter-envelope__body" />
+              <div className="letter-envelope__flap" />
+              <div className="letter-envelope__seal"><Heart className="h-4 w-4" fill="currentColor" /></div>
+            </div>
+
+            <article className="letter-note letter-reveal mt-7 rounded-2xl border p-5 sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-current/10 pb-4">
+                <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-500/10 text-purple-500"><VenetianMask className="h-4 w-4" /></span>
+                  Anonymous
+                </span>
+                <time className="text-xs opacity-65" dateTime={selectedLetter.created_at}>{formatTime(selectedLetter.created_at)}</time>
+              </div>
+              <p className="mt-5 whitespace-pre-wrap break-words font-serif text-lg leading-8">{selectedLetter.content}</p>
+              {selectedLetter.post_preview?.snippet && (
+                <div className="letter-note__context mt-5 rounded-xl border border-current/10 p-3 text-sm">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] opacity-60">About your post</p>
+                  <p className="mt-1 line-clamp-3 leading-6 opacity-80">{selectedLetter.post_preview.snippet}</p>
+                </div>
+              )}
+              <p className="mt-5 flex items-center justify-center gap-2 text-xs opacity-60"><Heart className="h-3.5 w-3.5 text-pink-400" /> Sent with care</p>
+            </article>
+
+            {letterReadError && <p role="status" className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-200">{letterReadError}</p>}
+            <button
+              type="button"
+              onClick={() => setSelectedLetter(null)}
+              className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white transition hover:bg-purple-700"
+            >
+              <Check className="h-4 w-4" /> Close letter
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -32,7 +32,11 @@ function formatReceivedDate(value: string) {
   }).format(date);
 }
 
-export default function LettersPage() {
+export default function LettersPage({
+  initialLetterId,
+}: {
+  initialLetterId?: string;
+} = {}) {
   const [letters, setLetters] = useState<LetterDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -85,6 +89,16 @@ export default function LettersPage() {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [selectedLetter]);
+
+  useEffect(() => {
+    if (!initialLetterId || isLoading || error || selectedLetter) return;
+
+    const letter = letters.find((item) => item.id === initialLetterId);
+    if (!letter) return;
+
+    const timer = window.setTimeout(() => void openLetter(letter), 0);
+    return () => window.clearTimeout(timer);
+  }, [initialLetterId, isLoading, error, letters, selectedLetter]);
 
   const unreadCount = useMemo(
     () => letters.filter((letter) => !letter.is_read).length,
@@ -220,6 +234,12 @@ export default function LettersPage() {
             <button type="button" onClick={() => void loadLetters(true)} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700">
               <RefreshCw className="h-4 w-4" /> Try again
             </button>
+          </div>
+        )}
+
+        {!isLoading && !error && initialLetterId && !letters.some((letter) => letter.id === initialLetterId) && (
+          <div className="mb-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-muted" role="status">
+            This letter isn’t in the inbox page currently returned by the service. You can still browse the available letters below.
           </div>
         )}
 
