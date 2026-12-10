@@ -123,14 +123,25 @@ export async function createCommunityPost(
   slug: string,
   payload: CreateCommunityPostPayload,
 ): Promise<CommunityPostDto> {
+  const url = `communities/${slug}/posts/create/`;
+
+  if (!payload.media) {
+    const { data } = await apiClient.post<CommunityPostDto>(url, {
+      title: payload.title,
+      content: payload.content,
+      is_anonymous: payload.is_anonymous,
+    });
+    return data;
+  }
+
   const form = new FormData();
   form.append('title', payload.title);
   form.append('content', payload.content);
   form.append('is_anonymous', String(payload.is_anonymous));
-  if (payload.media) form.append('media', payload.media);
+  form.append('media', payload.media);
 
   const { data } = await apiClient.post<CommunityPostDto>(
-    `communities/${slug}/posts/create/`, form, withMultipart(),
+    url, form, withMultipart(),
   );
   return data;
 }

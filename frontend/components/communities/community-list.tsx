@@ -24,18 +24,20 @@ export default function CommunityList() {
 
       const response = await getCommunities();
 
-      setCommunities(response.results);
+      setCommunities(
+        [...response.results].sort((a, b) => a.name.localeCompare(b.name)),
+      );
       setNextPage(response.next);
     } catch (err) {
       console.error("Unable to load communities:", err);
-      setError("Unable to load communities. Please try again.");
+      setError(err instanceof Error ? err.message : "Unable to load communities. Please try again.");
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void fetchInitialCommunities();
+    void Promise.resolve().then(fetchInitialCommunities);
   }, [fetchInitialCommunities]);
 
   const loadMore = async () => {
@@ -58,13 +60,15 @@ export default function CommunityList() {
           (community) => !existingSlugs.has(community.slug)
         );
 
-        return [...previous, ...newCommunities];
+        return [...previous, ...newCommunities].sort((a, b) =>
+          a.name.localeCompare(b.name),
+        );
       });
 
       setNextPage(data.next);
     } catch (err) {
       console.error("Unable to load more communities:", err);
-      setError("Unable to load more communities. Please try again.");
+      setError(err instanceof Error ? err.message : "Unable to load more communities. Please try again.");
     } finally {
       setIsLoadingMore(false);
     }
@@ -197,7 +201,7 @@ export default function CommunityList() {
       {/* End of list */}
       {!nextPage && communities.length > 0 && (
         <p className="mt-8 text-center text-xs text-muted">
-          You've reached the end of the communities.
+          You&apos;ve reached the end of the communities.
         </p>
       )}
     </div>

@@ -4,9 +4,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getMe, getMyCompanions } from "@/lib/api/accounts";
+import { getCommunities, getMyCommunities } from "@/lib/api/communities";
+import { apiClient } from "@/lib/api/client";
 import { getMyPosts } from "@/lib/api/posts";
-import type { MeDto, PostDto } from "@/lib/api/types";
-import { BadgeCheck } from "lucide-react";
+import type { CommunityDto, MeDto, MembershipDto, Paginated, PostDto } from "@/lib/api/types";
+import { BadgeCheck, Loader2, Users } from "lucide-react";
 
 const categoryLabels: Record<string, string> = {
   career: "Career",
@@ -110,6 +112,9 @@ export default function ProfilePage() {
 
   const [user, setUser] = useState<MeDto | null>(null);
   const [posts, setPosts] = useState<PostDto[]>([]);
+  const [communities, setCommunities] = useState<CommunityDto[]>([]);
+  const [communitiesLoading, setCommunitiesLoading] = useState(true);
+  const [communitiesError, setCommunitiesError] = useState("");
   const [companionsCount, setCompanionsCount] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -155,6 +160,46 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchCommunities() {
+      try {
+        setCommunitiesError("");
+        try {
+          let page = await getMyCommunities();
+          const memberships = [...page.results];
+          while (page.next) {
+            const { data } = await apiClient.get<Paginated<MembershipDto>>(page.next);
+            memberships.push(...data.results);
+            page = data;
+          }
+          if (!cancelled) setCommunities(memberships.map((membership) => membership.community));
+        } catch {
+          // The community list also exposes the viewer's is_member flag.
+          // Use it as a read-only fallback if the dedicated memberships route is unavailable.
+          let page = await getCommunities();
+          const joined = [...page.results.filter((community) => community.is_member)];
+          while (page.next) {
+            const { data } = await apiClient.get<Paginated<CommunityDto>>(page.next);
+            joined.push(...data.results.filter((community) => community.is_member));
+            page = data;
+          }
+          if (!cancelled) setCommunities(joined);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setCommunitiesError(err instanceof Error ? err.message : "We couldn't load your communities.");
+        }
+      } finally {
+        if (!cancelled) setCommunitiesLoading(false);
+      }
+    }
+
+    void fetchCommunities();
+    return () => { cancelled = true; };
   }, []);
 
   // Fetch the first page of the current user's posts
@@ -414,7 +459,7 @@ export default function ProfilePage() {
 
       {/* Profile navigation */}
       <div className="mt-7 flex gap-7 border-b border-theme">
-        {["Posts", "About"].map((tab) => (
+        {["Posts", "Communities", "About"].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -602,12 +647,52 @@ export default function ProfilePage() {
               {/* End of posts */}
               {!hasMorePosts && (
                 <p className="py-5 text-center text-xs text-muted">
-                  You're all caught up.
+                  You&apos;re all caught up.
                 </p>
               )}
             </>
           )}
         </div>
+      )}
+
+      {/* Communities tab */}
+      {activeTab === "Communities" && (
+        <section className="mt-5">
+          {communitiesLoading ? (
+            <div className="flex min-h-48 items-center justify-center rounded-2xl border border-theme bg-surface">
+              <Loader2 size={24} className="animate-spin text-purple-500" aria-label="Loading communities" />
+            </div>
+          ) : communitiesError ? (
+            <div className="rounded-2xl border border-theme bg-surface p-6 text-center">
+              <p role="alert" className="text-sm text-red-500">{communitiesError}</p>
+              <button type="button" onClick={() => window.location.reload()} className="mt-4 text-sm font-semibold text-purple-500">Try again</button>
+            </div>
+          ) : communities.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-theme bg-surface px-5 py-12 text-center">
+              <Users size={28} className="mx-auto text-purple-500" />
+              <h2 className="mt-4 font-semibold">You haven&apos;t joined any communities yet</h2>
+              <p className="mt-2 text-sm text-muted">Find a supportive space and connect with people who understand.</p>
+              <Link href="/communities" className="mt-5 inline-flex rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700">Explore communities</Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {communities.map((community) => (
+                <Link key={community.id} href={`/communities/${community.slug}`} className="group overflow-hidden rounded-2xl border border-theme bg-surface transition hover:border-purple-500/40">
+                  <div className="relative flex h-28 items-end overflow-hidden bg-gradient-to-br from-purple-950 via-purple-700 to-[#24103d] p-4">
+                    {community.banner_url && <img src={community.banner_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                    <h3 className="relative text-lg font-semibold text-white">{community.name}</h3>
+                  </div>
+                  <div className="p-4">
+                    <p className="line-clamp-2 text-sm leading-6 text-muted">{community.description}</p>
+                    <p className="mt-3 text-xs text-muted">{community.member_count.toLocaleString()} members · Community member</p>
+                    <span className="mt-4 inline-flex text-sm font-semibold text-purple-500 transition group-hover:text-purple-400">Visit community →</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* About tab */}

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -21,7 +21,9 @@ import {
   getCommunityPosts,
   joinCommunity,
   leaveCommunity,
+  deleteCommunityPost,
 } from "@/lib/api/communities";
+import { getCachedMe } from "@/lib/api/accounts";
 
 import { apiClient } from "@/lib/api/client";
 
@@ -31,6 +33,7 @@ import AuthorChip from "@/components/identity/author-chip";
 import type {
   CommunityDetailDto,
   CommunityPostDto,
+  MeDto,
   Paginated,
 } from "@/lib/api/types";
 
@@ -49,18 +52,30 @@ function formatDate(date: string) {
 }
 
 export default function CommunityDetailPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="animate-spin text-purple-500" size={30} /></div>}>
+      <CommunityDetailContent />
+    </Suspense>
+  );
+}
+
+function CommunityDetailContent() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
 
   const [community, setCommunity] =
     useState<CommunityDetailDto | null>(null);
+  const [currentUser, setCurrentUser] = useState<MeDto | null>(null);
 
   const [posts, setPosts] = useState<CommunityPostDto[]>([]);
+  const [ownedPostIds, setOwnedPostIds] = useState<string[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isMembershipLoading, setIsMembershipLoading] = useState(false);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  const [postActionError, setPostActionError] = useState("");
 
   const [error, setError] = useState("");
   const [postsError, setPostsError] = useState("");
@@ -71,12 +86,13 @@ export default function CommunityDetailPage() {
       setIsLoading(true);
       setError("");
 
-      const response = await getCommunity(slug);
+      const [response, me] = await Promise.all([getCommunity(slug), getCachedMe()]);
 
       setCommunity(response);
+      setCurrentUser(me);
     } catch (err) {
       console.error("Community fetch error:", err);
-      setError("Unable to load this community. Please try again.");
+      setError(err instanceof Error ? err.message : "Unable to load this community. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -93,23 +109,28 @@ export default function CommunityDetailPage() {
       setNextPage(response.next ?? null);
     } catch (err) {
       console.error("Community posts error:", err);
-      setPostsError("Unable to load community posts.");
+      setPostsError(err instanceof Error ? err.message : "Unable to load community posts.");
     }
   }, [slug]);
 
   useEffect(() => {
     if (!slug) return;
 
-    fetchCommunity();
-    fetchPosts();
+    void Promise.resolve().then(() => {
+      void fetchCommunity();
+      void fetchPosts();
+    });
   }, [slug, fetchCommunity, fetchPosts]);
+
+  const isCommunityAdmin = useMemo(
+    () => Boolean(currentUser && (currentUser.is_staff || community?.admins.some((admin) => admin.id === currentUser.id))),
+    [community, currentUser],
+  );
 
   // Add newly created post to the feed
   const handlePostCreated = (newPost: CommunityPostDto) => {
-    setPosts((previous) => [
-      newPost,
-      ...previous.filter((post) => post.id !== newPost.id),
-    ]);
+    setOwnedPostIds((previous) => previous.includes(newPost.id) ? previous : [...previous, newPost.id]);
+    void fetchPosts();
 
     setCommunity((previous) =>
       previous
@@ -120,6 +141,35 @@ export default function CommunityDetailPage() {
         : previous
     );
   };
+
+  const handleDeletePost = async (post: CommunityPostDto) => {
+    const confirmed = window.confirm(
+      "This will archive the post. It can be restored by a moderator.",
+    );
+    if (!confirmed || deletingPostId) return;
+
+    try {
+      setDeletingPostId(post.id);
+      setPostActionError("");
+      await deleteCommunityPost(slug, post.id);
+      setPosts((previous) => previous.filter((item) => item.id !== post.id));
+      setCommunity((previous) => previous ? {
+        ...previous,
+        post_count: Math.max(0, previous.post_count - 1),
+      } : previous);
+    } catch (err) {
+      console.error("Community post archive error:", err);
+      setPostActionError(err instanceof Error ? err.message : "Unable to archive this post.");
+    } finally {
+      setDeletingPostId(null);
+    }
+  };
+
+  const canDeletePost = (post: CommunityPostDto) =>
+    isCommunityAdmin ||
+    ownedPostIds.includes(post.id) ||
+    (post.author_info.type === "public" &&
+      post.author_info.username === currentUser?.username);
 
   // Load more posts
   const loadMorePosts = async () => {
@@ -146,7 +196,7 @@ export default function CommunityDetailPage() {
       setNextPage(data.next ?? null);
     } catch (err) {
       console.error("Load more posts error:", err);
-      setPostsError("Unable to load more posts. Please try again.");
+      setPostsError(err instanceof Error ? err.message : "Unable to load more posts. Please try again.");
     } finally {
       setIsLoadingMore(false);
     }
@@ -198,7 +248,7 @@ export default function CommunityDetailPage() {
       }
     } catch (err) {
       console.error("Membership update error:", err);
-      setError("Unable to update your membership. Please try again.");
+      setError(err instanceof Error ? err.message : "Unable to update your membership. Please try again.");
     } finally {
       setIsMembershipLoading(false);
     }
@@ -377,14 +427,16 @@ export default function CommunityDetailPage() {
 
       {/* Posts section */}
       <section className="py-7">
-        <div className="mb-5">
-          <h2 className="text-lg font-semibold">
-            Community posts
-          </h2>
-
-          <p className="mt-1 text-sm text-muted">
-            Updates, experiences and conversations from this community.
-          </p>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Community posts</h2>
+            <p className="mt-1 text-sm text-muted">
+              Updates, experiences and conversations from this community.
+            </p>
+          </div>
+          <Link href={`/communities/${slug}/posts/create`} className="inline-flex items-center justify-center rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:border-purple-500/40 hover:bg-purple-500/5">
+            Open full composer
+          </Link>
         </div>
 
         {/* Post composer
@@ -394,6 +446,8 @@ export default function CommunityDetailPage() {
           slug={slug}
           onPostCreated={handlePostCreated}
         />
+
+        {postActionError && <p role="alert" className="mb-4 text-sm text-red-500">{postActionError}</p>}
 
         {/* Posts error */}
         {postsError && posts.length === 0 && (
@@ -517,6 +571,18 @@ export default function CommunityDetailPage() {
 
                 {post.comments_disabled && (
                   <span>Comments disabled</span>
+                )}
+
+                {canDeletePost(post) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDeletePost(post)}
+                    disabled={deletingPostId === post.id}
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
+                  >
+                    {deletingPostId === post.id && <Loader2 size={13} className="animate-spin" />}
+                    Archive post
+                  </button>
                 )}
               </div>
             </article>
