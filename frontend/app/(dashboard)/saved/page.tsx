@@ -8,6 +8,7 @@ import {
   toggleSavePost,
 } from "@/lib/api/posts";
 import type { PostDto } from "@/lib/api/types";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 const categoryLabels: Record<string, string> = {
   love: "Love",
@@ -99,7 +100,7 @@ export default function SavedPostsPage() {
           </p>
 
           <p className="mt-1 text-xs text-muted">
-            Posts you've saved for later.
+            Posts you&apos;ve saved for later.
           </p>
         </div>
 
@@ -182,6 +183,7 @@ export default function SavedPostsPage() {
                             {anonymous ? "Anonymous" : author.display}
                           </p>
                         )}
+                        {!anonymous && author.is_admin && <VerifiedAdminBadge size={18} />}
 
                         <p className="mt-1 text-xs text-muted">
                           {anonymous

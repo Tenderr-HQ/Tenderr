@@ -41,8 +41,8 @@ export default function ForgotPasswordPage() {
             </h2>
 
             <p className="text-gray-400 text-sm mt-3 leading-relaxed">
-              Don't worry, it happens. Enter the email address
-              associated with your Ornder account and we'll
+              Don&apos;t worry, it happens. Enter the email address
+              associated with your Ornder account and we&apos;ll
               send you instructions to reset your password.
             </p>
           </div>

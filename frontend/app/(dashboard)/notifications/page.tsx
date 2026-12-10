@@ -119,6 +119,8 @@ export default function NotificationsPage() {
   }, []);
 
   useEffect(() => {
+    // Intentional async fetch on mount; state is updated after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadNotifications();
   }, [loadNotifications]);
 
@@ -247,7 +249,7 @@ export default function NotificationsPage() {
           </h1>
 
           <p className="mt-2 text-sm text-muted">
-            Keep up with what's happening around you.
+            Keep up with what&apos;s happening around you.
           </p>
         </div>
 

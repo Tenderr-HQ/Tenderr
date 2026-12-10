@@ -12,6 +12,7 @@ import {
   toggleSavePost,
 } from "@/lib/api/posts";
 import type { CommentDto, PostDto } from "@/lib/api/types";
+import AuthorChip from "@/components/identity/author-chip";
 
 function formatDate(date: string) {
   const value = new Date(date);
@@ -83,7 +84,10 @@ export default function PostDetailsPage() {
   }, [postId]);
 
   useEffect(() => {
+    // These functions start async requests and update state after they resolve.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadPost();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadComments();
   }, [loadPost, loadComments]);
 
@@ -216,29 +220,9 @@ export default function PostDetailsPage() {
       {/* Post */}
       <article className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-lg">
-              {post.author_info.type === "anonymous" ? "?" : "👤"}
-            </div>
-
-            <div className="min-w-0">
-              {post.author_info.clickable && post.author_info.username ? (
-                <Link
-                  href={`/profile/${post.author_info.username}`}
-                  className="text-sm font-semibold text-foreground hover:text-purple-400"
-                >
-                  {post.author_info.display}
-                </Link>
-              ) : (
-                <p className="text-sm font-semibold text-foreground">
-                  {post.author_info.display}
-                </p>
-              )}
-
-              <p className="mt-1 text-xs text-muted">
-                {formatDate(post.created_at)}
-              </p>
-            </div>
+          <div className="min-w-0">
+            <AuthorChip author={post.author_info} />
+            <p className="mt-1 pl-11 text-xs text-muted">{formatDate(post.created_at)}</p>
           </div>
 
           <span className="rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-400">
@@ -374,27 +358,9 @@ export default function PostDetailsPage() {
           ) : comments.length > 0 ? (
             comments.map((comment) => (
               <article key={comment.id} className="flex gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-sm text-purple-400">
-                  {comment.author_info.type === "anonymous"
-                    ? "?"
-                    : comment.author_info.display.charAt(0).toUpperCase()}
-                </div>
-
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    {comment.author_info.clickable &&
-                    comment.author_info.username ? (
-                      <Link
-                        href={`/profile/${comment.author_info.username}`}
-                        className="text-sm font-semibold text-foreground hover:text-purple-400"
-                      >
-                        {comment.author_info.display}
-                      </Link>
-                    ) : (
-                      <p className="text-sm font-semibold text-foreground">
-                        {comment.author_info.display}
-                      </p>
-                    )}
+                    <AuthorChip author={comment.author_info} showAvatar={false} />
 
                     {comment.is_op && (
                       <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] text-purple-400">

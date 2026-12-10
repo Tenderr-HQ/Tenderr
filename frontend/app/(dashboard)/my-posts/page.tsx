@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getMyPosts } from "@/lib/api/posts";
 import type { PostDto } from "@/lib/api/types";
+import AuthorChip from "@/components/identity/author-chip";
 
 const categoryLabels: Record<string, string> = {
   love: "Love",
@@ -103,6 +104,13 @@ export default function MyPostsPage() {
                   key={post.id}
                   className="rounded-2xl border border-theme bg-surface p-5 transition-colors duration-200 sm:p-6"
                 >
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <AuthorChip author={post.author_info} />
+                    <time className="text-xs text-muted" dateTime={post.created_at}>
+                      {new Date(post.created_at).toLocaleString()}
+                    </time>
+                  </div>
+
                   {/* Category */}
                   <div className="flex items-center justify-between gap-3">
                     <span className="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-500">
@@ -155,11 +163,11 @@ export default function MyPostsPage() {
           ) : (
             <div className="rounded-2xl border border-theme bg-surface px-5 py-14 text-center">
               <h2 className="font-semibold text-foreground">
-                You haven't created any posts yet.
+                You haven&apos;t created any posts yet.
               </h2>
 
               <p className="mt-2 text-sm text-muted">
-                Share what's on your mind. Your posts will appear here.
+                Share what&apos;s on your mind. Your posts will appear here.
               </p>
 
               <Link

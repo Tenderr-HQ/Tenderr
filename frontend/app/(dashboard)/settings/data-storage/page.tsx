@@ -338,8 +338,8 @@ export default function DataStorageSettingsPage() {
               </h3>
 
               <p className="mt-2 text-xs leading-5 text-muted">
-                We'll prepare an archive of your account data and
-                send you an email when it's ready.
+                We&apos;ll prepare an archive of your account data and
+                send you an email when it&apos;s ready.
               </p>
 
               {settings.export_requested_at && (

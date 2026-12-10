@@ -64,7 +64,7 @@ export default function HelpSupportPage() {
 
       <div className="mt-7">
         <p className="text-sm font-medium text-purple-400">
-          We're here to help
+          We&apos;re here to help
         </p>
 
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">

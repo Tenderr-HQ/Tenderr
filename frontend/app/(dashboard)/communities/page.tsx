@@ -27,13 +27,13 @@ export default function CommunitiesPage() {
       {/* Introduction */}
       <div className="mb-8 rounded-2xl border border-purple-500/15 bg-surface p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-foreground">
-          You don't have to go through it alone.
+          You don&apos;t have to go through it alone.
         </h2>
 
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
           Discover communities built around shared experiences,
           support and understanding. Connect with people who
-          understand what you're going through.
+          understand what you&apos;re going through.
         </p>
       </div>
 

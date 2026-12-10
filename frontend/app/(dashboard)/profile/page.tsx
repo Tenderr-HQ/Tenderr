@@ -3,12 +3,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { getMe, getMyCompanions } from "@/lib/api/accounts";
+import { getCachedMe, getMyCompanions } from "@/lib/api/accounts";
 import { getCommunities, getMyCommunities } from "@/lib/api/communities";
 import { apiClient } from "@/lib/api/client";
 import { getMyPosts } from "@/lib/api/posts";
 import type { CommunityDto, MeDto, MembershipDto, Paginated, PostDto } from "@/lib/api/types";
-import { BadgeCheck, Loader2, Users } from "lucide-react";
+import { Loader2, Users } from "lucide-react";
+import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 
 const categoryLabels: Record<string, string> = {
   career: "Career",
@@ -139,7 +140,7 @@ export default function ProfilePage() {
       try {
         setError("");
 
-        const data = await getMe();
+        const data = await getCachedMe();
 
         if (!cancelled) {
           setUser(data);
@@ -418,11 +419,7 @@ export default function ProfilePage() {
               </h1>
 
               {user.is_verified_admin && (
-                <BadgeCheck
-                  className="h-5 w-5 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
-                  fill="currentColor"
-                  aria-label="Verified account"
-                />
+                <VerifiedAdminBadge />
               )}
             </div>
 
@@ -571,12 +568,8 @@ export default function ProfilePage() {
                               {authorName}
                             </span>
 
-                            {!isAnonymous && user.is_verified_admin && (
-                              <BadgeCheck
-                                className="h-5 w-5 shrink-0 text-purple-500 [&>path:last-child]:stroke-white"
-                                fill="currentColor"
-                                aria-label="Verified account"
-                              />
+                            {!isAnonymous && author.is_admin && (
+                              <VerifiedAdminBadge />
                             )}
                           </div>
 

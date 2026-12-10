@@ -255,7 +255,7 @@ export default function LanguageSettingsPage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
 
         <p className="text-xs leading-5 text-muted">
-          Your language preference is saved to your account. Ornder's
+          Your language preference is saved to your account. Ornder&apos;s
           internationalization provider will use this preference to apply
           translations across the interface.
         </p>

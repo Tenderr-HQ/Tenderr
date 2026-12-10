@@ -156,7 +156,7 @@ export default function HelpPage() {
         </h2>
 
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-400">
-          If you cannot find the answer you're looking for, tell us about the
+          If you cannot find the answer you&apos;re looking for, tell us about the
           problem.
         </p>
 

@@ -123,9 +123,14 @@ function clearAuthCookies(response: NextResponse) {
   });
 }
 
-async function readJson(response: Response): Promise<any> {
+async function readJson(
+  response: Response
+): Promise<Record<string, unknown>> {
   try {
-    return await response.json();
+    const data: unknown = await response.json();
+    return typeof data === "object" && data !== null && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }

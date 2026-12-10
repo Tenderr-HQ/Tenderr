@@ -42,6 +42,8 @@ export default function CompanionsPage() {
   }, []);
 
   useEffect(() => {
+    // Intentional async fetch on mount; state is updated after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchCompanions();
   }, [fetchCompanions]);
 
@@ -104,7 +106,7 @@ export default function CompanionsPage() {
 
         <p className="mt-2 text-sm leading-6 text-gray-400">
           Meaningful connections begin with mutual agreement.
-          Manage the people you've connected with here.
+          Manage the people you&apos;ve connected with here.
         </p>
       </div>
 
@@ -274,7 +276,7 @@ export default function CompanionsPage() {
 
             <p className="mt-2 text-sm text-gray-400">
               When someone requests to become your companion,
-              you'll find their request here.
+              you&apos;ll find their request here.
             </p>
           </div>
         ) : (

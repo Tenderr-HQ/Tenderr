@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import {
-  getMe,
+  getCachedMe,
   updateMyProfile,
   changeUsername,
   uploadAvatar,
@@ -43,7 +43,7 @@ export default function EditProfilePage() {
 
     async function loadProfile() {
       try {
-        const profile = await getMe();
+        const profile = await getCachedMe();
 
         if (!active) return;
 
@@ -180,7 +180,7 @@ export default function EditProfilePage() {
       }
 
       // 4. Fetch the updated profile
-      const updatedUser = await getMe();
+      const updatedUser = await getCachedMe();
 
       setUser(updatedUser);
       setName(updatedUser.display_name || "");
@@ -384,7 +384,7 @@ export default function EditProfilePage() {
           <p className="mt-2 text-xs leading-6 text-muted">
             Your profile information is separate from your anonymous posts.
             Changing your display name does not change the identity settings
-            of posts you've already published.
+            of posts you&apos;ve already published.
           </p>
         </div>
 
