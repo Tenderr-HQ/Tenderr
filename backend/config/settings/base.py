@@ -99,6 +99,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.apple',
     'django_celery_beat',
     'channels',
+    'anymail',
 
     # Local apps
     'apps.accounts',
@@ -357,6 +358,11 @@ DEFAULT_FROM_EMAIL = _get_env('DEFAULT_FROM_EMAIL', default='no-reply@unheard.ap
 SERVER_EMAIL = _get_env('SERVER_EMAIL', default=DEFAULT_FROM_EMAIL)
 ADMINS = [_get_env('ADMINS', default='noc@unheard.app')]
 
+
+# Shared secret between Django and the Next.js email service.
+# Django uses it to authenticate to /api/emails/send.
+# Generate with: openssl rand -hex 32
+EMAIL_SERVICE_SECRET = _get_env('EMAIL_SERVICE_SECRET', default='')
 
 # FRONTEND (used in email links, OAuth redirects, absolute URLs)
 

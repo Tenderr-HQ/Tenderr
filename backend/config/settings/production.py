@@ -73,15 +73,41 @@ CACHES = {
     },
 }
 
+
+# EMAIL — Resend (via django-anymail)
+# We use the Resend API backend instead of SMTP because:
+#   - Faster (HTTP vs SMTP handshake)
+#   - Native support for Resend's tracking webhooks
+#   - No need to manage SMTP ports/TLS
+
+EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
+
+ANYMAIL = {
+    "RESEND_API_KEY": _get_env('RESEND_API_KEY', required=True),
+}
+
+# Default sender — must be on a domain you verified in Resend.
+# Example: no-reply@yourdomain.com
+DEFAULT_FROM_EMAIL = _get_env(
+    'DEFAULT_FROM_EMAIL',
+    default='no-reply@update.ornder.com', 
+)
+
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+ADMINS = [('Admin', _get_env('ADMIN_EMAIL', default='admin@update.ornder.com'))]
+
+assert EMAIL_SERVICE_SECRET, 'EMAIL_SERVICE_SECRET must be set in production.'
+
 # EMAIL — real SMTP
 
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = _get_env('EMAIL_HOST', required=True)
-EMAIL_PORT = _get_int('EMAIL_PORT', default=587)
-EMAIL_USE_TLS = _get_bool('EMAIL_USE_TLS', default=True)
-EMAIL_HOST_USER = _get_env('EMAIL_HOST_USER', required=True)
-EMAIL_HOST_PASSWORD = _get_env('EMAIL_HOST_PASSWORD', required=True)
-EMAIL_TIMEOUT = _get_int('EMAIL_TIMEOUT', default=10)
+# EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# EMAIL_HOST = _get_env('EMAIL_HOST', required=True)
+# EMAIL_PORT = _get_int('EMAIL_PORT', default=587)
+# EMAIL_USE_TLS = _get_bool('EMAIL_USE_TLS', default=True)
+# EMAIL_HOST_USER = _get_env('EMAIL_HOST_USER', required=True)
+# EMAIL_HOST_PASSWORD = _get_env('EMAIL_HOST_PASSWORD', required=True)
+# EMAIL_TIMEOUT = _get_int('EMAIL_TIMEOUT', default=10)
 
 
 # STATIC & MEDIA — S3 (or Cloudinary)
