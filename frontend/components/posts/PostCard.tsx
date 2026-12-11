@@ -7,7 +7,6 @@ import Link from "next/link";
 import {
   Bookmark,
   Check,
-  Heart,
   MessageCircle,
   Mail,
   Send,
@@ -19,7 +18,6 @@ import {
 } from "lucide-react";
 
 import {
-  toggleReaction,
   sendLetter,
   getComments,
   getCommentReplies,
@@ -29,26 +27,17 @@ import {
 } from "@/lib/api/posts";
 import { getCachedMe } from "@/lib/api/accounts";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
+import PostReactions from "@/components/posts/PostReactions";
 import PostCardTools from "@/components/posts/PostCardTools";
 import ReportContentButton from "@/components/moderator/report-content-button";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import type {
-  ReactionType,
   ReactionSummary,
   CommentDto,
   MeDto,
   PostIntent,
 } from "@/lib/api/types";
-
-const reactions: {
-  type: ReactionType;
-  emoji: string;
-  label: string;
-}[] = [
-  { type: "love", emoji: "❤️", label: "Love" },
-  { type: "me_too", emoji: "🤝", label: "Me Too" },
-];
 
 export type PostCardData = {
   id: number | string;
@@ -85,18 +74,6 @@ export default function PostCard({
   onArchived,
   onSavedChange,
 }: PostCardProps) {
-  const [reactionCounts, setReactionCounts] = useState({
-    love: post.reactions?.love ?? 0,
-    me_too: post.reactions?.me_too ?? 0,
-  });
-
-  const [myReaction, setMyReaction] = useState<ReactionType | null>(
-    post.reactions?.mine?.[0] ?? null
-  );
-
-  const [reactionLoading, setReactionLoading] = useState(false);
-  const [reactionPanelOpen, setReactionPanelOpen] = useState(false);
-
   const [saved, setSaved] = useState(post.saved ?? false);
   const [saveLoading, setSaveLoading] = useState(false);
   const [isArchived, setIsArchived] = useState(false);
@@ -194,23 +171,6 @@ export default function PostCard({
     "Your profile";
 
   const currentUserInitial = currentUserName.charAt(0).toUpperCase();
-
-  // Synchronize reactions with the latest server data.
-  useEffect(() => {
-    // These effects reconcile local interaction state with updated post props.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setReactionCounts({
-      love: post.reactions?.love ?? 0,
-      me_too: post.reactions?.me_too ?? 0,
-    });
-
-    setMyReaction(post.reactions?.mine?.[0] ?? null);
-  }, [
-    post.id,
-    post.reactions?.love,
-    post.reactions?.me_too,
-    post.reactions?.mine?.[0],
-  ]);
 
   // Synchronize saved state.
   useEffect(() => {
@@ -420,49 +380,6 @@ export default function PostCard({
     setIsArchived(true);
     onArchived?.();
   };
-
-  // Add, replace or remove a reaction.
-  async function handleReaction(type: ReactionType) {
-    if (reactionLoading) return;
-
-    const previousReaction = myReaction;
-    const previousCounts = { ...reactionCounts };
-    const removingReaction = previousReaction === type;
-
-    setReactionCounts((current) => {
-      const updated = { ...current };
-
-      if (previousReaction) {
-        updated[previousReaction] = Math.max(
-          0,
-          updated[previousReaction] - 1
-        );
-      }
-
-      if (!removingReaction) {
-        updated[type] += 1;
-      }
-
-      return updated;
-    });
-
-    setMyReaction(removingReaction ? null : type);
-    setReactionLoading(true);
-
-    try {
-      await toggleReaction(String(post.id), type);
-    } catch (error) {
-      setReactionCounts(previousCounts);
-      setMyReaction(previousReaction);
-
-      console.error("Could not update reaction:", error);
-    } finally {
-      setReactionLoading(false);
-      setReactionPanelOpen(false);
-    }
-  }
-
-  const totalReactions = reactionCounts.love + reactionCounts.me_too;
 
   const showVerifiedBadge =
     !post.anonymous && post.verified === true;
@@ -1019,79 +936,8 @@ export default function PostCard({
 
       {/* Engagement */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-theme pt-3 sm:mt-5 sm:gap-3">
-        <div className="flex items-center gap-0.5 sm:gap-1">
-
-          {/* Reaction selector */}
-          <div
-            className="relative"
-            onMouseEnter={() => setReactionPanelOpen(true)}
-            onMouseLeave={() => setReactionPanelOpen(false)}
-          >
-            <div
-              role="group"
-              aria-label="Choose a reaction"
-              className={`absolute bottom-full left-0 z-30 mb-3 flex items-center gap-1.5 rounded-2xl border border-purple-500/20 bg-surface p-2 shadow-xl shadow-purple-950/15 transition-all duration-200 ${
-                reactionPanelOpen
-                  ? "visible translate-y-0 scale-100 opacity-100"
-                  : "invisible translate-y-2 scale-90 opacity-0"
-              }`}
-            >
-              {reactions.map((reaction) => {
-                const active = myReaction === reaction.type;
-
-                return (
-                  <button
-                    key={reaction.type}
-                    type="button"
-                    onClick={() => handleReaction(reaction.type)}
-                    disabled={reactionLoading}
-                    aria-label={reaction.label}
-                    aria-pressed={active}
-                    title={reaction.label}
-                    className={`group flex h-11 w-11 flex-col items-center justify-center rounded-xl transition-all duration-200 hover:-translate-y-1 hover:bg-purple-500/10 active:scale-90 disabled:cursor-wait disabled:opacity-50 sm:h-12 sm:w-12 ${
-                      active
-                        ? "bg-purple-500/15 ring-1 ring-purple-500/40"
-                        : ""
-                    }`}
-                  >
-                    <span className="text-xl transition-transform duration-200 group-hover:scale-125 sm:text-2xl">
-                      {reaction.emoji}
-                    </span>
-
-                    <span className="mt-0.5 text-[9px] font-medium text-muted">
-                      {reaction.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setReactionPanelOpen((open) => !open)}
-              aria-label="Choose a reaction"
-              aria-expanded={reactionPanelOpen}
-              className={`flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-medium outline-none transition-all duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:gap-2 sm:px-3 sm:text-xs ${
-                myReaction
-                  ? "bg-purple-500/10 text-purple-500"
-                  : "text-muted hover:bg-purple-500/10 hover:text-purple-500"
-              }`}
-            >
-              {myReaction ? (
-                <span className="text-base leading-none sm:text-lg">
-                  {
-                    reactions.find(
-                      (reaction) => reaction.type === myReaction
-                    )?.emoji
-                  }
-                </span>
-              ) : (
-                <Heart className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-              )}
-
-              {totalReactions}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
+          <PostReactions postId={String(post.id)} reactions={post.reactions} />
 
           {/* Comments button: only available when comments are enabled */}
           {post.allowComments && (
