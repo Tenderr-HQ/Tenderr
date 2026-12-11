@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ReactionTotal } from "@/components/posts/ReactionEmoji";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { communityError, getNextCommunityPage } from "@/lib/api/communities-v2";
@@ -139,7 +138,7 @@ export function CommunityMedia({ post }: { post: CommunityPostV2 }) {
 
 export function Engagement({ post }: { post: CommunityPostV2 }) {
   return <span className="flex flex-wrap gap-4 text-sm text-muted">
-    {typeof post.reaction_count === "number" && <ReactionTotal count={post.reaction_count} />}
+    {typeof post.reaction_count === "number" && <span>{post.reaction_count} reactions</span>}
     {typeof post.comments_count === "number" && <span>{post.comments_count} comments</span>}
   </span>;
 }

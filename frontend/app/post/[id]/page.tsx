@@ -8,12 +8,13 @@ import {
   createComment,
   getComments,
   getPost,
+  toggleReaction,
   toggleSavePost,
   deletePost,
 } from "@/lib/api/posts";
 import type { CommentDto, PostDto } from "@/lib/api/types";
 import AuthorChip from "@/components/identity/author-chip";
-import PostReactions from "@/components/posts/PostReactions";
+import ReactionEmoji from "@/components/posts/ReactionEmoji";
 import PostCardTools from "@/components/posts/PostCardTools";
 
 function formatDate(date: string) {
@@ -47,6 +48,7 @@ export default function PostDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [reactionLoading, setReactionLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [error, setError] = useState("");
@@ -91,6 +93,21 @@ export default function PostDetailsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadComments();
   }, [loadPost, loadComments]);
+
+  const handleReaction = async () => {
+    if (!post || reactionLoading) return;
+
+    setReactionLoading(true);
+
+    try {
+      await toggleReaction(post.id, "love");
+      await loadPost();
+    } catch {
+      setError("We couldn't update your reaction. Please try again.");
+    } finally {
+      setReactionLoading(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!post || saving) return;
@@ -192,6 +209,8 @@ export default function PostDetailsPage() {
     );
   }
 
+  const hasReacted = post.reactions.mine.includes("love");
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <button
@@ -234,14 +253,26 @@ export default function PostDetailsPage() {
           {post.content}
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-b border-theme pb-5 text-xs text-muted">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-theme pb-5 text-xs text-muted">
+          <span>
+            {post.reactions.love} people found this meaningful
+          </span>
           <span>
             {post.comments_count ?? comments.length} comments
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
-          <PostReactions postId={post.id} reactions={post.reactions} />
+        <div className="flex items-center justify-between gap-2 pt-4">
+          <button
+            onClick={handleReaction}
+            disabled={reactionLoading}
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition hover:bg-purple-500/10 disabled:opacity-50 ${
+              hasReacted ? "text-purple-400" : "text-muted"
+            }`}
+          >
+            <ReactionEmoji type="love" className={`size-5 ${hasReacted ? "" : "saturate-50"}`} />
+            <span>{hasReacted ? "Liked" : "Like"}</span>
+          </button>
 
           <button
             onClick={handleShare}

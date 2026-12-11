@@ -1,8 +1,6 @@
 
 "use client";
 
-import { ReactionTotal } from "@/components/posts/ReactionEmoji";
-
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -441,7 +439,7 @@ export default function ExplorePanel() {
                     </p>
 
                     <div className="mt-3 flex items-center gap-3 text-xs text-muted">
-                      <ReactionTotal count={post.reactions.love + post.reactions.me_too} />
+                      <span>{post.reactions.love} reactions</span>
                       <span>{post.comments_count ?? 0} comments</span>
                     </div>
                     </Link>
