@@ -1,6 +1,8 @@
 
 "use client";
 
+import ReactionEmoji from "@/components/posts/ReactionEmoji";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -310,7 +312,7 @@ export default function CategoryDetailsPage() {
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#2b2038] pt-4">
                 <div className="flex gap-5 text-xs text-gray-500">
-                  <span>♡ {post.likes}</span>
+                  <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="love" className="size-4" /> {post.likes} likes</span>
                   <span>◯ {post.comments} comments</span>
                 </div>
 
