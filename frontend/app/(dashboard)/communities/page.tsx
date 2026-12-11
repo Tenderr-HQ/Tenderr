@@ -1,8 +1,11 @@
 
+import CommunitiesHub from "@/components/communities/v2/hub";
+import { communitiesV2Enabled } from "@/lib/api/communities-v2";
 import CommunityList from "@/components/communities/community-list";
 import { Users } from "lucide-react";
 
 export default function CommunitiesPage() {
+  if (communitiesV2Enabled) return <CommunitiesHub directory={<CommunityList />} />;
   return (
     <div className="mx-auto w-full max-w-5xl text-foreground transition-colors duration-200">
       {/* Page heading */}

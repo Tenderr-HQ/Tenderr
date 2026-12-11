@@ -27,6 +27,8 @@ import { getCachedMe } from "@/lib/api/accounts";
 
 import { apiClient } from "@/lib/api/client";
 
+import CommunityDetail from "@/components/communities/v2/community-detail";
+import { communitiesV2Enabled, isCommunityModerator, type CommunityPostV2 } from "@/lib/api/communities-v2";
 import CommunityPostComposer from "@/components/communities/community-post-composer";
 import AuthorChip from "@/components/identity/author-chip";
 import PostCardTools from "@/components/posts/PostCardTools";
@@ -55,9 +57,14 @@ function formatDate(date: string) {
 export default function CommunityDetailPage() {
   return (
     <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><OrnderSpinner size={36} label="Loading community" className="text-purple-500" /></div>}>
-      <CommunityDetailContent />
+      {communitiesV2Enabled ? <CommunityRoute /> : <CommunityDetailContent />}
     </Suspense>
   );
+}
+
+function CommunityRoute() {
+  const { slug } = useParams<{ slug: string }>();
+  return <CommunityDetail key={slug} slug={slug} legacy={<CommunityDetailContent />} />;
 }
 
 function CommunityDetailContent() {
@@ -128,6 +135,12 @@ function CommunityDetailContent() {
     [community, currentUser],
   );
 
+  const visiblePosts = posts.filter(item => {
+    const post = item as CommunityPostDto & Partial<CommunityPostV2>;
+    if (post.kind === "article") return false;
+    return !post.status || post.status === "approved" || isCommunityModerator(community?.viewer_role ?? null);
+  });
+
   // Add newly created post to the feed
   const handlePostCreated = (newPost: CommunityPostDto) => {
     setOwnedPostIds((previous) => previous.includes(newPost.id) ? previous : [...previous, newPost.id]);
@@ -167,11 +180,11 @@ function CommunityDetailContent() {
     }
   };
 
-  const canDeletePost = (post: CommunityPostDto) =>
-    isCommunityAdmin ||
-    ownedPostIds.includes(post.id) ||
-    (post.author_info.type === "public" &&
-      post.author_info.username === currentUser?.username);
+  const canDeletePost = (post: CommunityPostDto & Partial<CommunityPostV2>) =>
+    post.can_delete ?? (isCommunityAdmin ||
+      ownedPostIds.includes(post.id) ||
+      (post.author_info.type === "public" &&
+        post.author_info.username === currentUser?.username));
 
   // Load more posts
   const loadMorePosts = async () => {
@@ -446,13 +459,14 @@ function CommunityDetailContent() {
             Membership is required for discussion participation, not reading posts. */}
         <CommunityPostComposer
           slug={slug}
+          viewerRole={community.viewer_role}
           onPostCreated={handlePostCreated}
         />
 
         {postActionError && <p role="alert" className="mb-4 text-sm text-red-500">{postActionError}</p>}
 
         {/* Posts error */}
-        {postsError && posts.length === 0 && (
+        {postsError && visiblePosts.length === 0 && (
           <div className="rounded-xl border border-theme bg-surface p-5 text-center">
             <p className="text-sm text-red-500">{postsError}</p>
 
@@ -466,7 +480,7 @@ function CommunityDetailContent() {
         )}
 
         {/* Empty state */}
-        {!postsError && posts.length === 0 && (
+        {!postsError && visiblePosts.length === 0 && (
           <div className="rounded-2xl border border-dashed border-theme bg-surface px-5 py-12 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/10">
               <MessageCircle size={22} className="text-purple-500" />
@@ -485,7 +499,7 @@ function CommunityDetailContent() {
 
         {/* Posts feed */}
         <div className="space-y-4">
-          {posts.map((post) => (
+          {visiblePosts.map((post) => (
             <article
               key={post.id}
               id={`post-${post.id}`}

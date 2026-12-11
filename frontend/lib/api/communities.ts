@@ -15,6 +15,14 @@
  *   - DiscussionMessage: flat, chronological. No threading.
  */
 import { apiClient, withMultipart } from './client';
+// V2 contracts live separately so legacy creation and lists retain their payloads.
+export {
+  approveCommunityPost, assignCommunityAdmin, assignCommunityModerator, createCommunityPostComment, createCommunityPostV2,
+  getCommunityAnalytics, getCommunityHub, getCommunityMembers, getCommunityPost, getCommunityPostComments, getCommunityPostsV2,
+  getCommunityV2, getUserWarnings, pinCommunityPost, rejectCommunityPost, removeCommunityComment, removeCommunityMember,
+  removeCommunityModerator, removeDiscussionMessage, suspendCommunityMember, unsuspendCommunityMember, warnCommunityMember,
+} from "./communities-v2";
+
 import type {
   CommunityDetailDto, CommunityDto, CommunityPostDto,
   CreateCommunityPostPayload, CreateDiscussionPayload,
