@@ -122,6 +122,7 @@ function errorResponse(
       status,
       headers: {
         "Cache-Control": "no-store",
+        ...(status >= 500 ? { "X-Ornder-Error-Origin": "proxy" } : {}),
       },
     }
   );
@@ -223,7 +224,6 @@ async function refreshAccessToken(
         {
           status: response.status,
           statusText: response.statusText,
-          response: responseData,
         }
       );
 
@@ -269,11 +269,8 @@ async function refreshAccessToken(
       status: "success",
       tokens,
     };
-  } catch (error) {
-    console.error(
-      "[Ornder Proxy] Token refresh failed:",
-      error
-    );
+  } catch {
+    console.error("[Ornder Proxy] Token refresh request failed.");
 
     return { status: "unavailable" };
   }
@@ -437,11 +434,8 @@ async function handleProxy(
 
   try {
     djangoResponse = await sendRequest(accessToken);
-  } catch (error) {
-    console.error(
-      "[Ornder Proxy] API request failed:",
-      error
-    );
+  } catch {
+    console.error("[Ornder Proxy] API request failed.", { method });
 
     return errorResponse(
       "Unable to reach the API server.",
@@ -483,11 +477,8 @@ async function handleProxy(
       djangoResponse = await sendRequest(
         result.tokens.access
       );
-    } catch (error) {
-      console.error(
-        "[Ornder Proxy] Retry failed:",
-        error
-      );
+    } catch {
+      console.error("[Ornder Proxy] API request retry failed.", { method });
 
       return errorResponse(
         "Unable to reach the API server.",
@@ -509,9 +500,26 @@ async function handleProxy(
     djangoResponse.status === 204 ||
     djangoResponse.status === 304;
 
-  const responseBody = hasNoBody
-    ? null
-    : await djangoResponse.arrayBuffer();
+  let responseBody: ArrayBuffer | null = null;
+  if (!hasNoBody) {
+    try {
+      responseBody = await djangoResponse.arrayBuffer();
+    } catch {
+      console.error("[Ornder Proxy] Unable to read upstream response.", {
+        method,
+        status: djangoResponse.status,
+      });
+      return errorResponse("Unable to read the API server response.", 502, updatedTokens);
+    }
+  }
+
+  if (djangoResponse.status >= 500) {
+    responseHeaders.set("X-Ornder-Error-Origin", "upstream");
+    console.error("[Ornder Proxy] Upstream returned a server error.", {
+      method,
+      status: djangoResponse.status,
+    });
+  }
 
   const response = new NextResponse(responseBody, {
     status: djangoResponse.status,

@@ -7,8 +7,8 @@ import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import CommunityCard from "./community-card";
 import { getCommunities } from "@/lib/api/communities";
-import { apiClient } from "@/lib/api/client";
-import type { CommunityDto, Paginated } from "@/lib/api/types";
+import { ApiError } from "@/lib/api/errors";
+import type { CommunityDto } from "@/lib/api/types";
 
 export default function CommunityList() {
   const [communities, setCommunities] = useState<CommunityDto[]>([]);
@@ -30,7 +30,7 @@ export default function CommunityList() {
       );
       setNextPage(response.next);
     } catch (err) {
-      console.error("Unable to load communities:", err);
+      console.error("Unable to load communities", { status: err instanceof ApiError ? err.status : undefined });
       setError(err instanceof Error ? err.message : "Unable to load communities. Please try again.");
     } finally {
       setIsLoading(false);
@@ -48,9 +48,7 @@ export default function CommunityList() {
       setIsLoadingMore(true);
       setError("");
 
-      const { data } = await apiClient.get<Paginated<CommunityDto>>(
-        nextPage,
-      );
+      const data = await getCommunities(nextPage);
 
       setCommunities((previous) => {
         const existingSlugs = new Set(
@@ -68,7 +66,7 @@ export default function CommunityList() {
 
       setNextPage(data.next);
     } catch (err) {
-      console.error("Unable to load more communities:", err);
+      console.error("Unable to load more communities", { status: err instanceof ApiError ? err.status : undefined });
       setError(err instanceof Error ? err.message : "Unable to load more communities. Please try again.");
     } finally {
       setIsLoadingMore(false);

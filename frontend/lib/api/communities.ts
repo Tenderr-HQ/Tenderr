@@ -15,6 +15,7 @@
  *   - DiscussionMessage: flat, chronological. No threading.
  */
 import { apiClient, withMultipart } from './client';
+import { getNextCommunityPage } from './communities-v2';
 // V2 contracts live separately so legacy creation and lists retain their payloads.
 export {
   approveCommunityPost, assignCommunityAdmin, assignCommunityModerator, createCommunityPostComment, createCommunityPostV2,
@@ -40,7 +41,8 @@ import type {
  * `is_member` is computed for the current viewer — use it to render
  * the "Join" or "Leave" button.
  */
-export async function getCommunities(): Promise<Paginated<CommunityDto>> {
+export async function getCommunities(next?: string): Promise<Paginated<CommunityDto>> {
+  if (next) return getNextCommunityPage<CommunityDto>(next, 'communities/');
   const { data } = await apiClient.get<Paginated<CommunityDto>>('communities/');
   return data;
 }
