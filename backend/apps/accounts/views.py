@@ -170,7 +170,6 @@ class MyStandWithListView(generics.ListAPIView):
 
 
 # ---------- Companion ----------
-
 class CompanionRequestView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
@@ -188,17 +187,31 @@ class CompanionRequestView(APIView):
         if not target.accepts_companion_requests:
             return Response({'detail': 'This user is not accepting companion requests.'}, status=403)
 
-        if Companion.objects.filter(initiator=target, recipient=request.user, status='pending').exists():
-            return Response({'detail': 'They already sent you a request — accept it.'}, status=409)
-
-        existing = Companion.objects.filter(
-            initiator=request.user, recipient=target
-        ).first() or Companion.objects.filter(
-            initiator=target, recipient=request.user
+        # Case 1: target has already sent YOU a pending request
+        incoming = Companion.objects.filter(
+            initiator=target, recipient=request.user, status='pending',
         ).first()
+        if incoming:
+            return Response({
+                'detail': 'They already sent you a request — accept it instead.',
+                'reason': 'incoming_request',
+                'companion_id': incoming.id,
+                'status': incoming.status,
+            }, status=409)
 
+        # Case 2: some row already exists (pending, accepted, or declined)
+        existing = (
+            Companion.objects.filter(initiator=request.user, recipient=target).first()
+            or Companion.objects.filter(initiator=target, recipient=request.user).first()
+        )
         if existing:
-            return Response({'detail': 'Companion exists or pending.', 'status': existing.status}, status=409)
+            return Response({
+                'detail': 'Companion relationship already exists or is pending.',
+                'reason': 'already_exists',
+                'companion_id': existing.id,
+                'status': existing.status,
+                'initiated_by_me': str(existing.initiator_id) == str(request.user.id),
+            }, status=409)
 
         comp = Companion.objects.create(
             initiator=request.user, recipient=target, status='pending',

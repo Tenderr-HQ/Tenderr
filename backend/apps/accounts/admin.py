@@ -28,6 +28,34 @@ class BlockInline(admin.TabularInline):
     verbose_name_plural = 'Blocked users'
 
 
+class InitiatedCompanionInline(admin.TabularInline):
+    """
+    Shows companions this user initiated (either pending, accepted, or declined).
+    """
+    model = Companion
+    fk_name = 'initiator'
+    extra = 0
+    autocomplete_fields = ('recipient',)
+    fields = ('recipient', 'status', 'created_at', 'responded_at')
+    readonly_fields = ('created_at', 'responded_at')
+    verbose_name_plural = 'Companions (initiated by this user)'
+    ordering = ('-created_at',)
+
+
+class ReceivedCompanionInline(admin.TabularInline):
+    """
+    Shows companions other users have sent to this user.
+    """
+    model = Companion
+    fk_name = 'recipient'
+    extra = 0
+    autocomplete_fields = ('initiator',)
+    fields = ('initiator', 'status', 'created_at', 'responded_at')
+    readonly_fields = ('created_at', 'responded_at')
+    verbose_name_plural = 'Companions (received by this user)'
+    ordering = ('-created_at',)
+
+
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     ordering = ('-date_joined',)
@@ -46,7 +74,11 @@ class UserAdmin(BaseUserAdmin):
         'id', 'date_joined', 'last_login', 'last_active',
         'last_login_ip', 'last_user_agent',
     )
-    inlines = [StandWithInline, BlockInline]
+    inlines = [
+        StandWithInline, BlockInline,
+        InitiatedCompanionInline,
+        ReceivedCompanionInline,
+    ]
 
     fieldsets = (
         (None, {'fields': ('id', 'email', 'password')}),
