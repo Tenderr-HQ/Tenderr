@@ -46,7 +46,7 @@ urlpatterns = [
     # All accepted companions (both directions), private to the user
     path('me/companions/', MyCompanionsView.as_view(), name='my-companions'),
     # Incoming pending requests only (recipient = me)
-    path('me/companions/pending/', MyCompanionRequestsView.as_view(), name='my-pending-companions'),
+    path('me/companions/pending/', MyPendingCompanionRequestsView.as_view(), name='my-pending-companions'),
 
     # -- Send request --
     # Target a specific user by username
