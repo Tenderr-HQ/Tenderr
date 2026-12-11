@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
+import { createCommunityPostV2, isCommunityModerator, type CommunityRole } from "@/lib/api/communities-v2";
 import { createCommunityPost } from "@/lib/api/communities";
 import { ApiError } from "@/lib/api/errors";
 import type { CommunityPostDto } from "@/lib/api/types";
@@ -54,13 +55,20 @@ function sanitizeDiagnostic(
 
 interface CommunityPostComposerProps {
   slug: string;
+  viewerRole?: CommunityRole | null;
   onPostCreated: (post: CommunityPostDto) => void;
 }
 
 export default function CommunityPostComposer({
   slug,
+  viewerRole,
   onPostCreated,
 }: CommunityPostComposerProps) {
+  const usesV2 = viewerRole !== undefined;
+  const forcePublic = usesV2 && isCommunityModerator(viewerRole ?? null);
+  const contentLimit = usesV2 ? 2000 : 5000;
+  const submissionLock = useRef(false);
+  const [notice, setNotice] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState("");
@@ -92,24 +100,35 @@ export default function CommunityPostComposer({
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!title.trim() || !content.trim()) {
+    if (submissionLock.current) return;
+    if ((!usesV2 && !title.trim()) || !content.trim()) {
       setError("Please enter both a title and post content.");
       return;
     }
 
+    submissionLock.current = true;
     try {
+      setNotice("");
       setIsSubmitting(true);
       setError("");
       setDiagnostic("");
 
-      const post = await createCommunityPost(slug, {
-        title: title.trim(),
+      const payload = {
         content: content.trim(),
         media,
-        is_anonymous: media ? false : isAnonymous,
-      });
-
-      onPostCreated(post);
+        is_anonymous: !media && !forcePublic && isAnonymous,
+      };
+      if (usesV2) {
+        const post = await createCommunityPostV2(slug, { ...payload, kind: "post" });
+        if (!post.id || post.kind !== "post" || (post.status !== "pending" && post.status !== "approved")) {
+          setError("The server returned an unexpected submission result. Check the community before trying again.");
+          return;
+        }
+        if (post.status === "pending") setNotice("Your post is under review. Moderators will approve it shortly.");
+        else onPostCreated(post);
+      } else {
+        onPostCreated(await createCommunityPost(slug, { ...payload, title: title.trim() }));
+      }
 
       setTitle("");
       setContent("");
@@ -144,6 +163,7 @@ export default function CommunityPostComposer({
       }
       setError(err instanceof Error ? err.message : "Unable to publish your post. Please try again.");
     } finally {
+      submissionLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -161,7 +181,7 @@ export default function CommunityPostComposer({
       </div>
 
       <div className="space-y-4">
-        <div>
+        {!usesV2 && <div>
           <label htmlFor="community-post-title" className="mb-2 block text-sm font-medium">
             Post title
           </label>
@@ -179,7 +199,7 @@ export default function CommunityPostComposer({
           <p className="mt-1 text-right text-xs text-muted">
             {title.length}/200
           </p>
-        </div>
+        </div>}
 
         <div>
           <label htmlFor="community-post-content" className="mb-2 block text-sm font-medium">
@@ -190,7 +210,7 @@ export default function CommunityPostComposer({
             id="community-post-content"
             value={content}
             onChange={(event) => setContent(event.target.value)}
-            maxLength={5000}
+            maxLength={contentLimit}
             rows={5}
             placeholder="Share your experience, thoughts or advice..."
             className="w-full resize-y rounded-xl border border-theme bg-background px-4 py-3 text-sm leading-6 outline-none transition focus:border-purple-500"
@@ -198,7 +218,7 @@ export default function CommunityPostComposer({
           />
 
           <p className="mt-1 text-right text-xs text-muted">
-            {content.length}/5,000
+            {content.length}/{contentLimit.toLocaleString()}
           </p>
         </div>
 
@@ -259,7 +279,7 @@ export default function CommunityPostComposer({
             </button>
           </div>
 
-          <button
+          {!forcePublic && <button
             type="button"
             disabled={!!media}
             onClick={() => setIsAnonymous((previous) => !previous)}
@@ -272,7 +292,7 @@ export default function CommunityPostComposer({
             )}
 
             {isAnonymous ? "Post anonymously" : "Post publicly"}
-          </button>
+          </button>}
         </div>
 
         {media && (
@@ -282,6 +302,7 @@ export default function CommunityPostComposer({
           </p>
         )}
 
+        {notice && <p role="status" className="text-sm text-purple-500">{notice}</p>}
         {error && (
           <div>
             <p role="alert" className="text-sm text-red-500">{error}</p>
@@ -296,7 +317,7 @@ export default function CommunityPostComposer({
 
         <button
           type="submit"
-          disabled={isSubmitting || !title.trim() || !content.trim()}
+          disabled={isSubmitting || (!usesV2 && !title.trim()) || !content.trim()}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isSubmitting ? (

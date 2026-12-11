@@ -308,6 +308,8 @@ export interface CommunityDto {
 }
 
 export interface CommunityDetailDto extends CommunityDto {
+  viewer_role?: "admin" | "moderator" | "member" | null;
+  viewer_is_suspended?: boolean;
   admins: Array<{
     id: string;
     username: string;

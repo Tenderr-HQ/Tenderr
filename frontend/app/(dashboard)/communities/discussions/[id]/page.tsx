@@ -27,6 +27,8 @@ import {
   getCommunity,
   joinCommunity,
 } from "@/lib/api/communities";
+import { communitiesV2Enabled, isCommunityModerator, removeDiscussionMessage } from "@/lib/api/communities-v2";
+import { button, ConfirmAction } from "@/components/communities/v2/shared";
 import { getCachedMe } from "@/lib/api/accounts";
 import { apiClient } from "@/lib/api/client";
 import type {
@@ -120,6 +122,9 @@ function DiscussionContent({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const pollingRef = useRef(false);
+  const [removingMessage, setRemovingMessage] = useState<string>();
+  const [removedMessages, setRemovedMessages] = useState<string[]>([]);
+  const canRemoveMessages = communitiesV2Enabled && isCommunityModerator(community?.viewer_role ?? null);
 
   const loadDiscussion = useCallback(async () => {
     try {
@@ -425,14 +430,20 @@ function DiscussionContent({ id }: { id: string }) {
           </div>
         ) : (
           <div className="space-y-3">
-            {messages.map((message) => (
+            {messages.filter(message => !removedMessages.includes(message.id)).map((message) => (
               <article key={message.id} className="rounded-2xl border border-theme bg-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <AuthorChip author={message.author_info} />
                   <time dateTime={message.created_at} className="text-xs text-muted">{formatDate(message.created_at)}</time>
                 </div>
                 <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-foreground">{message.content}</p>
-                <div className="mt-2"><ReportContentButton type="message" id={message.id} /></div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <ReportContentButton type="message" id={message.id} />
+                  {canRemoveMessages && <details>
+                    <summary className="cursor-pointer list-none px-2" aria-label="Discussion message actions">⋯</summary>
+                    <button className={button} onClick={() => setRemovingMessage(message.id)}>Remove message</button>
+                  </details>}
+                </div>
               </article>
             ))}
           </div>
@@ -495,6 +506,11 @@ function DiscussionContent({ id }: { id: string }) {
         </form>
       )}
 
+      {removingMessage && canRemoveMessages && <ConfirmAction title="Remove message" reason close={() => setRemovingMessage(undefined)} run={async reason => {
+        await removeDiscussionMessage(removingMessage, reason);
+        setRemovedMessages(previous => [...previous, removingMessage]);
+        setDiscussion(previous => previous ? { ...previous, message_count: Math.max(0, previous.message_count - 1) } : previous);
+      }} />}
       {actionError && <p role="alert" className="mt-3 text-sm text-red-500">{actionError}</p>}
       </div>
     </main>

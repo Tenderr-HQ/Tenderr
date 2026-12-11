@@ -69,7 +69,7 @@ function CreateCommunityPostContent() {
           </div>
         </div>
       </section>
-      <CommunityPostComposer slug={slug} onPostCreated={() => router.push(`/communities/${slug}`)} />
+      <CommunityPostComposer slug={slug} viewerRole={community.viewer_role} onPostCreated={() => router.push(`/communities/${slug}`)} />
     </main>
   );
 }
