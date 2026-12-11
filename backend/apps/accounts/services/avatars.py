@@ -38,19 +38,64 @@ def _validate(img: Image.Image, size_bytes: int) -> None:
 
 
 def _normalize(img: Image.Image) -> BytesIO:
-    if img.mode not in ('RGB', 'RGBA'):
+    """
+    Convert to a square 256×256 JPEG.
+
+    Handles every Pillow image mode (RGBA, P, L, CMYK, etc.) by
+    flattening any transparency onto a white background first —
+    because JPEG cannot represent transparency, and Pillow's
+    direct `img.convert('RGB')` fills transparent areas with black.
+
+    Why white and not black:
+      A PNG logo with a transparent background flattened onto black
+      produces a black halo that looks like a rendering bug. White
+      is the conventional background for avatars and thumbnails.
+
+    Why this matters:
+      This function used to crash with `OSError: cannot write mode
+      RGBA as JPEG` on every PNG with an alpha channel. Now it
+      handles all modes gracefully.
+    """
+    # Step 1: If the image has an alpha channel (RGBA, LA, or a
+    # palette with transparency), composite it onto a white
+    # background. Otherwise just convert to RGB.
+    if img.mode in ('RGBA', 'LA') or (img.mode == 'P' and 'transparency' in img.info):
+        # Create a white canvas the same size as the image.
+        # RGBA so the paste preserves any remaining alpha during
+        # the composite step.
+        background = Image.new('RGB', img.size, (255, 255, 255))
+
+        # If it's a palette image with transparency, convert to
+        # RGBA first so paste() knows how to blend.
+        if img.mode != 'RGBA':
+            img = img.convert('RGBA')
+
+        # Paste the image onto the white canvas using itself as
+        # the mask — this composites the alpha channel onto white,
+        # turning every transparent pixel into white.
+        background.paste(img, mask=img.split()[-1])
+
+        # The result is a fully opaque RGB image.
+        img = background
+    elif img.mode != 'RGB':
+        # No transparency, just needs a mode conversion (L, CMYK, etc.)
         img = img.convert('RGB')
+
+    # Step 2: Center-crop to square
     w, h = img.size
     side = min(w, h)
     left = (w - side) // 2
     top = (h - side) // 2
     img = img.crop((left, top, left + side, top + side))
+
+    # Step 3: Resize
     img = img.resize(AVATAR_THUMBNAIL_SIZE, Image.LANCZOS)
+
+    # Step 4: Save as JPEG
     buf = BytesIO()
     img.save(buf, format='JPEG', quality=88, optimize=True)
     buf.seek(0)
     return buf
-
 
 def process_and_save_avatar(user, uploaded_file) -> AvatarUpload:
     size_bytes = uploaded_file.size
