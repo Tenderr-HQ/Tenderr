@@ -13,6 +13,7 @@ import {
   Info,
 } from "lucide-react";
 
+import CompanionControls from "@/components/companions/companion-controls";
 import { getCachedMe, getPublicProfile, toggleStandWith } from "@/lib/api/accounts";
 import { getUserPosts } from "@/lib/api/posts";
 import { ApiError } from "@/lib/api/errors";
@@ -174,6 +175,7 @@ export default function PublicProfilePage() {
 
   // ---------- Profile state ----------
 
+  const [viewerId, setViewerId] = useState<string>();
   const [user, setUser] = useState<PublicUserDto | null>(null);
 
   const [posts, setPosts] = useState<PostDto[]>([]);
@@ -217,12 +219,15 @@ export default function PublicProfilePage() {
         // owner to the normal profile page instead of the follow view.
         try {
           const me = await getCachedMe();
+          if (!active) return;
+          setViewerId(me.id);
           if (me.username?.toLowerCase() === username.toLowerCase()) {
             router.replace("/profile");
             return;
           }
         } catch {
           // Keep this public route usable for signed-out visitors.
+          if (active) setViewerId(undefined);
         }
 
         // Fetch public profile.
@@ -485,6 +490,12 @@ export default function PublicProfilePage() {
                     {standNotice}
                   </p>
                 )}
+              </div>
+            )}
+
+            {viewerId && viewerId !== user.id && !user.has_blocked_me && !user.blocked_by_me && (
+              <div className="mt-4">
+                <CompanionControls key={user.id} username={user.username} relationship={user.companion_status} />
               </div>
             )}
 
