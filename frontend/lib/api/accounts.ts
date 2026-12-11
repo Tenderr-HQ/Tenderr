@@ -212,9 +212,9 @@ export async function toggleStandWith(username: string): Promise<{ standing_with
 /**
  * GET /api/accounts/me/companions/
  */
-export async function getMyCompanions(): Promise<Paginated<CompanionItem>> {
+export async function getMyCompanions(page = 1): Promise<Paginated<CompanionItem>> {
   const { data } = await apiClient.get<Paginated<CompanionItem>>(
-    'accounts/me/companions/',
+    'accounts/me/companions/', { params: { page } },
   );
   return data;
 }
@@ -222,9 +222,9 @@ export async function getMyCompanions(): Promise<Paginated<CompanionItem>> {
 /**
  * GET /api/accounts/me/companions/pending/
  */
-export async function getPendingCompanionRequests(): Promise<Paginated<CompanionItem>> {
+export async function getPendingCompanionRequests(page = 1): Promise<Paginated<CompanionItem>> {
   const { data } = await apiClient.get<Paginated<CompanionItem>>(
-    'accounts/me/companions/pending/',
+    'accounts/me/companions/pending/', { params: { page } },
   );
   return data;
 }
@@ -234,9 +234,24 @@ export async function getPendingCompanionRequests(): Promise<Paginated<Companion
  */
 export async function sendCompanionRequest(username: string): Promise<CompanionItem> {
   const { data } = await apiClient.post<CompanionItem>(
-    `accounts/${username}/companion/`,
+    `accounts/${encodeURIComponent(username)}/companion/`,
   );
   return data;
+}
+
+/** Recover the relationship from the backend's typed 409 response. */
+export function readCompanionConflict(error: unknown): PublicUserDto["companion_status"] {
+  if (!(error instanceof ApiError) || error.status !== 409 || !error.raw || typeof error.raw !== 'object') return null;
+  const { reason, companion_id, status, initiated_by_me } = error.raw as Record<string, unknown>;
+  if (typeof companion_id !== 'number' || !Number.isSafeInteger(companion_id) || companion_id < 1) return null;
+  if (reason === 'incoming_request' && status === 'pending') {
+    return { id: companion_id, status, initiated_by_me: false };
+  }
+  if (reason === 'already_exists' && typeof initiated_by_me === 'boolean' &&
+      (status === 'pending' || status === 'accepted' || status === 'declined')) {
+    return { id: companion_id, status, initiated_by_me };
+  }
+  return null;
 }
 
 /**
