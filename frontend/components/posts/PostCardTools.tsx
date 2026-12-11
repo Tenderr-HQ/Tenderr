@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getPublicProfile, toggleBlock } from "@/lib/api/accounts";
 import { submitReport } from "@/lib/api/moderation";
+import { ApiError } from "@/lib/api/errors";
 import type { ReportReason } from "@/lib/api/types";
 
 interface PostCardToolsProps {
@@ -54,6 +55,7 @@ export default function PostCardTools({
   const [blocked, setBlocked] = useState<boolean | null>(null);
   const [reportReason, setReportReason] = useState<ReportReason | "">("");
   const [reportDetails, setReportDetails] = useState("");
+  const [reported, setReported] = useState(false);
   const [feedback, setFeedback] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -157,13 +159,16 @@ export default function PostCardTools({
         reason: reportReason,
         details: reportDetails.trim(),
       });
+      setReported(true);
       setReportOpen(false);
       setReportReason("");
       setReportDetails("");
       setMenuOpen(true);
       setFeedback("Post reported");
-    } catch {
-      setFeedback("Unable to submit report. It may already be reported.");
+    } catch (error) {
+      setFeedback(error instanceof ApiError && error.status === 409
+        ? "You already reported this."
+        : error instanceof Error ? error.message : "Unable to submit your report.");
     } finally {
       setActionBusy(false);
     }
@@ -421,6 +426,7 @@ export default function PostCardTools({
                 <X className="h-4 w-4" />
               </button>
             </div>
+            {reported ? <p role="status" className="mt-4 text-sm text-emerald-600">You already reported this.</p> : <>
             <select
               value={reportReason}
               onChange={(event) => setReportReason(event.target.value as ReportReason | "")}
@@ -443,6 +449,7 @@ export default function PostCardTools({
               placeholder="Add details (optional)"
               className="mt-3 w-full resize-none rounded-xl border border-theme bg-background p-3 text-sm text-foreground outline-none focus:border-purple-500"
             />
+            </>}
             {feedback && <p role="alert" className="mt-3 text-sm text-red-500">{feedback}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -456,7 +463,7 @@ export default function PostCardTools({
               <button
                 type="button"
                 onClick={() => void reportPost()}
-                disabled={!reportReason || actionBusy}
+                disabled={!reportReason || actionBusy || reported}
                 className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {actionBusy ? "Submitting..." : "Submit report"}

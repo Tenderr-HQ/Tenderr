@@ -30,6 +30,7 @@ import {
 import { getCachedMe } from "@/lib/api/accounts";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 import PostCardTools from "@/components/posts/PostCardTools";
+import ReportContentButton from "@/components/moderator/report-content-button";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import type {
@@ -538,6 +539,8 @@ export default function PostCard({
           <p className="mt-1 px-2 text-[10px] text-muted">
             {comment.created_at ? new Date(comment.created_at).toLocaleString() : ""}
           </p>
+
+          <ReportContentButton type="comment" id={comment.id} />
 
           {!isReply && comment.can_reply && (
             <button

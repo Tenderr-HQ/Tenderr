@@ -254,7 +254,7 @@ export default function Sidebar({
       {/* Header */}
       <div
         className={`
-          flex h-[68px] shrink-0 items-center
+          relative flex h-[68px] shrink-0 items-center
           border-b border-theme
           transition-all duration-300
           ${collapsed ? "justify-center" : "justify-between"}
@@ -263,6 +263,12 @@ export default function Sidebar({
         {!collapsed && (
           <div className="min-w-0">
             <Logo size="medium" />
+          </div>
+        )}
+
+        {collapsed && (
+          <div className="absolute left-[-10px] top-1/2 -translate-y-1/2">
+            <Logo size="compact" showName={false} />
           </div>
         )}
 

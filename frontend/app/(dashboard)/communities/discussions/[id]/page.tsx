@@ -17,6 +17,7 @@ import {
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
 import AuthorChip from "@/components/identity/author-chip";
+import ReportContentButton from "@/components/moderator/report-content-button";
 import {
   closeDiscussion,
   createDiscussionMessage,
@@ -431,6 +432,7 @@ function DiscussionContent({ id }: { id: string }) {
                   <time dateTime={message.created_at} className="text-xs text-muted">{formatDate(message.created_at)}</time>
                 </div>
                 <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-foreground">{message.content}</p>
+                <div className="mt-2"><ReportContentButton type="message" id={message.id} /></div>
               </article>
             ))}
           </div>
