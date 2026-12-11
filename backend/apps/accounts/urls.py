@@ -43,9 +43,24 @@ urlpatterns = [
     # Stand With
     path('<str:username>/stand-with/', StandWithToggleView.as_view(), name='stand-with'),
 
-    # Companion
-    path('companions/<int:pk>/<str:action>/', CompanionRespondView.as_view(), name='companion-respond'),
-    path('companions/<int:pk>/cancel/', CompanionCancelView.as_view(), name='companion-cancel'),
+    # All accepted companions (both directions), private to the user
+    path('me/companions/', MyCompanionsView.as_view(), name='my-companions'),
+    # Incoming pending requests only (recipient = me)
+    path('me/companions/pending/', MyCompanionRequestsView.as_view(), name='my-pending-companions'),
+
+    # -- Send request --
+    # Target a specific user by username
+    path('<str:username>/companion/', CompanionRequestView.as_view(), name='companion-request'),
+
+    # -- Respond to a request --
+    # <pk> is the Companion row's integer ID (NOT a user UUID)
+    # <action> is 'accept' or 'decline'
+    path('companions/<int:pk>/<str:action>/',CompanionRespondView.as_view(), name='companion-respond' ),
+
+    # -- Cancel my own pending request --
+    # <pk> is the Companion row's integer ID
+    path('companions/<int:pk>/cancel/',CompanionCancelView.as_view(),name='companion-cancel'),
+
 
     # Block
     path('<str:username>/block/', BlockToggleView.as_view(), name='block-toggle'),
