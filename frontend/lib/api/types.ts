@@ -139,6 +139,7 @@ export interface MeDto {
   is_profile_private: boolean;
   is_verified_admin: boolean;
   is_staff: boolean;
+  is_email_verified: boolean;
   accepts_companion_requests: boolean;
   pending_companion_requests_count: number;
   date_joined: string;

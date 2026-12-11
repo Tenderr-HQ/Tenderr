@@ -13,6 +13,7 @@ const PROTECTED_ROUTES = [
   "/settings",
   "/notifications",
   "/messages",
+  "/moderator",
 ];
 
 const AUTH_ROUTES = ["/login", "/signup"];
@@ -38,8 +39,12 @@ export function proxy(request: NextRequest) {
 
   // Redirect unauthenticated users to login.
   if (isProtectedRoute && !hasAccessToken) {
+    const loginUrl = new URL("/login", request.url);
+    if (pathname === "/moderator" || pathname.startsWith("/moderator/")) {
+      loginUrl.searchParams.set("next", "/moderator/queue");
+    }
     return NextResponse.redirect(
-      new URL("/login", request.url)
+      loginUrl
     );
   }
 
@@ -62,6 +67,7 @@ export const config = {
     "/settings/:path*",
     "/notifications/:path*",
     "/messages/:path*",
+    "/moderator/:path*",
     "/login",
     "/signup",
   ],
