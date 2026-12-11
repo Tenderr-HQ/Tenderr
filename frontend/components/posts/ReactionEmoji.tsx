@@ -9,16 +9,19 @@ export default function ReactionEmoji({ type, className = "size-5" }: { type: Re
   return (
     <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false" className={className} data-reaction-emoji={type}>
       {type === "love" ? <>
-        <circle cx="16" cy="16" r="15" fill="#FFDEE9" />
-        <path d="M6 14.2c0-3.2 2.4-5.3 5.2-5.3 2.2 0 3.8 1 4.8 2.8 1-1.8 2.6-2.8 4.8-2.8 2.8 0 5.2 2.1 5.2 5.3 0 4.1-4.9 7.6-9.2 11a1.3 1.3 0 0 1-1.6 0C10.9 21.8 6 18.3 6 14.2Z" fill="#C73169" />
-        <path d="M9.5 14a2.5 2.5 0 0 1 2.7-2.1" stroke="#FFB9D1" strokeWidth="1.6" strokeLinecap="round" />
-        <path d="m24.7 4.4.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" fill="#F1649B" />
+        <path d="M16 1.5c7.6 0 14.5 6.9 14.5 14.5S23.6 30.5 16 30.5 1.5 23.6 1.5 16 8.4 1.5 16 1.5Z" fill="#FFE6AE" />
+        <path d="M16 7c1 6 3.3 8.2 9.3 9.7-6 1.2-8.3 3.5-9.3 9.3-1.5-5.8-3.6-8.1-9.4-9.3C12.4 15.2 14.5 13 16 7Z" fill="#CD4E21" />
+        <path d="M16 5.7c1 5.9 3.3 8.2 9.3 9.7-6 1.2-8.3 3.5-9.3 9.3-1.5-5.8-3.6-8.1-9.4-9.3 5.8-1.5 7.9-3.8 9.4-9.7Z" fill="#F47431" />
+        <path d="M15.6 11.5c-.7 2-1.8 3.1-3.7 3.8" stroke="#FFF9DC" strokeWidth="1.7" strokeLinecap="round" />
+        <path d="m24.6 5.1.7 2.2 2.2.7-2.2.7-.7 2.2-.7-2.2-2.2-.7 2.2-.7.7-2.2Z" fill="#8C3ABC" />
+        <circle cx="8" cy="23.9" r="1.35" fill="#E36736" />
       </> : <>
-        <circle cx="16" cy="16" r="15" fill="#E8DAFF" />
-        <path d="M18.7 12.7h3.2a5.5 5.5 0 0 1 5.5 5.5v5.5l-3.5-1.8h-5.2a4.6 4.6 0 1 1 0-9.2Z" fill="#A16CE4" />
-        <path d="M4.6 13a6.3 6.3 0 0 1 6.3-6.3h4.6a6.3 6.3 0 1 1 0 12.6H8.3l-3.7 2V13Z" fill="#6635AF" />
-        <path d="m9.3 12.7 2.4 2.4 4.1-4.1" stroke="#FAF2FF" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="m23.4 5.2.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4Z" fill="#8A52C8" />
+        <path d="M16 1.5c7.6 0 14.5 6.9 14.5 14.5S23.6 30.5 16 30.5 1.5 23.6 1.5 16 8.4 1.5 16 1.5Z" fill="#DFD5FF" />
+        <path d="M19.5 10.8 14.4 16a4.8 4.8 0 1 0 6.8 6.8l5.1-5.2a4.8 4.8 0 1 0-6.8-6.8Z" stroke="#0C7774" strokeWidth="3.9" />
+        <path d="M10.8 9.2 5.7 14.4a4.8 4.8 0 1 0 6.8 6.8l5.1-5.2a4.8 4.8 0 1 0-6.8-6.8Z" stroke="#6536BB" strokeWidth="3.9" />
+        <path d="m14.4 16 2.6-2.6" stroke="#0C7774" strokeWidth="3.9" strokeLinecap="round" />
+        <path d="m21.6 10.4.4-.1a2.8 2.8 0 0 1 2.9 1" stroke="#8CE7C9" strokeWidth="1.25" strokeLinecap="round" />
+        <path d="m6.7 17.3.05.35a2.8 2.8 0 0 0 1.2 1.75" stroke="#D2B9FF" strokeWidth="1.25" strokeLinecap="round" />
       </>}
     </svg>
   );
