@@ -49,6 +49,10 @@ class Community(models.Model):
         upload_to='communities/banners/%Y/%m/', null=True, blank=True,
         help_text='Optional banner image. Recommended aspect ratio 3:1.',
     )
+    icon = models.ImageField(                          # ← ADD THIS
+        upload_to='communities/icons/%Y/%m/', null=True, blank=True,
+        help_text='Square icon shown on the community hub list.',
+    )
     is_official = models.BooleanField(
         default=True,
         help_text='True for team-created communities. Reserved for future partner-created communities.',
