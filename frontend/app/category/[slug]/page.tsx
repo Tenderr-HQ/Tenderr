@@ -312,7 +312,7 @@ export default function CategoryDetailsPage() {
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#2b2038] pt-4">
                 <div className="flex gap-5 text-xs text-gray-500">
-                  <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="love" className="size-4" /> {post.likes} likes</span>
+                  <span className="inline-flex items-center gap-1"><ReactionEmoji type="love" className="size-4" /> {post.likes}</span>
                   <span>◯ {post.comments} comments</span>
                 </div>
 

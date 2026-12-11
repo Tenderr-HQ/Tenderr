@@ -610,9 +610,9 @@ export default function ProfilePage() {
 
                     {/* Post reactions */}
                     <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-theme pt-4 text-xs text-muted">
-                      <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="love" /> {post.reactions.love} Love</span>
+                      <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="love" className="size-4" /> {post.reactions.love} likes</span>
 
-                      <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="me_too" /> {post.reactions.me_too} Me Too</span>
+                      <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="me_too" className="size-4" /> {post.reactions.me_too} me too</span>
 
                       <span>▤ {post.comments_count ?? 0} comments</span>
                     </div>
