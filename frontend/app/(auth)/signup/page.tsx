@@ -156,7 +156,7 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      await register({
+      const { email_verification_required: needsVerification } = await register({
         full_name: fullName.trim(),
         username: username.trim(),
         email: email.trim(),
@@ -164,7 +164,7 @@ export default function SignupPage() {
         password_confirm: confirmPassword,
       });
 
-      router.replace("/home");
+      router.replace(needsVerification ? "/verify-email" : "/home");
       router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);

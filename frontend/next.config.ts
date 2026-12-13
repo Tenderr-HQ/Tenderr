@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  logging: {
+    incomingRequests: {
+      ignore: [/^\/(?:verify-email|reset-password)(?:[/?]|$)/],
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
