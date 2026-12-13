@@ -7,6 +7,7 @@ import PostCard, {
   type PostCardData,
 } from "@/components/posts/PostCard";
 import { mapPostToCardData } from "@/components/posts/post-card-utils";
+import { getMyStandWith } from "@/lib/api/accounts";
 
 import {
   getFeed,
@@ -19,9 +20,37 @@ import type { PostDto } from "@/lib/api/types";
 
 export default function HomePage() {
   const [posts, setPosts] = useState<PostCardData[]>([]);
+  const [standingWith, setStandingWith] = useState<Set<string>>(() => new Set());
   const [activeTab, setActiveTab] = useState<FeedTab>("for_you");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadStandWith() {
+      const usernames = new Set<string>();
+
+      try {
+        for (let page = 1; active; page += 1) {
+          const response = await getMyStandWith(page);
+          if (!active) return;
+
+          for (const { target } of response.results) {
+            usernames.add(target.username.toLowerCase());
+          }
+          if (!response.next) break;
+        }
+      } catch {
+        // The feed remains usable if the private relationship list is unavailable.
+      }
+
+      if (active) setStandingWith(usernames);
+    }
+
+    void loadStandWith();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -148,7 +177,11 @@ export default function HomePage() {
       {!isLoading &&
         !error &&
         posts.map((post) => (
-          <PostCard key={post.id} post={post} />
+          <PostCard
+            key={post.id}
+            post={post}
+            standingWith={Boolean(post.username && standingWith.has(post.username.toLowerCase()))}
+          />
         ))}
     </div>
   );

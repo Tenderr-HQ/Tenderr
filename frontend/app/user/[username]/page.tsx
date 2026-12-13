@@ -10,7 +10,6 @@ import {
   MessageCircle,
   ArrowLeft,
   Heart,
-  Info,
 } from "lucide-react";
 
 import CompanionControls from "@/components/companions/companion-controls";
@@ -19,7 +18,7 @@ import { getUserPosts } from "@/lib/api/posts";
 import { ApiError } from "@/lib/api/errors";
 
 import PostCard from "@/components/posts/PostCard";
-import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
+import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import type { PostCardData } from "@/components/posts/PostCard";
 
@@ -32,7 +31,7 @@ import type {
 // TYPES
 // =====================================================
 
-type ProfileTab = "posts" | "about";
+const profileSections = ["Posts", "About"] as const;
 
 // =====================================================
 // DATE HELPERS
@@ -181,11 +180,10 @@ export default function PublicProfilePage() {
   const [posts, setPosts] = useState<PostDto[]>([]);
   const [standBusy, setStandBusy] = useState(false);
   const [standNotice, setStandNotice] = useState("");
-  const [standInfoOpen, setStandInfoOpen] = useState(false);
 
 
   const [activeTab, setActiveTab] =
-    useState<ProfileTab>("posts");
+    useState<(typeof profileSections)[number]>("Posts");
 
   // ---------- Loading and error state ----------
 
@@ -286,7 +284,7 @@ export default function PublicProfilePage() {
   }, [username, router]);
 
   async function handleToggleStandWith() {
-    if (!user || standBusy) return;
+    if (!viewerId || !user || standBusy) return;
 
     const wasStandingWith = user.standing_with ?? false;
     const nextStandingWith = !wasStandingWith;
@@ -297,11 +295,6 @@ export default function PublicProfilePage() {
     try {
       const result = await toggleStandWith(user.username);
       setUser((current) => current ? { ...current, standing_with: result.standing_with } : current);
-      setStandNotice(
-        result.standing_with
-          ? `You're standing with ${displayName}.`
-          : `You've stopped standing with ${displayName}.`
-      );
     } catch (error) {
       setUser((current) => current ? { ...current, standing_with: wasStandingWith } : current);
       setStandNotice(
@@ -324,11 +317,6 @@ export default function PublicProfilePage() {
     user?.display_name ||
     user?.username ||
     username;
-
-  const initials = displayName
-    .trim()
-    .charAt(0)
-    .toUpperCase();
 
   // =====================================================
   // LOADING STATE
@@ -375,202 +363,76 @@ export default function PublicProfilePage() {
   // =====================================================
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-5 text-foreground">
 
       {/* Back navigation */}
 
       <Link
         href="/explore"
-        className="inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
+        className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
       >
         <ArrowLeft size={16} />
         Back to Explore
       </Link>
 
-      {/* =================================================
-          PROFILE HEADER
-      ================================================= */}
-
-      <section className="overflow-hidden rounded-2xl border border-[#2b2038] bg-[#15101e]">
-
-        {/* Cover */}
-
-        <div className="h-32 bg-gradient-to-r from-[#32164f] via-[#54218a] to-[#251239] sm:h-44" />
-
-        <div className="px-5 pb-6 sm:px-8">
-
-          {/* Avatar and verification */}
-
-          <div className="-mt-12 flex flex-col gap-4 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between">
-
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-[#15101e] bg-purple-600 text-3xl font-bold text-white sm:h-28 sm:w-28">
-
-              {user.avatar_url ? (
-                <img
-                  src={user.avatar_url}
-                  alt={displayName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                initials || "U"
+      <ProfileHeader
+        name={displayName}
+        username={user.username}
+        avatarUrl={user.avatar_url}
+        bio={user.bio}
+        verified={user.is_verified_admin}
+        actions={viewerId && viewerId !== user.id && !user.has_blocked_me && !user.blocked_by_me ? (
+          <>
+            <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+              <CompanionControls key={user.id} username={user.username} relationship={user.companion_status} />
+              {!user.is_private && (
+                <button
+                  type="button"
+                  onClick={() => void handleToggleStandWith()}
+                  disabled={standBusy}
+                  aria-pressed={user.standing_with ?? false}
+                  aria-label="Stand with this person"
+                  title={user.standing_with ? "Stop standing with this person (private)" : "Stand with this person (private)"}
+                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-theme px-2.5 text-sm font-medium text-muted transition hover:border-purple-500/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500 disabled:opacity-60"
+                >
+                  <Heart size={16} className={user.standing_with ? "text-purple-500" : undefined} fill={user.standing_with ? "currentColor" : "none"} aria-hidden="true" />
+                  {!user.standing_with && <span>Stand with</span>}
+                </button>
               )}
-
             </div>
-
-            <div className="flex items-center gap-2">
-
-              {user.is_verified_admin && (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-2 text-xs font-medium text-purple-300">
-                  <VerifiedAdminBadge size={15} />
-                  Verified
-                </span>
-              )}
-
-            </div>
-          </div>
-
-          {/* User information */}
-
-          <div className="mt-4">
-
-            <div className="flex flex-wrap items-center gap-2">
-
-              <h1 className="text-xl font-bold text-white sm:text-2xl">
-                {displayName}
-              </h1>
-
-              {user.is_verified_admin && (
-                <VerifiedAdminBadge size={19} />
-              )}
-
-            </div>
-
-            <p className="mt-1 text-sm text-gray-500">
-              @{user.username}
-            </p>
-
-            <p className="mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-gray-400">
-              {user.bio || "This user hasn't added a bio yet."}
-            </p>
-
-            {!user.is_private && !user.has_blocked_me && !user.blocked_by_me && (
-              <div className="mt-4">
-                <div className="relative flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setStandInfoOpen((open) => !open)}
-                    aria-label="About Stand With"
-                    aria-expanded={standInfoOpen}
-                    className="rounded-full p-1.5 text-gray-400 transition hover:bg-purple-500/10 hover:text-purple-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-                  >
-                    <Info size={15} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleStandWith()}
-                    disabled={standBusy}
-                    aria-pressed={user.standing_with ?? false}
-                    className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-60 ${
-                      user.standing_with
-                        ? "border-purple-600 bg-purple-600 text-white"
-                        : "border-purple-500/40 bg-purple-500/5 text-purple-300 hover:bg-purple-500/10"
-                    }`}
-                  >
-                    <Heart size={17} fill={user.standing_with ? "currentColor" : "none"} aria-hidden="true" />
-                    {user.standing_with ? "Standing with" : "Stand with"}
-                  </button>
-                  {standInfoOpen && (
-                    <p className="absolute left-0 top-full z-20 mt-2 w-64 rounded-xl border border-[#49345e] bg-[#1d1629] p-3 text-xs leading-5 text-gray-300 shadow-xl">
-                      Stand With is a private bookmark of care. Only you can see it; this person will not be notified.
-                    </p>
-                  )}
-                </div>
-                {standNotice && (
-                  <p role="status" className="mt-2 text-xs text-gray-400">
-                    {standNotice}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {viewerId && viewerId !== user.id && !user.has_blocked_me && !user.blocked_by_me && (
-              <div className="mt-4">
-                <CompanionControls key={user.id} username={user.username} relationship={user.companion_status} />
-              </div>
-            )}
-
-            {/* Private account notice */}
-
-            {user.is_private && (
-              <div className="mt-5 flex items-center gap-2 rounded-xl border border-[#49345e] bg-[#1d1629] p-3 text-sm text-gray-300">
-                <Lock
-                  size={16}
-                  className="text-purple-400"
-                />
-
-                This account is private.
-              </div>
-            )}
-
-          </div>
-
-        </div>
-      </section>
-
-      {/* =================================================
-          PROFILE TABS
-      ================================================= */}
-
-      <div className="flex gap-6 border-b border-[#2b2038]">
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("posts")}
-          className={`border-b-2 px-2 pb-4 text-sm font-semibold transition ${
-            activeTab === "posts"
-              ? "border-purple-500 text-purple-400"
-              : "border-transparent text-gray-500 hover:text-white"
-          }`}
-        >
-          Posts
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("about")}
-          className={`border-b-2 px-2 pb-4 text-sm font-semibold transition ${
-            activeTab === "about"
-              ? "border-purple-500 text-purple-400"
-              : "border-transparent text-gray-500 hover:text-white"
-          }`}
-        >
-          About
-        </button>
-
-      </div>
+            {standNotice && <p role="alert" className="mt-2 text-xs text-muted sm:text-right">{standNotice}</p>}
+          </>
+        ) : undefined}
+        details={user.is_private ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Lock size={15} aria-hidden="true" /> Private profile
+          </span>
+        ) : undefined}
+        navigation={<ProfileNavigation items={profileSections} active={activeTab} onChange={setActiveTab} />}
+      />
 
       {/* =================================================
           POSTS TAB
       ================================================= */}
 
-      {activeTab === "posts" && (
+      {activeTab === "Posts" && (
 
         <div className="space-y-4">
 
           {user.is_private ? (
 
-            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-12 text-center">
+            <div className="rounded-2xl border border-theme bg-surface px-5 py-12 text-center">
 
               <Lock
                 size={28}
                 className="mx-auto text-purple-400"
               />
 
-              <h2 className="mt-4 font-semibold text-white">
+              <h2 className="mt-4 font-semibold text-foreground">
                 This account is private
               </h2>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm text-muted">
                 Posts from this account aren&apos;t publicly available.
               </p>
 
@@ -578,24 +440,24 @@ export default function PublicProfilePage() {
 
           ) : postsLoading ? (
 
-            <div className="py-12 text-center text-sm text-gray-500">
+            <div className="py-12 text-center text-sm text-muted">
               Loading posts...
             </div>
 
           ) : posts.length === 0 ? (
 
-            <div className="rounded-2xl border border-[#2b2038] bg-[#15101e] px-5 py-12 text-center">
+            <div className="rounded-2xl border border-theme bg-surface px-5 py-12 text-center">
 
               <MessageCircle
                 size={28}
-                className="mx-auto text-gray-500"
+                className="mx-auto text-muted"
               />
 
-              <h2 className="mt-4 font-semibold text-white">
+              <h2 className="mt-4 font-semibold text-foreground">
                 No posts yet
               </h2>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm text-muted">
                 This user hasn&apos;t shared any public posts yet.
               </p>
 
@@ -604,19 +466,12 @@ export default function PublicProfilePage() {
           ) : (
 
             posts.map((post) => (
-              <div key={post.id} className="space-y-2">
-
-                <PostCard
-                  post={mapPostToCard(post)}
-                  showCategory
-                  showAuthorLink
-                />
-
-                <p className="px-2 text-[11px] text-gray-500">
-                  Published {formatDate(post.created_at)}
-                </p>
-
-              </div>
+              <PostCard
+                key={post.id}
+                post={mapPostToCard(post)}
+                showCategory
+                showAuthorLink
+              />
             ))
 
           )}
@@ -629,36 +484,36 @@ export default function PublicProfilePage() {
           ABOUT TAB
       ================================================= */}
 
-      {activeTab === "about" && (
+      {activeTab === "About" && (
 
-        <section className="rounded-2xl border border-[#2b2038] bg-[#15101e] p-5 sm:p-7">
+        <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
 
-          <h2 className="text-base font-bold text-white">
+          <h2 className="text-base font-bold text-foreground">
             About {displayName}
           </h2>
 
-          <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-gray-400">
+          <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-muted">
             {user.bio || "This user hasn't added a bio yet."}
           </p>
 
-          <div className="mt-6 space-y-4 border-t border-[#2b2038] pt-5">
+          <div className="mt-6 space-y-4 border-t border-theme pt-5">
 
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Username
               </p>
 
-              <p className="mt-1 text-sm text-gray-300">
+              <p className="mt-1 text-sm text-muted">
                 @{user.username}
               </p>
             </div>
 
             <div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted">
                 Account visibility
               </p>
 
-              <p className="mt-1 text-sm text-gray-300">
+              <p className="mt-1 text-sm text-muted">
                 {user.is_private ? "Private" : "Public"}
               </p>
             </div>

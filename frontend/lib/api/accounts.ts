@@ -190,9 +190,9 @@ export async function getSessions(): Promise<Paginated<SessionItem>> {
 /**
  * GET /api/accounts/me/stand-with/
  */
-export async function getMyStandWith(): Promise<Paginated<StandWithItem>> {
+export async function getMyStandWith(page = 1): Promise<Paginated<StandWithItem>> {
   const { data } = await apiClient.get<Paginated<StandWithItem>>(
-    'accounts/me/stand-with/',
+    'accounts/me/stand-with/', { params: { page } },
   );
   return data;
 }

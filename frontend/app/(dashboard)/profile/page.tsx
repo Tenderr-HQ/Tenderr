@@ -8,11 +8,14 @@ import { getCommunities, getMyCommunities } from "@/lib/api/communities";
 import { apiClient } from "@/lib/api/client";
 import { getMyPosts } from "@/lib/api/posts";
 import type { CommunityDto, MeDto, MembershipDto, Paginated, PostDto } from "@/lib/api/types";
-import { Users } from "lucide-react";
+import { CalendarDays, Pencil, Users } from "lucide-react";
+import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 import PostCardTools from "@/components/posts/PostCardTools";
 import { deletePost } from "@/lib/api/posts";
+
+const profileSections = ["Posts", "Communities", "About"] as const;
 
 const categoryLabels: Record<string, string> = {
   career: "Career",
@@ -112,7 +115,7 @@ function ProfilePostContent({ content }: { content: string }) {
 }
 
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState("Posts");
+  const [activeTab, setActiveTab] = useState<(typeof profileSections)[number]>("Posts");
 
   const [user, setUser] = useState<MeDto | null>(null);
   const [posts, setPosts] = useState<PostDto[]>([]);
@@ -372,111 +375,42 @@ export default function ProfilePage() {
   const displayName =
     user.display_name || user.full_name || user.username;
 
-  const initials = displayName
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
   const bio =
     user.bio ||
     "You haven't added a bio yet. Tell people a little about yourself.";
 
   return (
     <div className="mx-auto max-w-4xl text-foreground transition-colors duration-200">
-      {/* Profile header */}
-      <section className="overflow-hidden rounded-2xl border border-theme bg-surface">
-        {/* Cover banner */}
-        <div className="h-32 bg-gradient-to-r from-purple-950 via-purple-800 to-[#251437] sm:h-40" />
-
-        <div className="px-5 pb-6 sm:px-7">
-          {/* Avatar and edit button */}
-          <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
-            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--surface)] bg-purple-600 text-3xl font-bold text-white">
-              {user.avatar_url ? (
-                <img
-                  src={user.avatar_url}
-                  alt={`${displayName}'s profile`}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                initials
-              )}
-            </div>
-
-            <Link
-              href="/settings/edit-profile"
-              className="rounded-xl border border-theme px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-purple-500 hover:bg-purple-500/10"
-            >
-              Edit profile
-            </Link>
-          </div>
-
-          {/* User information */}
-          <div className="mt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-foreground">
-                {displayName}
-              </h1>
-
-              {user.is_verified_admin && (
-                <VerifiedAdminBadge />
-              )}
-            </div>
-
-            <p className="mt-1 text-sm text-purple-500">
-              @{user.username}
-            </p>
-
-            <p className="mt-4 max-w-xl text-sm leading-7 text-foreground">
-              {bio}
-            </p>
-
-            <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
-              <span>◷ Joined {formatDate(user.date_joined)}</span>
-            </div>
-          </div>
-
-          {/* Companions statistic */}
-          <div className="mt-7 border-t border-theme pt-6">
-            <Link
-              href="/profile/companions"
-              className="group inline-block rounded-lg transition"
-            >
-              <p className="text-xl font-bold text-foreground transition group-hover:text-purple-500">
-                {companionsCount === null ? "—" : companionsCount}
-              </p>
-
-              <p className="mt-1 text-xs text-muted transition group-hover:text-purple-500">
-                Companions
-              </p>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Profile navigation */}
-      <div className="mt-7 flex gap-7 border-b border-theme">
-        {["Posts", "Communities", "About"].map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`relative pb-3 text-sm font-medium transition ${
-              activeTab === tab
-                ? "text-purple-500"
-                : "text-muted hover:text-foreground"
-            }`}
+      <ProfileHeader
+        name={displayName}
+        username={user.username}
+        avatarUrl={user.avatar_url}
+        bio={user.bio}
+        verified={user.is_verified_admin}
+        actions={
+          <Link
+            href="/settings/edit-profile"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-theme px-3.5 text-sm font-semibold text-foreground transition hover:border-purple-500/60 hover:bg-purple-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
           >
-            {tab}
-
-            {activeTab === tab && (
-              <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-purple-500" />
-            )}
-          </button>
-        ))}
-      </div>
+            <Pencil size={15} aria-hidden="true" />
+            Edit profile
+          </Link>
+        }
+        details={
+          <>
+            <Link href="/profile/companions" className="inline-flex items-center gap-1.5 rounded transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-purple-500">
+              <Users size={16} aria-hidden="true" />
+              {companionsCount !== null && <strong className="font-semibold text-foreground">{companionsCount.toLocaleString()}</strong>}
+              Companions
+            </Link>
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays size={15} aria-hidden="true" />
+              Joined {formatDate(user.date_joined)}
+            </span>
+          </>
+        }
+        navigation={<ProfileNavigation items={profileSections} active={activeTab} onChange={setActiveTab} />}
+      />
 
       {/* Posts tab */}
       {activeTab === "Posts" && (

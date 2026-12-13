@@ -74,6 +74,7 @@ type PostCardProps = {
   post: PostCardData;
   showCategory?: boolean;
   showAuthorLink?: boolean;
+  standingWith?: boolean;
   onArchived?: () => void;
   onSavedChange?: (saved: boolean) => void;
 };
@@ -82,6 +83,7 @@ export default function PostCard({
   post,
   showCategory = true,
   showAuthorLink = true,
+  standingWith = false,
   onArchived,
   onSavedChange,
 }: PostCardProps) {
@@ -925,9 +927,19 @@ export default function PostCard({
               )}
             </div>
 
-            <p className="mt-0.5 text-[11px] text-muted sm:text-xs">
+            <time
+              dateTime={post.createdAt}
+              title={post.createdAt ? new Date(post.createdAt).toLocaleString() : undefined}
+              className="mt-0.5 block text-[11px] text-muted sm:text-xs"
+            >
               {post.time}
-            </p>
+            </time>
+            {standingWith && !post.anonymous && (
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2 py-0.5 text-[11px] font-medium text-foreground">
+                <Heart size={11} className="shrink-0 text-purple-500" aria-hidden="true" />
+                Standing with
+              </span>
+            )}
           </div>
         </div>
 
