@@ -14,7 +14,6 @@ import {
 } from "@/lib/api/posts";
 import type { CommentDto, PostDto } from "@/lib/api/types";
 import AuthorChip from "@/components/identity/author-chip";
-import ReactionEmoji from "@/components/posts/ReactionEmoji";
 import PostCardTools from "@/components/posts/PostCardTools";
 
 function formatDate(date: string) {
@@ -270,7 +269,7 @@ export default function PostDetailsPage() {
               hasReacted ? "text-purple-400" : "text-muted"
             }`}
           >
-            <ReactionEmoji type="love" className={`size-5 ${hasReacted ? "" : "saturate-50"}`} />
+            <span>{hasReacted ? "♥" : "♡"}</span>
             <span>{hasReacted ? "Liked" : "Like"}</span>
           </button>
 

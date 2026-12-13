@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   Bookmark,
   Check,
+  Heart,
   MessageCircle,
   Mail,
   Send,
@@ -28,7 +29,6 @@ import {
 } from "@/lib/api/posts";
 import { getCachedMe } from "@/lib/api/accounts";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
-import ReactionEmoji from "@/components/posts/ReactionEmoji";
 import PostCardTools from "@/components/posts/PostCardTools";
 import ReportContentButton from "@/components/moderator/report-content-button";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
@@ -43,10 +43,11 @@ import type {
 
 const reactions: {
   type: ReactionType;
+  emoji: string;
   label: string;
 }[] = [
-  { type: "love", label: "Love" },
-  { type: "me_too", label: "Me Too" },
+  { type: "love", emoji: "❤️", label: "Love" },
+  { type: "me_too", emoji: "🤝", label: "Me Too" },
 ];
 
 export type PostCardData = {
@@ -1053,7 +1054,9 @@ export default function PostCard({
                         : ""
                     }`}
                   >
-                    <ReactionEmoji type={reaction.type} className="size-6 transition-transform duration-200 group-hover:scale-125 sm:size-7" />
+                    <span className="text-xl transition-transform duration-200 group-hover:scale-125 sm:text-2xl">
+                      {reaction.emoji}
+                    </span>
 
                     <span className="mt-0.5 text-[9px] font-medium text-muted">
                       {reaction.label}
@@ -1074,7 +1077,17 @@ export default function PostCard({
                   : "text-muted hover:bg-purple-500/10 hover:text-purple-500"
               }`}
             >
-              <ReactionEmoji type={myReaction ?? "love"} className="size-4 sm:size-[18px]" />
+              {myReaction ? (
+                <span className="text-base leading-none sm:text-lg">
+                  {
+                    reactions.find(
+                      (reaction) => reaction.type === myReaction
+                    )?.emoji
+                  }
+                </span>
+              ) : (
+                <Heart className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+              )}
 
               {totalReactions}
             </button>
