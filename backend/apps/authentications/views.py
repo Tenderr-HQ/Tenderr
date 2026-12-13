@@ -19,12 +19,12 @@ from .serializers import (
     PasswordResetRequestSerializer,
     RegisterSerializer,
 )
-from .services.apple import verify_apple_token
-from .services.emails import (
+from apps.notifications.services.email import (
     send_password_reset_email,
     send_verification_email,
     send_welcome_email,
 )
+from .services.apple import verify_apple_token
 from .services.google import verify_google_token
 from .services.tokens import issue_tokens
 from .throttles import LoginThrottle, OAuthThrottle, PasswordResetThrottle, RegisterThrottle
