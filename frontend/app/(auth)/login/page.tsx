@@ -105,12 +105,12 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login({
+      const { user } = await login({
         email: email.trim(),
         password,
       });
 
-      router.replace("/home");
+      router.replace(user.is_email_verified === false ? "/verify-email" : "/home");
       router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);

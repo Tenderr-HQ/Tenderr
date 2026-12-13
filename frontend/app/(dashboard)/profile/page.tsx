@@ -11,7 +11,6 @@ import type { CommunityDto, MeDto, MembershipDto, Paginated, PostDto } from "@/l
 import { Users } from "lucide-react";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
-import ReactionEmoji from "@/components/posts/ReactionEmoji";
 import PostCardTools from "@/components/posts/PostCardTools";
 import { deletePost } from "@/lib/api/posts";
 
@@ -610,9 +609,9 @@ export default function ProfilePage() {
 
                     {/* Post reactions */}
                     <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-theme pt-4 text-xs text-muted">
-                      <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="love" className="size-4" /> {post.reactions.love} likes</span>
+                      <span>♥ {post.reactions.love} likes</span>
 
-                      <span className="inline-flex items-center gap-1.5"><ReactionEmoji type="me_too" className="size-4" /> {post.reactions.me_too} me too</span>
+                      <span>✨ {post.reactions.me_too} me too</span>
 
                       <span>▤ {post.comments_count ?? 0} comments</span>
                     </div>

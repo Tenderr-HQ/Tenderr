@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 // ---------- Configuration ----------
 
 const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE || "unheard_access";
+  process.env.JWT_ACCESS_COOKIE || "Ornder_access";
 
 const PROTECTED_ROUTES = [
   "/feed",

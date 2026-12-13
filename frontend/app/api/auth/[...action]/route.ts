@@ -45,6 +45,7 @@ const AUTH_ENDPOINTS: Record<string, string> = {
   "token/refresh": "token/refresh/",
   "token/verify": "token/verify/",
   "email/verify": "email/verify/",
+  "email/resend": "email/resend/",
   "password/reset": "password/reset/",
   "password/reset/confirm": "password/reset/confirm/",
 };
@@ -395,12 +396,17 @@ async function handleAuthRequest(
     actionPath === "login" ||
     actionPath === "register" ||
     actionPath === "oauth";
+  const isPublicEmailAction =
+    actionPath === "email/verify" ||
+    actionPath === "password/reset" ||
+    actionPath === "password/reset/confirm";
+  const isEmailAction = isPublicEmailAction || actionPath === "email/resend";
 
   try {
     const djangoResponse = await callDjango(
       djangoEndpoint,
       body,
-      accessCookie
+      isPublicEmailAction ? undefined : accessCookie
     );
 
     const data = await readJson(djangoResponse);
@@ -409,7 +415,7 @@ async function handleAuthRequest(
       console.error(
         "[Ornder Auth] Django rejected the request:",
         djangoResponse.status,
-        data
+        isEmailAction ? "Email authentication request" : data
       );
 
       return jsonResponse(data, djangoResponse.status);
@@ -448,11 +454,22 @@ async function handleAuthRequest(
       return response;
     }
 
-    return jsonResponse(data, djangoResponse.status);
+    if (djangoResponse.status === 204) {
+      return new NextResponse(null, {
+        status: 204,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+
+    const response = jsonResponse(data, djangoResponse.status);
+    if (actionPath === "password/reset/confirm") {
+      clearAuthCookies(response);
+    }
+    return response;
   } catch (error) {
     console.error(
       "[Ornder Auth] Authentication request failed:",
-      error
+      isEmailAction ? "Email authentication request" : error
     );
 
     return jsonResponse(

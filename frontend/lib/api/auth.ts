@@ -221,12 +221,11 @@ export async function verifyEmail(
  *
  * Resends the email verification link.
  *
- * IMPORTANT:
- * This requires the backend endpoint and the matching
- * Next.js proxy mapping to be implemented.
+ * Requires a signed-in session. A 204 indicates a new email was sent.
  */
-export async function resendVerificationEmail(): Promise<void> {
-  await authClient.post("email/resend");
+export async function resendVerificationEmail(): Promise<"sent" | "already-verified"> {
+  const response = await authClient.post("email/resend");
+  return response.status === 204 ? "sent" : "already-verified";
 }
 
 // ---------- Password Reset ----------

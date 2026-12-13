@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "email:dev": "email dev --dir emails --port 3001"
   },
   "dependencies": {
     "@react-email/components": "^1.0.12",
@@ -24,6 +25,7 @@
     "resend": "^6.43.1"
   },
   "devDependencies": {
+    "@react-email/ui": "6.11.18",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
@@ -31,6 +33,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "react-email": "6.11.18",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
