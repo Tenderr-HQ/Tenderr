@@ -7,6 +7,7 @@ import ModerationAction from "@/emails/moderation-action";
 import PasswordReset from "@/emails/password-reset";
 import VerifyEmail from "@/emails/verify-email";
 import Welcome from "@/emails/welcome";
+import { readTokenUrl, readUrl } from "./action-links";
 
 type JsonRecord = Record<string, unknown>;
 type RenderTemplate = (props: JsonRecord, origin: string) => ReactElement | null;
@@ -18,31 +19,6 @@ export function isRecord(value: unknown): value is JsonRecord {
 function readText(value: unknown, maxLength: number): string | null {
   if (typeof value !== "string" || value.length > maxLength) return null;
   return value.trim() || null;
-}
-
-function parseUrl(value: unknown): URL | null {
-  if (typeof value !== "string" || value.length > 2048) return null;
-
-  try {
-    const url = new URL(value);
-    const localHttpAllowed =
-      process.env.NODE_ENV !== "production" &&
-      url.protocol === "http:" &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    if ((!localHttpAllowed && url.protocol !== "https:") || url.username || url.password) return null;
-    return url;
-  } catch {
-    return null;
-  }
-}
-
-export function getTrustedOrigin(value: unknown): string | undefined {
-  return parseUrl(value)?.origin;
-}
-
-function readUrl(value: unknown, origin: string): string | null {
-  const url = parseUrl(value);
-  return url?.origin === origin ? url.href : null;
 }
 
 function readNotifications(value: unknown, origin: string): DigestNotification[] | null {
@@ -68,7 +44,7 @@ const templates = {
     subject: "Verify your Ornder account",
     render(props, origin) {
       const userName = readText(props.userName, 100);
-      const verifyUrl = readUrl(props.verifyUrl, origin);
+      const verifyUrl = readTokenUrl(props.verifyUrl, origin, "/verify-email");
       return userName && verifyUrl ? VerifyEmail({ userName, verifyUrl }) : null;
     },
   },
@@ -76,7 +52,7 @@ const templates = {
     subject: "Reset your Ornder password",
     render(props, origin) {
       const userName = readText(props.userName, 100);
-      const resetUrl = readUrl(props.resetUrl, origin);
+      const resetUrl = readTokenUrl(props.resetUrl, origin, "/reset-password");
       return userName && resetUrl ? PasswordReset({ userName, resetUrl }) : null;
     },
   },
@@ -93,7 +69,7 @@ const templates = {
     render(props, origin) {
       const userName = readText(props.userName, 100);
       const ipAddress = readText(props.ipAddress, 45);
-      const securityUrl = readUrl(props.securityUrl, origin);
+      const securityUrl = readUrl(props.securityUrl, origin, ["/settings/security", "/settings/account-security"]);
       return userName && ipAddress && isIP(ipAddress) && securityUrl
         ? LoginAlert({ userName, ipAddress, securityUrl })
         : null;
