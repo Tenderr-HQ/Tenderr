@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Resend } from "resend";
 
-import { getTemplate, getTrustedOrigin, isRecord } from "./templates";
+import { getTrustedOrigin } from "./action-links";
+import { getTemplate, isRecord } from "./templates";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const EMAIL_LOCAL_PART = /^[a-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+\/=?^_`{|}~-]+)*$/i;
