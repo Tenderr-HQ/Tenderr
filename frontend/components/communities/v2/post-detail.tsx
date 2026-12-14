@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { getPublicProfile } from "@/lib/api/accounts";
@@ -40,7 +42,6 @@ export default function CommunityPostDetail({ id, slug, kind, communityId }: { i
   const load = useCallback(() => loadPost(id, slug, kind, communityId), [id, slug, kind, communityId]);
   const result = useRequest(load, "This content could not be found or is currently unavailable.");
   const [warning, setWarning] = useState(false);
-  const [notice, setNotice] = useState("");
   const back = result.data?.community.slug ?? slug;
   const href = back ? `/communities/${encodeURIComponent(back)}` : "/communities";
   return <main className="mx-auto max-w-3xl space-y-5 pb-12 text-foreground">
@@ -65,13 +66,12 @@ export default function CommunityPostDetail({ id, slug, kind, communityId }: { i
           {post.kind === "article" ? <><CommunityMedia post={post} /><ArticleBody html={post.content} /></> :
             <><p className="whitespace-pre-wrap break-words leading-7">{post.content}</p><CommunityMedia post={post} /></>}
           <Engagement post={post} />
-          {canModerate && username && <button className={button} onClick={() => { setNotice(""); setWarning(true); }}>Warn author</button>}
-          {notice && <p role="status" className="text-sm text-muted">{notice}</p>}
+          {canModerate && username && <button className={button} onClick={() => { setWarning(true); }}>Warn author</button>}
           {warning && username && <ConfirmAction title="Issue warning" description={warningRule} reason notFound="Member not found." close={() => setWarning(false)} run={async reason => {
             const profile = await getPublicProfile(username);
             const result = await warnCommunityMember(community.slug, profile.id, reason);
             if (typeof result.warning_count !== "number" || typeof result.is_suspended !== "boolean") throw new Error("Warning was not confirmed.");
-            setNotice(`Warning issued. ${result.warning_count} total warnings.${result.is_suspended ? " This member is suspended." : ""}`);
+            toast.success(`Warning issued. ${result.warning_count} total warnings.${result.is_suspended ? " This member is suspended." : ""}`);
           }} />}
         </article>
         {post.status === "approved" && <CommunityComments key={post.id} postId={post.id} canModerate={canModerate} canWrite={!community.viewer_is_suspended} />}
@@ -163,6 +163,7 @@ function CommunityComments({ postId, canModerate, canWrite }: { postId: string; 
     </form>}
     {removing && <ConfirmAction title="Remove comment" reason close={() => setRemoving(undefined)} run={async reason => {
       await removeCommunityComment(removing, reason);
+      toast.success("Comment removed.");
       const parent = rows.find(row => row.id === removing)?.parent ?? top.find(row => row.replies?.some(reply => reply.id === removing))?.id ?? null;
       setRemoved(previous => ({ ...previous, [removing]: parent }));
       if (reply?.id === removing) setReply(undefined);

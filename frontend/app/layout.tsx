@@ -1,3 +1,4 @@
+import Notifications from "@/components/Notifications";
 
 import type { Metadata } from "next";
 import Script from "next/script";
@@ -83,6 +84,7 @@ export default function RootLayout({
           </Suspense>
 
           {children}
+          <Notifications />
         </Providers>
       </body>
     </html>

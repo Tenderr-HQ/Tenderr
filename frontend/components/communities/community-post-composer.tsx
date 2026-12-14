@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useRef, useState } from "react";
 import {
   ImagePlus,
@@ -68,7 +70,6 @@ export default function CommunityPostComposer({
   const forcePublic = usesV2 && isCommunityModerator(viewerRole ?? null);
   const contentLimit = usesV2 ? 2000 : 5000;
   const submissionLock = useRef(false);
-  const [notice, setNotice] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState("");
@@ -108,7 +109,6 @@ export default function CommunityPostComposer({
 
     submissionLock.current = true;
     try {
-      setNotice("");
       setIsSubmitting(true);
       setError("");
       setDiagnostic("");
@@ -124,10 +124,14 @@ export default function CommunityPostComposer({
           setError("The server returned an unexpected submission result. Check the community before trying again.");
           return;
         }
-        if (post.status === "pending") setNotice("Your post is under review. Moderators will approve it shortly.");
-        else onPostCreated(post);
+        if (post.status === "pending") toast.success("Your post is awaiting moderation.");
+        else {
+          onPostCreated(post);
+          toast.success("Post published.");
+        }
       } else {
         onPostCreated(await createCommunityPost(slug, { ...payload, title: title.trim() }));
+        toast.success("Post submitted.");
       }
 
       setTitle("");
@@ -302,7 +306,6 @@ export default function CommunityPostComposer({
           </p>
         )}
 
-        {notice && <p role="status" className="text-sm text-purple-500">{notice}</p>}
         {error && (
           <div>
             <p role="alert" className="text-sm text-red-500">{error}</p>

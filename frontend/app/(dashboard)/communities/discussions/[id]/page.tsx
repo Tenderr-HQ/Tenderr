@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -244,6 +246,7 @@ function DiscussionContent({ id }: { id: string }) {
       setIsJoining(true);
       setActionError("");
       await joinCommunity(community.slug);
+      toast.success("Community joined.");
       setCommunity((previous) =>
         previous
           ? {
@@ -275,6 +278,7 @@ function DiscussionContent({ id }: { id: string }) {
       setIsClosing(true);
       setActionError("");
       const updated = await closeDiscussion(id);
+      toast.success("Discussion closed.");
       setDiscussion({ ...updated, status: "closed", is_active: false, seconds_remaining: 0 });
       setSecondsRemaining(0);
     } catch (err) {
@@ -508,6 +512,7 @@ function DiscussionContent({ id }: { id: string }) {
 
       {removingMessage && canRemoveMessages && <ConfirmAction title="Remove message" reason close={() => setRemovingMessage(undefined)} run={async reason => {
         await removeDiscussionMessage(removingMessage, reason);
+        toast.success("Message removed.");
         setRemovedMessages(previous => [...previous, removingMessage]);
         setDiscussion(previous => previous ? { ...previous, message_count: Math.max(0, previous.message_count - 1) } : previous);
       }} />}

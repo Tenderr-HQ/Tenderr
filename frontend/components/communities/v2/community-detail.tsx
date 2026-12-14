@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { BriefcaseBusiness, Camera, Globe, MessageCircle, MoreHorizontal, Pin, ShieldCheck } from "lucide-react";
@@ -80,6 +82,7 @@ function CommunityHeader({ community, refresh }: { community: CommunityDetailV2;
       const response = await leaveCommunity(community.slug);
       if (typeof response.left !== "boolean") throw new Error("Membership was not confirmed.");
     }
+    toast.success(target ? "Community joined." : "You left the community.");
     setMembership({ source: community, joined: target });
     refresh();
   }
@@ -175,6 +178,7 @@ function CommunityPostCard({ post, community, update }: { post: CommunityPostV2;
       const updated = await approveCommunityPost(post.id);
       if (updated.id !== post.id || updated.status !== "approved") throw new Error("Approval was not confirmed.");
       update(updated);
+      toast.success("Post approved.");
     } catch (error) { setError(communityError(error)); }
     finally { approveLock.current = false; setBusy(false); }
   }
@@ -202,11 +206,12 @@ function CommunityPostCard({ post, community, update }: { post: CommunityPostV2;
     {canModerate && post.status === "pending" && <div className="flex gap-2"><button className={primary} disabled={busy} onClick={() => void approve()}>{busy ? "Approving…" : "Approve"}</button><button className={button} disabled={busy} onClick={() => setAction("Reject")}>Reject</button></div>}
     {error && <Feedback error={error} />}
     {action && <ConfirmAction title={action} reason={action === "Reject"} close={() => setAction(undefined)} run={async reason => {
-      if (action === "Archive") { await deleteCommunityPost(community.slug, post.id); update(null); return; }
+      if (action === "Archive") { await deleteCommunityPost(community.slug, post.id); toast.success("Post archived."); update(null); return; }
       const updated = action === "Reject" ? await rejectCommunityPost(post.id, reason) : await pinCommunityPost(community.slug, post.id);
       if (updated.id !== post.id || (action === "Reject" && updated.status !== "rejected") ||
           (action !== "Reject" && updated.is_pinned !== (action === "Pin"))) throw new Error("Content update was not confirmed.");
       update(updated);
+      toast.success(action === "Reject" ? "Post rejected." : updated.is_pinned ? "Post pinned." : "Post unpinned.");
     }} />}
   </article>;
 }

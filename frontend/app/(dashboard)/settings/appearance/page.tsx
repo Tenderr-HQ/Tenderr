@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -96,7 +98,6 @@ export default function AppearanceSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<AppearanceKey | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -148,7 +149,6 @@ export default function AppearanceSettingsPage() {
 
     setSaving(key);
     setError("");
-    setSuccess("");
 
     try {
       const patch: Partial<AppearanceSettingsDto> = {
@@ -160,13 +160,13 @@ export default function AppearanceSettingsPage() {
       setSettings(response);
       applyAppearance(response);
 
-      setSuccess("Your appearance preferences have been saved.");
+      toast.success("Your appearance preferences have been saved.");
     } catch {
       // Restore the previous preference if saving fails.
       setSettings(previousSettings);
       applyAppearance(previousSettings);
 
-      setError("Unable to save your changes. Please try again.");
+      toast.error("Unable to save your changes. Please try again.");
     } finally {
       setSaving(null);
     }
@@ -395,11 +395,6 @@ export default function AppearanceSettingsPage() {
       )}
 
       {/* Success */}
-      {success && (
-        <div className="mt-5 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600">
-          {success}
-        </div>
-      )}
 
       {saving && (
         <p className="mt-3 text-xs text-muted">

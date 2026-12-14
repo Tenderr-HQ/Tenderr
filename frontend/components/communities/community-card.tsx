@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useState } from "react";
 import Link from "next/link";
 import { Users, MessageCircle } from "lucide-react";
@@ -43,9 +45,11 @@ export default function CommunityCard({
 
       if (isCurrentlyMember) {
         await leaveCommunity(community.slug);
+        toast.success("You left the community.");
         onMembershipChange?.(community.slug, false);
       } else {
         await joinCommunity(community.slug);
+        toast.success("Community joined.");
         onMembershipChange?.(community.slug, true);
       }
     } catch (err) {

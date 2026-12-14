@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FileText, PenLine, Users } from "lucide-react";
@@ -105,6 +107,7 @@ function HubSections({ hub }: { hub: HubResponse }) {
       const response = await joinCommunity(slug);
       if (response.joined !== true) throw new Error("Membership was not confirmed.");
       setJoined(previous => [...previous, slug]);
+      toast.success("Community joined.");
     } catch (error) { setJoinError(communityError(error, "Community not found.")); }
     finally {
       locks.current.delete(slug);

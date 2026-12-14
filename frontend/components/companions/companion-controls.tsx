@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useRef, useState } from "react";
 import {
   cancelCompanionRequest,
@@ -38,6 +40,7 @@ export default function CompanionControls({ username, relationship, onResolved }
           throw new Error("Unexpected request response.");
         }
         setCurrent(result);
+        toast.success("Companion request sent.");
         return;
       }
 
@@ -45,12 +48,14 @@ export default function CompanionControls({ username, relationship, onResolved }
       if (action === "cancel") {
         await cancelCompanionRequest(current.id);
         setCurrent(null);
+        toast.success("Companion request cancelled.");
       } else {
         const result = await respondToCompanion(current.id, action);
         if (result.id !== current.id || result.status !== (action === "accept" ? "accepted" : "declined")) {
           throw new Error("Unexpected response to the companion request.");
         }
         setCurrent(result);
+        toast.success(action === "accept" ? "Companion request accepted." : "Companion request declined.");
         onResolved?.();
       }
     } catch (error) {

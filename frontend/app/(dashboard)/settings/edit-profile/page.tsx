@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import {
   useEffect,
   useRef,
@@ -88,6 +90,10 @@ export default function EditProfilePage() {
     text: string,
     type: "success" | "error"
   ) {
+    if (type === "success") {
+      toast.success(text);
+      return;
+    }
     setMessage(text);
     setMessageType(type);
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Eye, Flag, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
@@ -24,7 +26,6 @@ export default function ModerationQueue({ mode = "all" }: { mode?: QueueMode }) 
   const [decision, setDecision] = useState<Decision | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState("");
   const [exiting, setExiting] = useState<string[]>([]);
 
   const refresh = useCallback(async (silent = false) => {
@@ -42,7 +43,6 @@ export default function ModerationQueue({ mode = "all" }: { mode?: QueueMode }) 
   }, []);
 
   useEffect(() => { void Promise.resolve().then(() => refresh()); const timer = window.setInterval(() => void refresh(true), 60_000); return () => window.clearInterval(timer); }, [refresh]);
-  useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(""), 4000); return () => window.clearTimeout(timer); }, [toast]);
 
   const shownFlags = useMemo(() => flags.filter((item) => (severity === "all" || item.severity === severity) && (contentType === "all" || item.content_type === contentType)).sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()), [flags, severity, contentType]);
   const shownReports = useMemo(() => reports.filter((item) => contentType === "all" || item.content_type === contentType).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()), [reports, contentType]);
@@ -63,10 +63,10 @@ export default function ModerationQueue({ mode = "all" }: { mode?: QueueMode }) 
         setReportCount((n) => Math.max(0, n - exitReportIds.length));
         setExiting([]);
       }, 300);
-      setToast(`${decision.title} decision saved.`);
+      toast.success(`${decision.title} decision saved.`);
       setDecision(null); setNote("");
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : cause instanceof Error ? cause.message : "The moderation decision failed.");
+      toast.error(cause instanceof ApiError ? cause.message : cause instanceof Error ? cause.message : "The moderation decision failed.");
     } finally { setBusy(false); }
   }
 
@@ -87,7 +87,6 @@ export default function ModerationQueue({ mode = "all" }: { mode?: QueueMode }) 
     </div>}
 
     {decision && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4" role="presentation"><section role="alertdialog" aria-modal="true" aria-labelledby="moderation-decision-title" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#111722]"><h2 id="moderation-decision-title" className="text-lg font-bold">Confirm {decision.status} decision</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{decision.status === "approved" ? "This content will become visible to the community." : decision.status === "flagged" ? "This content will remain hidden for further review." : "This content will be hidden, and the reason will be recorded in the moderation log."} Related flags and reports will be resolved.</p><label className="mt-4 block text-sm font-semibold">Moderation note {decision.status === "removed" ? <span className="text-red-600">(required)</span> : <span className="font-normal text-slate-500">(optional)</span>}<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} className="mt-2 w-full rounded-xl border border-slate-200 bg-transparent p-3 text-sm outline-none focus:border-violet-500 dark:border-slate-700" placeholder="Add an audit note"/></label><div className="mt-5 flex justify-end gap-2"><button disabled={busy} onClick={() => setDecision(null)} className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-500/10">Cancel</button><button disabled={busy || (decision.status === "removed" && !note.trim())} onClick={() => void submitDecision()} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-700 disabled:opacity-50">{busy && <LoaderCircle size={15} className="animate-spin"/>}Confirm decision</button></div></section></div>}
-    {toast && <div role="status" className="fixed bottom-5 right-5 z-[110] rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-xl">{toast}</div>}
   </div>;
 }
 
