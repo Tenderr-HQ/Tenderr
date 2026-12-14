@@ -9,6 +9,7 @@ import { CheckCircle2, X } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import MobileNav from "./MobileNav";
+import ExplorePanel from "./ExplorePanel";
 import CreatePostModal from "../posts/CreatePostModal";
 import FloatingLetter from "@/components/letters/FloatingLetter";
 
@@ -88,6 +89,13 @@ export default function DashboardLayout({
               </div>
             </main>
           </div>
+
+          {/* Right Explore Panel */}
+          <aside className="hidden w-[400px] shrink-0 border-l border-theme bg-background xl:block">
+            <div className="sticky top-0 h-screen overflow-y-auto">
+              <ExplorePanel />
+            </div>
+          </aside>
         </div>
       </div>
 
