@@ -1,6 +1,8 @@
 
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -432,6 +434,7 @@ export default function ExplorePanel() {
                             {post.author_info.type !== "anonymous" && post.author_info.is_verified_admin && <VerifiedAdminBadge size={14} />}
                           </span>
                         </span>
+                        <RelativeTimestamp value={post.created_at} separator className="text-[10px] text-muted" />
                       </span>
 
                     <p className="line-clamp-3 text-sm leading-5 text-foreground">

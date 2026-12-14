@@ -6,7 +6,7 @@
  *
  * CONCEPTS YOU NEED:
  *   - Community: a curated hub (Survivor Support, Mental Health
- *     Awareness, etc). Created by the unheard team.
+ *     Awareness, etc). Created by the Ornder team.
  *   - Membership: user can join/leave. Required to post in discussions.
  *   - CommunityPost: media-rich post inside a community (unlike feed
  *     posts, these can have an image or video).
@@ -14,9 +14,14 @@
  *     `close_at`. Members can post messages while open.
  *   - DiscussionMessage: flat, chronological. No threading.
  */
-import { apiClient, withMultipart } from './client';
+import { apiClient } from './client';
 import { getNextCommunityPage } from './communities-v2';
-// V2 contracts live separately so legacy creation and lists retain their payloads.
+export type { CreateCommunityPostV2Payload as CreateCommunityPostPayload } from "./communities-v2";
+export {
+  getCommunityV2 as getCommunity,
+  getCommunityPostsV2 as getCommunityPosts,
+  createCommunityPostV2 as createCommunityPost,
+} from "./communities-v2";
 export {
   approveCommunityPost, assignCommunityAdmin, assignCommunityModerator, createCommunityPostComment, createCommunityPostV2,
   getCommunityAnalytics, getCommunityHub, getCommunityMembers, getCommunityPost, getCommunityPostComments, getCommunityPostsV2,
@@ -25,8 +30,8 @@ export {
 } from "./communities-v2";
 
 import type {
-  CommunityDetailDto, CommunityDto, CommunityPostDto,
-  CreateCommunityPostPayload, CreateDiscussionPayload,
+  CommunityDto,
+  CreateDiscussionPayload,
   DiscussionDto, DiscussionMessageDto, MembershipDto, Paginated,
 } from './types';
 
@@ -47,20 +52,12 @@ export async function getCommunities(next?: string): Promise<Paginated<Community
   return data;
 }
 
-/**
- * GET /api/communities/<slug>/
- *
- * Community detail + admin roster.
- */
-export async function getCommunity(slug: string): Promise<CommunityDetailDto> {
-  const { data } = await apiClient.get<CommunityDetailDto>(
-    `communities/${slug}/`,
-  );
-  return data;
-}
-
-// ────────────────────────────────────────────────────────────
 // Membership
+export let membershipRevision = 0;
+function membershipChanged() {
+  membershipRevision += 1;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("community-membership"));
+}
 // ────────────────────────────────────────────────────────────
 
 /**
@@ -73,6 +70,8 @@ export async function joinCommunity(slug: string): Promise<{ joined: boolean }> 
   const { data } = await apiClient.post<{ joined: boolean }>(
     `communities/${slug}/join/`,
   );
+  if (data.joined !== true) throw new Error("Community membership was not confirmed.");
+  membershipChanged();
   return data;
 }
 
@@ -85,6 +84,8 @@ export async function leaveCommunity(slug: string): Promise<{ left: boolean }> {
   const { data } = await apiClient.post<{ left: boolean }>(
     `communities/${slug}/leave/`,
   );
+  if (typeof data.left !== "boolean") throw new Error("Community membership was not confirmed.");
+  membershipChanged();
   return data;
 }
 
@@ -98,63 +99,13 @@ export async function getMyCommunities(): Promise<Paginated<MembershipDto>> {
   const { data } = await apiClient.get<Paginated<MembershipDto>>(
     'communities/me/',
   );
+  if (!data.results?.every(row => row.community?.slug)) throw new Error("Memberships are unavailable.");
   return data;
 }
 
 // ────────────────────────────────────────────────────────────
 // Community posts (with media)
 // ────────────────────────────────────────────────────────────
-
-/**
- * GET /api/communities/<slug>/posts/
- *
- * Posts in a community, pinned first, non-archived.
- */
-export async function getCommunityPosts(slug: string): Promise<Paginated<CommunityPostDto>> {
-  const { data } = await apiClient.get<Paginated<CommunityPostDto>>(
-    `communities/${slug}/posts/`,
-  );
-  return data;
-}
-
-/**
- * POST /api/communities/<slug>/posts/create/
- *
- * Create a community post (admins or members).
- * Supports multipart/form-data when a file is attached.
- *
- * BACKEND RULES:
- *   - is_admin_post is set automatically based on community admins
- *   - if media is attached, is_anonymous is forced to False
- *     (a selfie/video can never be anonymous)
- *   - media validation: max 50 MB, image or video only
- */
-export async function createCommunityPost(
-  slug: string,
-  payload: CreateCommunityPostPayload,
-): Promise<CommunityPostDto> {
-  const url = `communities/${slug}/posts/create/`;
-
-  if (!payload.media) {
-    const { data } = await apiClient.post<CommunityPostDto>(url, {
-      title: payload.title,
-      content: payload.content,
-      is_anonymous: payload.is_anonymous,
-    });
-    return data;
-  }
-
-  const form = new FormData();
-  form.append('title', payload.title);
-  form.append('content', payload.content);
-  form.append('is_anonymous', String(payload.is_anonymous));
-  form.append('media', payload.media);
-
-  const { data } = await apiClient.post<CommunityPostDto>(
-    url, form, withMultipart(),
-  );
-  return data;
-}
 
 /**
  * DELETE /api/communities/<slug>/posts/<post_id>/delete/

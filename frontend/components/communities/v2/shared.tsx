@@ -1,6 +1,10 @@
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Heart, HandHeart, Mail } from "lucide-react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { communityError, getNextCommunityPage } from "@/lib/api/communities-v2";
@@ -93,7 +97,11 @@ export function ConfirmAction({ title, description, reason, reasonLabel = "Reaso
       setBusy(true);
       setError("");
       try { await run(message.trim(), Number(days)); close(); }
-      catch (error) { setError(communityError(error, notFound)); }
+      catch (error) {
+        const message = communityError(error, notFound);
+        setError(message);
+        if (notFound === "Member not found.") toast.error(message);
+      }
       finally { lock.current = false; setBusy(false); }
     }}>
       <h2 id={id} className="text-lg font-bold">{title}</h2>
@@ -106,14 +114,18 @@ export function ConfirmAction({ title, description, reason, reasonLabel = "Reaso
   </dialog>, document.body);
 }
 
-export const warningRule = "Three warnings within seven days result in automatic suspension for three months.";
+export const warningRule = "3 warnings within 7 days results in automatic suspension.";
 
-export function CommunityAuthor({ author, anonymous }: { author: AuthorInfo; anonymous: boolean }) {
-  return <AuthorChip author={anonymous ? { type: "anonymous", display: "Anonymous", clickable: false, username: null, avatar_url: null } : author} />;
+export function CommunityAuthor({ author, anonymous, createdAt }: { author: AuthorInfo; anonymous: boolean; createdAt: string }) {
+  return <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+    <AuthorChip className="min-w-0 max-w-full" author={anonymous || author.type === "anonymous" ? { type: "anonymous", display: "Anonymous", clickable: false, username: null, avatar_url: null } : author} />
+    <RelativeTimestamp value={createdAt} separator />
+  </div>;
 }
 
 export function safeUrl(value?: string | null) {
   if (!value) return;
+  if (/^\/(?![\/\\])/.test(value) && !/[\r\n\t]/.test(value)) return value;
   try {
     const url = new URL(value);
     if (url.protocol === "https:" || url.protocol === "http:") return url.href;
@@ -136,28 +148,30 @@ export function CommunityMedia({ post }: { post: CommunityPostV2 }) {
   return null;
 }
 
-export function Engagement({ post }: { post: CommunityPostV2 }) {
-  return <span className="flex flex-wrap gap-4 text-sm text-muted">
-    {typeof post.reaction_count === "number" && <span>{post.reaction_count} reactions</span>}
+export function Engagement({ post, actions = false, letters = false }: {
+  post: CommunityPostV2; actions?: boolean; letters?: boolean;
+}) {
+  // Feed reactions and letters only accept main-feed IDs.
+  return <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
+    {actions && <>
+      <button type="button" className={button} disabled><Heart size={16} className="mr-1" />Love</button>
+      <button type="button" className={button} disabled><HandHeart size={16} className="mr-1" />Me too</button>
+      {letters && <button type="button" className={button} disabled><Mail size={16} className="mr-1" />Send letter</button>}
+    </>}
     {typeof post.comments_count === "number" && <span>{post.comments_count} comments</span>}
-  </span>;
+    {actions && <span className="basis-full text-xs">{letters ? "Reactions and letters are" : "Reactions are"} unavailable for community content.</span>}
+  </div>;
 }
 
-export function ContentLink({ post, slug, children }: { post: CommunityPostV2; slug?: string; children: React.ReactNode }) {
+export function ContentLink({ post, slug, children, stretch }: { stretch?: boolean; post: CommunityPostV2; slug?: string; children: React.ReactNode }) {
+  return <Link className={stretch ? "after:absolute after:inset-0 hover:text-purple-500" : "hover:text-purple-500"} href={contentHref(post, slug)}>{children}</Link>;
+}
+
+export function contentHref(post: CommunityPostV2, slug?: string) {
   const path = `/communities/posts/${encodeURIComponent(post.id)}`;
   const query = new URLSearchParams({ kind: post.kind });
   if (slug) query.set("community", slug);
   else query.set("communityId", post.community);
   const search = `?${query}`;
-  return <Link className="hover:text-purple-500" href={path + search}>{children}</Link>;
-}
-
-export function relativeDate(value: string) {
-  const seconds = Math.round((Date.parse(value) - Date.now()) / 1000);
-  if (!Number.isFinite(seconds)) return "";
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  if (Math.abs(seconds) < 60) return format.format(seconds, "second");
-  if (Math.abs(seconds) < 3600) return format.format(Math.round(seconds / 60), "minute");
-  if (Math.abs(seconds) < 86400) return format.format(Math.round(seconds / 3600), "hour");
-  return format.format(Math.round(seconds / 86400), "day");
+  return path + search;
 }

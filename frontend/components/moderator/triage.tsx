@@ -1,5 +1,7 @@
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { toast } from "sonner";
 
 import Link from "next/link";
@@ -10,7 +12,6 @@ import { getFlagQueue, getReportQueue, setContentStatus } from "@/lib/api/modera
 import type { ContentStatus, ContentType, ModerationFlagDto, ReportDto } from "@/lib/api/types";
 
 const types: ContentType[] = ["post", "comment", "message", "user"];
-const date = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" }).format(new Date(value));
 
 export default function ContentTriage() {
   const params = useParams<{ type: string; id: string }>();
@@ -63,8 +64,8 @@ export default function ContentTriage() {
 }
 
 function RecordList({ title, flags }: { title: string; flags: ModerationFlagDto[] }) {
-  return <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111722]"><h2 className="font-bold">{title} <span className="text-slate-400">({flags.length})</span></h2>{flags.length ? <ul className="mt-3 space-y-3">{flags.map((item) => <li key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900"><div className="flex justify-between gap-2"><span className="font-bold capitalize">{item.severity_label || item.severity}</span><span className="text-xs text-slate-500">{date(item.created_at)}</span></div><p className="mt-1">{item.reason}</p><p className="mt-1 text-xs text-slate-500">{item.source} · score {item.score ?? "unavailable"}</p></li>)}</ul> : <p className="mt-3 text-sm text-slate-500">No matching flags in the available queue response.</p>}</section>;
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111722]"><h2 className="font-bold">{title} <span className="text-slate-400">({flags.length})</span></h2>{flags.length ? <ul className="mt-3 space-y-3">{flags.map((item) => <li key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900"><div className="flex justify-between gap-2"><span className="font-bold capitalize">{item.severity_label || item.severity}</span><RelativeTimestamp value={item.created_at} className="text-xs text-slate-500 dark:text-slate-400" /></div><p className="mt-1">{item.reason}</p><p className="mt-1 text-xs text-slate-500">{item.source} · score {item.score ?? "unavailable"}</p></li>)}</ul> : <p className="mt-3 text-sm text-slate-500">No matching flags in the available queue response.</p>}</section>;
 }
 function ReportList({ reports }: { reports: ReportDto[] }) {
-  return <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111722]"><h2 className="font-bold">Reports <span className="text-slate-400">({reports.length})</span></h2>{reports.length ? <ul className="mt-3 space-y-3">{reports.map((item) => <li key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900"><div className="flex justify-between gap-2"><span className="font-bold capitalize">{item.reason.replace("_", " ")}</span><span className="text-xs text-slate-500">{date(item.created_at)}</span></div>{item.details && <p className="mt-1">{item.details}</p>}</li>)}</ul> : <p className="mt-3 text-sm text-slate-500">No matching reports in the available queue response.</p>}</section>;
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111722]"><h2 className="font-bold">Reports <span className="text-slate-400">({reports.length})</span></h2>{reports.length ? <ul className="mt-3 space-y-3">{reports.map((item) => <li key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900"><div className="flex justify-between gap-2"><span className="font-bold capitalize">{item.reason.replace("_", " ")}</span><RelativeTimestamp value={item.created_at} className="text-xs text-slate-500 dark:text-slate-400" /></div>{item.details && <p className="mt-1">{item.details}</p>}</li>)}</ul> : <p className="mt-3 text-sm text-slate-500">No matching reports in the available queue response.</p>}</section>;
 }

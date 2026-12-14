@@ -1,11 +1,8 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import CommunityPostDetail from "@/components/communities/v2/post-detail";
 import { Loading } from "@/components/communities/v2/shared";
-import { communitiesV2Enabled } from "@/lib/api/communities-v2";
 
 export default function PostPage(props: PageProps<"/communities/posts/[id]">) {
-  if (!communitiesV2Enabled) redirect("/communities");
   return <Suspense fallback={<Loading />}><PostRoute {...props} /></Suspense>;
 }
 

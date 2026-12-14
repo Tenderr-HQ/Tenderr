@@ -1,5 +1,7 @@
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { toast } from "sonner";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,25 +31,16 @@ import {
   getCommunity,
   joinCommunity,
 } from "@/lib/api/communities";
-import { communitiesV2Enabled, isCommunityModerator, removeDiscussionMessage } from "@/lib/api/communities-v2";
-import { button, ConfirmAction } from "@/components/communities/v2/shared";
+import { isCommunityModerator, removeDiscussionMessage } from "@/lib/api/communities-v2";
+import { button, CommunityAuthor, ConfirmAction } from "@/components/communities/v2/shared";
 import { getCachedMe } from "@/lib/api/accounts";
-import { apiClient } from "@/lib/api/client";
+import { getNextCommunityPage } from "@/lib/api/communities-v2";
 import type {
   CommunityDetailDto,
-  CommunityDto,
   DiscussionDto,
   DiscussionMessageDto,
   MeDto,
-  Paginated,
 } from "@/lib/api/types";
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
 
 function formatCountdown(seconds: number) {
   const safeSeconds = Math.max(0, seconds);
@@ -68,8 +61,7 @@ async function getCommunityById(communityId: string) {
     const match = page.results.find((item) => item.id === communityId);
     if (match) return getCommunity(match.slug);
     if (!page.next) break;
-    const { data } = await apiClient.get<Paginated<CommunityDto>>(page.next);
-    page = data;
+    page = await getCommunities(page.next);
   }
   throw new Error("The community for this discussion could not be found.");
 }
@@ -78,7 +70,7 @@ async function getAllDiscussionMessages(discussionId: string) {
   let page = await getDiscussionMessages(discussionId);
   const allMessages = [...(page.results ?? [])];
   while (page.next) {
-    const { data } = await apiClient.get<Paginated<DiscussionMessageDto>>(page.next);
+    const data = await getNextCommunityPage<DiscussionMessageDto>(page.next, "communities/discussions/" + discussionId + "/messages/");
     allMessages.push(...(data.results ?? []));
     page = data;
   }
@@ -126,7 +118,7 @@ function DiscussionContent({ id }: { id: string }) {
   const pollingRef = useRef(false);
   const [removingMessage, setRemovingMessage] = useState<string>();
   const [removedMessages, setRemovedMessages] = useState<string[]>([]);
-  const canRemoveMessages = communitiesV2Enabled && isCommunityModerator(community?.viewer_role ?? null);
+  const canRemoveMessages = !community?.viewer_is_suspended && isCommunityModerator(community?.viewer_role ?? null);
 
   const loadDiscussion = useCallback(async () => {
     try {
@@ -180,7 +172,7 @@ function DiscussionContent({ id }: { id: string }) {
     () =>
       Boolean(
         currentUser &&
-          (currentUser.is_staff ||
+          (community?.viewer_role === "admin" ||
             community?.admins.some((admin) => admin.id === currentUser.id)),
       ),
     [community, currentUser],
@@ -211,7 +203,7 @@ function DiscussionContent({ id }: { id: string }) {
   const submitMessage = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = content.trim();
-    if (!trimmed || isSending || !isOpen || !isMember) return;
+    if (!trimmed || isSending || !isOpen || !isMember || community?.viewer_is_suspended) return;
 
     try {
       setIsSending(true);
@@ -374,7 +366,7 @@ function DiscussionContent({ id }: { id: string }) {
                 <span className="mb-1 block text-[11px]">Started by</span>
                 <AuthorChip author={discussion.admin_info} showAvatar={false} />
               </div>
-              <span>{formatDate(discussion.created_at)}</span>
+              <RelativeTimestamp value={discussion.created_at} separator />
               <span className="inline-flex items-center gap-1.5">
                 <MessageCircle size={15} />
                 {discussion.message_count.toLocaleString()} messages
@@ -437,8 +429,7 @@ function DiscussionContent({ id }: { id: string }) {
             {messages.filter(message => !removedMessages.includes(message.id)).map((message) => (
               <article key={message.id} className="rounded-2xl border border-theme bg-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                  <AuthorChip author={message.author_info} />
-                  <time dateTime={message.created_at} className="text-xs text-muted">{formatDate(message.created_at)}</time>
+                  <CommunityAuthor createdAt={message.created_at} author={message.author_info} anonymous={message.is_anonymous} />
                 </div>
                 <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-foreground">{message.content}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -475,7 +466,7 @@ function DiscussionContent({ id }: { id: string }) {
         </section>
       )}
 
-      {isOpen && isMember && (
+      {isOpen && isMember && !community?.viewer_is_suspended && (
         <form onSubmit={submitMessage} className="mt-5 rounded-2xl border border-theme bg-surface p-4 sm:p-5">
           <label htmlFor="discussion-message" className="mb-2 block text-sm font-semibold">Add to the conversation</label>
           <textarea

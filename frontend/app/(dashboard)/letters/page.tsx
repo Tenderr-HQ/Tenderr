@@ -1,5 +1,7 @@
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -21,16 +23,6 @@ import type { LetterDto } from "@/lib/api/types";
 
 type LetterPhase = "closed" | "opening" | "open";
 type LetterFilter = "all" | "unread";
-
-function formatReceivedDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Date unavailable";
-
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
 
 export default function LettersPage({
   initialLetterId,
@@ -291,7 +283,7 @@ export default function LettersPage({
                       {letter.is_read ? letter.content : "A sealed note is waiting to be opened…"}
                     </span>
                     <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted/80">
-                      <time dateTime={letter.created_at}>{formatReceivedDate(letter.created_at)}</time>
+                      <RelativeTimestamp value={letter.created_at} className="text-xs opacity-65" />
                       {letter.post_preview?.snippet && <span className="truncate">About: {letter.post_preview.snippet}</span>}
                     </span>
                   </span>
@@ -355,7 +347,7 @@ export default function LettersPage({
                       <span className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-500/10 text-purple-500"><VenetianMask className="h-4 w-4" /></span>
                       Anonymous
                     </div>
-                    <time className="text-xs opacity-65" dateTime={selectedLetter.created_at}>{formatReceivedDate(selectedLetter.created_at)}</time>
+                    <RelativeTimestamp value={selectedLetter.created_at} className="text-xs opacity-65" />
                   </div>
 
                   <p className="mt-6 whitespace-pre-wrap break-words font-serif text-lg leading-8 sm:text-xl sm:leading-9">{selectedLetter.content}</p>

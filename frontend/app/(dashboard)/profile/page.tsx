@@ -1,13 +1,15 @@
 
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getCachedMe, getMyCompanions } from "@/lib/api/accounts";
 import { getCommunities, getMyCommunities } from "@/lib/api/communities";
-import { apiClient } from "@/lib/api/client";
+import { getNextCommunityPage } from "@/lib/api/communities-v2";
 import { getMyPosts } from "@/lib/api/posts";
-import type { CommunityDto, MeDto, MembershipDto, Paginated, PostDto } from "@/lib/api/types";
+import type { CommunityDto, MeDto, MembershipDto, PostDto } from "@/lib/api/types";
 import { CalendarDays, Pencil, Users } from "lucide-react";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
@@ -33,21 +35,6 @@ function formatDate(date: string) {
   return new Date(date).toLocaleDateString("en-US", {
     month: "long",
     year: "numeric",
-  });
-}
-
-function formatPostDate(date: string) {
-  return new Date(date).toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function formatPostTime(date: string) {
-  return new Date(date).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
   });
 }
 
@@ -179,7 +166,7 @@ export default function ProfilePage() {
           let page = await getMyCommunities();
           const memberships = [...page.results];
           while (page.next) {
-            const { data } = await apiClient.get<Paginated<MembershipDto>>(page.next);
+            const data = await getNextCommunityPage<MembershipDto>(page.next, "communities/me/");
             memberships.push(...data.results);
             page = data;
           }
@@ -190,7 +177,7 @@ export default function ProfilePage() {
           let page = await getCommunities();
           const joined = [...page.results.filter((community) => community.is_member)];
           while (page.next) {
-            const { data } = await apiClient.get<Paginated<CommunityDto>>(page.next);
+            const data = await getCommunities(page.next);
             joined.push(...data.results.filter((community) => community.is_member));
             page = data;
           }
@@ -508,12 +495,8 @@ export default function ProfilePage() {
                             {!isAnonymous && author.is_verified_admin && (
                               <VerifiedAdminBadge size={16} />
                             )}
+                            <RelativeTimestamp value={post.created_at} separator />
                           </div>
-
-                          <p className="mt-0.5 text-xs text-muted">
-                            {formatPostDate(post.created_at)} ·{" "}
-                            {formatPostTime(post.created_at)}
-                          </p>
                         </div>
                       </div>
 

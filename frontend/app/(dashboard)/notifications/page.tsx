@@ -1,6 +1,8 @@
 
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { toast } from "sonner";
 
 import { useCallback, useEffect, useState } from "react";
@@ -42,34 +44,6 @@ const icons: Record<NotificationType, string> = {
   moderation: "⚑",
   system: "✦",
 };
-
-function formatTime(dateString: string) {
-  const date = new Date(dateString);
-  const now = new Date();
-
-  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-  if (Number.isNaN(seconds) || seconds < 0) return "Just now";
-  if (seconds < 60) return "Just now";
-
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days}d ago`;
-
-  return date.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: date.getFullYear() !== now.getFullYear()
-      ? "numeric"
-      : undefined,
-  });
-}
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -448,8 +422,7 @@ export default function NotificationsPage() {
                         </span>
                       )}
                       {isSystem && <span>Ornder</span>}
-                      <span>·</span>
-                      <span>{formatTime(notification.created_at)}</span>
+                      <RelativeTimestamp value={notification.created_at} separator />
                     </span>
                   </span>
 
@@ -564,7 +537,7 @@ export default function NotificationsPage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-500/10 text-purple-500"><VenetianMask className="h-4 w-4" /></span>
                   Anonymous
                 </span>
-                <time className="text-xs opacity-65" dateTime={selectedLetter.created_at}>{formatTime(selectedLetter.created_at)}</time>
+                <RelativeTimestamp value={selectedLetter.created_at} className="text-xs opacity-65" />
               </div>
               <p className="mt-5 whitespace-pre-wrap break-words font-serif text-lg leading-8">{selectedLetter.content}</p>
               {selectedLetter.post_preview?.snippet && (

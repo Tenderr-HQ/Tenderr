@@ -64,7 +64,7 @@ function CreateCommunityDiscussionContent() {
   }, [load]);
 
   const isAdmin = useMemo(
-    () => Boolean(currentUser && (currentUser.is_staff || community?.admins.some((admin) => admin.id === currentUser.id))),
+    () => Boolean(currentUser && (community?.viewer_role === "admin" || community?.admins.some((admin) => admin.id === currentUser.id))),
     [community, currentUser],
   );
 
@@ -153,14 +153,14 @@ function CreateCommunityDiscussionContent() {
         <form onSubmit={submit} className="mt-6 space-y-5">
           <div>
             <label htmlFor="discussion-title" className="mb-2 block text-sm font-medium">Discussion title</label>
-            <input id="discussion-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required placeholder="What would you like to discuss?" className="w-full rounded-xl border border-theme bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:border-purple-500" />
-            <p className="mt-1 text-right text-xs text-muted">{title.length}/200</p>
+            <input id="discussion-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={300} required placeholder="What would you like to discuss?" className="w-full rounded-xl border border-theme bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:border-purple-500" />
+            <p className="mt-1 text-right text-xs text-muted">{title.length}/300</p>
           </div>
 
           <div>
             <label htmlFor="discussion-description" className="mb-2 block text-sm font-medium">Topic prompt</label>
-            <textarea id="discussion-description" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={5000} rows={6} required placeholder="Give members helpful context and a welcoming starting point..." className="w-full resize-y rounded-xl border border-theme bg-background px-4 py-3 text-sm leading-6 outline-none transition placeholder:text-muted focus:border-purple-500" />
-            <p className="mt-1 text-right text-xs text-muted">{description.length}/5,000</p>
+            <textarea id="discussion-description" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={3000} rows={6} required placeholder="Give members helpful context and a welcoming starting point..." className="w-full resize-y rounded-xl border border-theme bg-background px-4 py-3 text-sm leading-6 outline-none transition placeholder:text-muted focus:border-purple-500" />
+            <p className="mt-1 text-right text-xs text-muted">{description.length}/3,000</p>
           </div>
 
           <div>

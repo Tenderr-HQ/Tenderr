@@ -2,8 +2,6 @@ import { apiClient, withMultipart } from "./client";
 import { ApiError } from "./errors";
 import type { AuthorInfo, CommunityDetailDto, CommunityDto, CommunityPostDto, Paginated } from "./types";
 
-export const communitiesV2Enabled = process.env.NEXT_PUBLIC_COMMUNITIES_V2 === "true";
-
 export type CommunityKind = "post" | "article";
 export type CommunityRole = "admin" | "moderator" | "member";
 export type CommunityStatus = "approved" | "pending" | "rejected";
@@ -11,7 +9,6 @@ export type CommunityStatus = "approved" | "pending" | "rejected";
 export type CommunityV2 = CommunityDto & { icon_url?: string | null };
 export type CommunityDetailV2 = CommunityDetailDto & CommunityV2 & {
   viewer_role: CommunityRole | null;
-  article_count?: number;
   viewer_is_suspended?: boolean;
   twitter_url?: string | null;
   instagram_url?: string | null;
@@ -24,7 +21,7 @@ export type CommunityPostV2 = CommunityPostDto & {
   kind: CommunityKind;
   status: CommunityStatus;
   can_delete?: boolean;
-  reaction_count?: number;
+  can_moderate?: boolean;
   comments_count?: number;
 };
 
@@ -34,9 +31,10 @@ export interface HubResponse {
   trending_articles: CommunityPostV2[];
 }
 
-export interface CreateCommunityPostV2Payload {
-  kind: CommunityKind;
-  title?: string;
+export type CreateCommunityPostV2Payload = (
+  | { kind: "post"; title?: never }
+  | { kind: "article"; title: string }
+) & {
   content: string;
   media?: File | null;
   is_anonymous: boolean;
@@ -49,7 +47,6 @@ export interface CommunityCommentDto {
   is_anonymous: boolean;
   author_info: AuthorInfo;
   created_at: string;
-  replies?: CommunityCommentDto[];
   replies_count?: number;
   can_reply?: boolean;
   can_remove?: boolean;
@@ -108,6 +105,7 @@ export async function getNextCommunityPage<T>(next: string, endpoint: string): P
 }
 
 export async function createCommunityPostV2(slug: string, payload: CreateCommunityPostV2Payload) {
+  if (payload.kind === "article" && !payload.title.trim()) throw new Error("An article title is required.");
   const form = new FormData();
   form.append("kind", payload.kind);
   if (payload.kind === "article" && payload.title) form.append("title", payload.title);
@@ -152,6 +150,19 @@ export const assignCommunityAdmin = (slug: string, id: string) =>
 
 export function isCommunityModerator(role: CommunityDetailV2["viewer_role"]) {
   return role === "admin" || role === "moderator";
+}
+
+export function canReview(community: CommunityDetailV2, post?: CommunityPostV2) {
+  return !community.viewer_is_suspended && isCommunityModerator(community.viewer_role) && post?.can_moderate !== false;
+}
+
+export function canPublish(community: CommunityDetailV2) {
+  return !community.viewer_is_suspended && (isCommunityModerator(community.viewer_role) || (community.is_member && community.viewer_role === "member"));
+}
+
+export function visiblePost(community: CommunityDetailV2, post: CommunityPostV2) {
+  return [community.id, community.slug].includes(post.community) && !post.is_archived &&
+    (post.status === "approved" || (canReview(community, post) && ["pending", "rejected"].includes(post.status)));
 }
 
 export function communityError(error: unknown, notFound = "This Communities feature is currently unavailable.") {

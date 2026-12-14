@@ -1,5 +1,7 @@
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { UserRound } from "lucide-react";
@@ -74,7 +76,7 @@ function CompanionList({ incoming, discover }: { incoming: boolean; discover: ()
   return <section className="space-y-3" aria-label={incoming ? "Incoming requests" : "My companions"}>
     {typeof count === "number" && <p className="text-sm text-muted">{count} {incoming ? (count === 1 ? "incoming request" : "incoming requests") : count === 1 ? "companion" : "companions"}</p>}
     {items.map(item => <div key={item.id} className={`${panel} space-y-3`}>
-      <Peer user={item.peer} note={`${incoming ? "Requested" : "Connected"} ${new Date(item.responded_at ?? item.created_at).toLocaleDateString()}`} />
+      <Peer user={item.peer} note={<>{incoming ? "Requested" : "Connected"} <RelativeTimestamp value={item.responded_at ?? item.created_at} separator /></>} />
       {incoming && <CompanionControls username={item.peer.username} relationship={item} onResolved={() => {
         setItems(previous => previous.filter(row => row.id !== item.id));
         void load(1);
@@ -120,7 +122,7 @@ function SuggestedPeople() {
   </section>;
 }
 
-function Peer({ user, note }: { user: PublicUserDto; note?: string }) {
+function Peer({ user, note }: { user: PublicUserDto; note?: React.ReactNode }) {
   return <Link href={`/user/${encodeURIComponent(user.username)}`} className="flex w-fit max-w-full items-center gap-3 hover:text-purple-500">
     <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-purple-500/10 text-purple-500">
       {user.avatar_url ? (

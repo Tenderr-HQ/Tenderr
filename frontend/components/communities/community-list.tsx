@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/errors";
 import type { CommunityDto } from "@/lib/api/types";
 
 export default function CommunityList() {
+  const [joinedOnly, setJoinedOnly] = useState(false);
   const [communities, setCommunities] = useState<CommunityDto[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
 
@@ -143,7 +144,7 @@ export default function CommunityList() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-foreground">
-            All communities
+            {joinedOnly ? "My communities" : "All communities"}
           </h2>
 
           <p className="mt-1 text-sm text-muted">
@@ -156,9 +157,13 @@ export default function CommunityList() {
         </span>
       </div>
 
+      <button type="button" aria-pressed={joinedOnly} className="mb-4 rounded-xl border border-theme px-4 py-2 text-sm font-semibold" onClick={() => setJoinedOnly(value => !value)}>
+        {joinedOnly ? "Show all communities" : "Show joined communities"}
+      </button>
+      {joinedOnly && !communities.some(item => item.is_member) && <p className="text-sm text-muted">{nextPage ? "No joined communities on this page." : "You haven't joined any communities yet."}</p>}
       {/* Community cards */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        {communities.map((community) => (
+        {communities.filter(item => !joinedOnly || item.is_member).map((community) => (
           <CommunityCard
             key={community.id}
             community={community}

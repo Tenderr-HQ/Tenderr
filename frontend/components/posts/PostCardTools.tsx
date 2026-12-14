@@ -1,5 +1,7 @@
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { toast } from "sonner";
 
 import { useEffect, useRef, useState } from "react";
@@ -10,6 +12,7 @@ import {
   Flag,
   Info,
   MoreVertical,
+  Pin,
   Share2,
   Trash2,
   X,
@@ -33,6 +36,7 @@ interface PostCardToolsProps {
   canArchive?: boolean;
   onArchive?: () => Promise<void>;
   archiveLabel?: string;
+  communityActions?: { pin?: () => void; pinned: boolean };
 }
 
 export default function PostCardTools({
@@ -47,6 +51,7 @@ export default function PostCardTools({
   canArchive = false,
   onArchive,
   archiveLabel = "Delete post",
+  communityActions,
 }: PostCardToolsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -241,7 +246,14 @@ export default function PostCardTools({
                 </button>
               </>
             )}
-            {!isOwnPost && (
+            {communityActions?.pin && (
+              <button type="button" role="menuitem"
+                onClick={() => { setMenuOpen(false); communityActions.pin?.(); }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-surface-elevated">
+                <Pin size={16} />{communityActions.pinned ? "Unpin" : "Pin"}
+              </button>
+            )}
+            {!communityActions && !isOwnPost && (
               <button
                 type="button"
                 role="menuitem"
@@ -255,7 +267,7 @@ export default function PostCardTools({
                 Report post
               </button>
             )}
-            {!isOwnPost && (
+            {(communityActions || !isOwnPost) && (
               <>
                 <button
                   type="button"
@@ -338,7 +350,7 @@ export default function PostCardTools({
                 <div className="flex items-start justify-between gap-4 py-3">
                   <dt className="text-sm text-muted">Posted</dt>
                   <dd className="text-right text-sm font-medium text-foreground">
-                    {new Date(createdAt).toLocaleString()}
+                    <RelativeTimestamp value={createdAt} />
                   </dd>
                 </div>
               )}

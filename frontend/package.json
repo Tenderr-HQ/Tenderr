@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "email:dev": "email dev --dir emails --port 3001",
+    "test:timestamps": "tsx --test tests/relative-time.test.ts",
+    "test:communities": "node tests/communities.mjs",
     "test:email": "tsx --test app/api/emails/send/route.test.ts"
   },
   "dependencies": {
@@ -35,6 +37,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "^1.66.0",
     "react-email": "6.11.18",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",

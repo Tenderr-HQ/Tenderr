@@ -1,6 +1,8 @@
 
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { toast } from "sonner";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -64,7 +66,6 @@ export type PostCardData = {
   intent: PostIntent;
   allowComments: boolean;
   content: string;
-  time: string;
   createdAt?: string;
   likes: number;
   comments: number;
@@ -515,19 +516,17 @@ export default function PostCard({
 
         <div className="min-w-0 flex-1">
           <div className="inline-block max-w-full rounded-2xl bg-background px-3 py-2.5">
-            {authorProfileUrl && author?.clickable ? (
-              <div className="mb-1 flex min-w-0 items-center gap-1">
+            <div className="mb-1 flex min-w-0 items-center gap-1">
+              {authorProfileUrl && author?.clickable ? (
                 <Link href={authorProfileUrl} className="truncate text-xs font-semibold text-foreground hover:text-purple-500">
                   {displayName}
                 </Link>
-                {author?.is_verified_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
-              </div>
-            ) : (
-              <div className="mb-1 flex min-w-0 items-center gap-1">
+              ) : (
                 <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
-                {author?.is_verified_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
-              </div>
-            )}
+              )}
+              {author?.is_verified_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
+              <RelativeTimestamp value={comment.created_at} separator className="text-[10px] text-muted" />
+            </div>
 
             <div className="mb-1 flex items-center gap-2">
               {comment.is_op && (
@@ -540,10 +539,6 @@ export default function PostCard({
               {comment.content}
             </p>
           </div>
-
-          <p className="mt-1 px-2 text-[10px] text-muted">
-            {comment.created_at ? new Date(comment.created_at).toLocaleString() : ""}
-          </p>
 
           <ReportContentButton type="comment" id={comment.id} />
 
@@ -928,15 +923,8 @@ export default function PostCard({
               {showVerifiedBadge && (
                 <VerifiedAdminBadge size={16} />
               )}
+              <RelativeTimestamp value={post.createdAt} separator className="text-[11px] text-muted sm:text-xs" />
             </div>
-
-            <time
-              dateTime={post.createdAt}
-              title={post.createdAt ? new Date(post.createdAt).toLocaleString() : undefined}
-              className="mt-0.5 block text-[11px] text-muted sm:text-xs"
-            >
-              {post.time}
-            </time>
             {standingWith && !post.anonymous && (
               <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2 py-0.5 text-[11px] font-medium text-foreground">
                 <Heart size={11} className="shrink-0 text-purple-500" aria-hidden="true" />

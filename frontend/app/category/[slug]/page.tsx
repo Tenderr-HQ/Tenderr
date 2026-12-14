@@ -1,6 +1,8 @@
 
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -11,7 +13,7 @@ type Post = {
   username: string;
   anonymous: boolean;
   content: string;
-  time: string;
+  created_at?: string;
   likes: number;
   comments: number;
   trending: boolean;
@@ -103,7 +105,6 @@ const samplePosts: Post[] = [
     anonymous: true,
     content:
       "How do you know when it's time to walk away from a relationship, even when you still love the person?",
-    time: "20 minutes ago",
     likes: 84,
     comments: 32,
     trending: true,
@@ -115,7 +116,6 @@ const samplePosts: Post[] = [
     anonymous: false,
     content:
       "I think communication is one of the most underrated things in relationships. You cannot expect someone to understand what you never explain.",
-    time: "1 hour ago",
     likes: 46,
     comments: 15,
     trending: false,
@@ -127,7 +127,6 @@ const samplePosts: Post[] = [
     anonymous: true,
     content:
       "Sometimes the hardest part is accepting that someone you imagined a future with may not be part of your future anymore.",
-    time: "3 hours ago",
     likes: 112,
     comments: 41,
     trending: true,
@@ -139,7 +138,6 @@ const samplePosts: Post[] = [
     anonymous: false,
     content:
       "What is one lesson your past relationships taught you that you will never forget?",
-    time: "Yesterday",
     likes: 29,
     comments: 18,
     trending: false,
@@ -291,9 +289,7 @@ export default function CategoryDetailsPage() {
                     <p className="text-sm font-semibold text-white">
                       {post.author}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                      {post.time}
-                    </p>
+                    <RelativeTimestamp value={post.created_at} />
                   </div>
                 </div>
 

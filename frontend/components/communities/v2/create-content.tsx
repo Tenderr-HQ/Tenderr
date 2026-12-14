@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { communityError, createCommunityPostV2, isCommunityModerator } from "@/lib/api/communities-v2";
+import { canPublish, communityError, createCommunityPostV2, isCommunityModerator } from "@/lib/api/communities-v2";
 import type { CommunityDetailV2, CommunityKind } from "@/lib/api/communities-v2";
 import { ApiError } from "@/lib/api/errors";
 import { useCommunity } from "./community-detail";
@@ -25,8 +25,8 @@ export default function CreateCommunityContent({ slug, kind }: { slug: string; k
     {community.error && <Feedback error={community.error} retry={community.refresh} />}
     {!community.data && !community.error && <Loading />}
     {community.data && (community.data.viewer_role === undefined ?
-      <Feedback error="The V2 publishing API is currently unavailable." /> :
-      isCommunityModerator(community.data.viewer_role) || (community.data.is_member && !community.data.viewer_is_suspended) ?
+      <Feedback error="Publishing is currently unavailable." /> :
+      canPublish(community.data) ?
         <ContentForm key={`${slug}:${kind}`} community={community.data} kind={kind} /> :
         <p className={panel}>{community.data.viewer_is_suspended ? "Posting is unavailable while your membership is suspended." : "Join this community to publish."}</p>)}
   </main>;
@@ -53,23 +53,27 @@ function ContentForm({ community, kind }: { community: CommunityDetailV2; kind: 
     setSuccess("");
     try {
       const response = await createCommunityPostV2(community.slug, {
-        kind, title: article ? title.trim() : undefined, content: content.trim(), media,
+        ...(article ? { kind, title: title.trim() } : { kind }), content: content.trim(), media,
         is_anonymous: !staff && !media && anonymous,
       });
       if (!response.id || response.kind !== kind || (response.status !== "approved" && response.status !== "pending")) {
         setError("The server returned an unexpected submission result. Check the community before trying again.");
         return;
       }
-      const message = response.status === "pending" ? "Your submission is awaiting moderation." : article ? "Article published." : "Post published.";
+      const message = response.status === "pending"
+        ? article ? "Your article is under review." : "Your post is under review. Moderators will approve it shortly."
+        : article ? "Article published." : "Post published.";
       toast.success(message);
       setSuccess(message);
     } catch (error) { setError(communityError(error, "Publishing is currently unavailable.")); }
     finally { lock.current = false; setBusy(false); }
   }}>
-    {success ? <><p className="rounded-xl bg-purple-500/10 p-4 font-medium">{success}</p><Link className={button} href={`/communities/${community.slug}`}>Return to community</Link></> : <fieldset className="space-y-4" disabled={busy}>
+    {success ? <><p role="status" className="rounded-xl bg-purple-500/10 p-4 font-medium">{success}</p><Link className={button} href={`/communities/${community.slug}`}>Return to community</Link></> : <fieldset className="space-y-4" disabled={busy}>
       {article ? <>
         <label className="block text-sm font-semibold">Title<input className={`${input} mt-2`} maxLength={300} required value={title} onChange={event => setTitle(event.target.value)} /></label>
+        {title.trim().length > 200 && <p className="text-sm text-amber-600 dark:text-amber-400">The current server may reject titles over 200 characters.</p>}
         <ArticleEditor onChange={setContent} />
+        {content.length > 5000 && <p className="text-sm text-amber-600 dark:text-amber-400">The current server may reject articles over 5,000 characters including formatting.</p>}
       </> : <label className="block text-sm font-semibold">Post content
         <textarea className={`${input} mt-2`} rows={7} required maxLength={2000} value={content} onChange={event => setContent(event.target.value)} />
         <span className="block text-right text-xs text-muted">{content.length.toLocaleString()}/2,000</span>

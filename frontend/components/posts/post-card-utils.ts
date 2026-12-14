@@ -15,10 +15,6 @@ const categoryLabels: Record<string, string> = {
 export function mapPostToCardData(post: PostDto): PostCardData {
   const author = post.author_info;
   const anonymous = post.is_anonymous || author.type === "anonymous";
-  const displayDate = new Date(post.created_at).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
 
   return {
     id: post.id,
@@ -35,7 +31,6 @@ export function mapPostToCardData(post: PostDto): PostCardData {
     intent: post.intent,
     allowComments: post.allow_comments,
     content: post.content,
-    time: displayDate,
     createdAt: post.created_at,
     likes: post.reactions.love + post.reactions.me_too,
     comments: post.comments_count ?? 0,

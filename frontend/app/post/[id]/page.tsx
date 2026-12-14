@@ -1,6 +1,8 @@
 
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { toast } from "sonner";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -17,17 +19,6 @@ import {
 import type { CommentDto, PostDto } from "@/lib/api/types";
 import AuthorChip from "@/components/identity/author-chip";
 import PostCardTools from "@/components/posts/PostCardTools";
-
-function formatDate(date: string) {
-  const value = new Date(date);
-
-  if (Number.isNaN(value.getTime())) return "";
-
-  return value.toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
 
 const categoryLabels: Record<string, string> = {
   love: "Love",
@@ -225,9 +216,9 @@ export default function PostDetailsPage() {
       {/* Post */}
       <article className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <AuthorChip author={post.author_info} />
-            <p className="mt-1 pl-11 text-xs text-muted">{formatDate(post.created_at)}</p>
+            <RelativeTimestamp value={post.created_at} separator />
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
@@ -389,9 +380,7 @@ export default function PostDetailsPage() {
                       </span>
                     )}
 
-                    <span className="text-xs text-muted">
-                      · {formatDate(comment.created_at)}
-                    </span>
+                    <RelativeTimestamp value={comment.created_at} separator />
                   </div>
 
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-muted">

@@ -3,20 +3,29 @@
 import { toast } from "sonner";
 
 import { useCallback, useRef, useState } from "react";
+import { FileText, PenLine } from "lucide-react";
 import Link from "next/link";
 import { getPublicProfile } from "@/lib/api/accounts";
-import { communityError, createCommunityPostComment, getCommunityPost, getCommunityPostComments, getCommunityPostsV2, getCommunityV2, getNextCommunityPage, isCommunityModerator, removeCommunityComment, warnCommunityMember } from "@/lib/api/communities-v2";
+import { communityError, getCommunityHub, createCommunityPostComment, getCommunityPost, getCommunityPostComments, getCommunityPostsV2, getCommunityV2, getNextCommunityPage, canReview, isCommunityModerator, visiblePost, removeCommunityComment, warnCommunityMember } from "@/lib/api/communities-v2";
 import type { CommunityCommentDto, CommunityKind, CommunityPostV2 } from "@/lib/api/communities-v2";
 import { ApiError } from "@/lib/api/errors";
 import { CommunityIcon, findCommunities } from "./hub";
 import { ArticleBody } from "./article-body";
-import { button, CommunityAuthor, CommunityMedia, ConfirmAction, Engagement, Feedback, input, Loading, panel, primary, relativeDate, usePaged, useRequest, warningRule } from "./shared";
+import { button, CommunityAuthor, CommunityMedia, ConfirmAction, Engagement, Feedback, input, Loading, panel, primary, usePaged, useRequest, warningRule } from "./shared";
 
 async function loadPost(id: string, slug?: string, kind?: CommunityKind, communityId?: string) {
   let post: CommunityPostV2 | undefined;
   try { post = await getCommunityPost(id); }
   catch (error) {
-    if (!(error instanceof ApiError) || ![404, 405, 501].includes(error.status) || !kind) throw error;
+    if (!(error instanceof ApiError) || ![404, 405, 501].includes(error.status)) throw error;
+    if (!kind || (!slug && !communityId)) {
+      // Bare links can still resolve a public item present in the current hub.
+      const hub = await getCommunityHub();
+      const match = [...hub.random_posts, ...hub.trending_articles].find(item => item.id === id && item.status === "approved");
+      if (!match) throw error;
+      kind = match.kind;
+      communityId = match.community;
+    }
     if (!slug && communityId) slug = (await findCommunities(new Set([communityId]))).get(communityId)?.slug;
     if (!slug) throw error;
     // Older API deployments expose the same DTO on the community feed.
@@ -31,8 +40,7 @@ async function loadPost(id: string, slug?: string, kind?: CommunityKind, communi
   const communitySlug = slug || (await findCommunities(new Set([post.community]))).get(post.community)?.slug;
   if (!communitySlug) throw new ApiError({ status: 404, message: "Community not found." });
   const community = await getCommunityV2(communitySlug);
-  if (post.id !== id || ![community.id, community.slug].includes(post.community) || post.is_archived ||
-      (post.status !== "approved" && !isCommunityModerator(community.viewer_role))) {
+  if (post.id !== id || !visiblePost(community, post)) {
     throw new ApiError({ status: 404, message: "Content not found." });
   }
   return { post, community };
@@ -50,31 +58,31 @@ export default function CommunityPostDetail({ id, slug, kind, communityId }: { i
     {!result.error && !result.data && <Loading />}
     {result.data && (() => {
       const { post, community } = result.data;
-      const canModerate = isCommunityModerator(community.viewer_role);
+      const canModerate = canReview(community, post);
       const username = !post.is_anonymous && post.author_info.type === "public" && post.author_info.clickable ? post.author_info.username : null;
       return <>
         <article className={`${panel} space-y-5`}>
           <header className="space-y-4">
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <Link href={href} className="inline-flex items-center gap-2 font-semibold hover:text-purple-500"><CommunityIcon community={community} />{community.name}</Link>
-              <span className="rounded-full bg-purple-500/10 px-3 py-1 font-semibold capitalize text-purple-500">{post.kind}</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-3 py-1 font-semibold capitalize text-purple-500">{post.kind === "article" ? <FileText size={15} /> : <PenLine size={15} />}{post.kind}</span>
               {canModerate && <span className="capitalize text-muted">{post.status}</span>}
             </div>
             {post.kind === "article" && <h1 className="break-words text-3xl font-bold leading-tight sm:text-4xl">{post.title}</h1>}
-            <div className="flex flex-wrap items-center gap-3"><CommunityAuthor author={post.author_info} anonymous={post.is_anonymous} /><time dateTime={post.created_at} className="text-sm text-muted">{relativeDate(post.created_at)}</time></div>
+            <div className="flex flex-wrap items-center gap-3"><CommunityAuthor createdAt={post.created_at} author={post.author_info} anonymous={post.is_anonymous} /></div>
           </header>
           {post.kind === "article" ? <><CommunityMedia post={post} /><ArticleBody html={post.content} /></> :
             <><p className="whitespace-pre-wrap break-words leading-7">{post.content}</p><CommunityMedia post={post} /></>}
-          <Engagement post={post} />
+          <Engagement post={post} actions letters />
           {canModerate && username && <button className={button} onClick={() => { setWarning(true); }}>Warn author</button>}
-          {warning && username && <ConfirmAction title="Issue warning" description={warningRule} reason notFound="Member not found." close={() => setWarning(false)} run={async reason => {
+          {canModerate && warning && username && <ConfirmAction title="Issue warning" description={warningRule} reason notFound="Member not found." close={() => setWarning(false)} run={async reason => {
             const profile = await getPublicProfile(username);
             const result = await warnCommunityMember(community.slug, profile.id, reason);
             if (typeof result.warning_count !== "number" || typeof result.is_suspended !== "boolean") throw new Error("Warning was not confirmed.");
             toast.success(`Warning issued. ${result.warning_count} total warnings.${result.is_suspended ? " This member is suspended." : ""}`);
           }} />}
         </article>
-        {post.status === "approved" && <CommunityComments key={post.id} postId={post.id} canModerate={canModerate} canWrite={!community.viewer_is_suspended} />}
+        {post.status === "approved" && <CommunityComments key={post.id} postId={post.id} canModerate={canModerate} staff={isCommunityModerator(community.viewer_role)} canWrite={!community.viewer_is_suspended} />}
       </>;
     })()}
   </main>;
@@ -84,7 +92,7 @@ function chronological(a: CommunityCommentDto, b: CommunityCommentDto) {
   return Date.parse(a.created_at) - Date.parse(b.created_at);
 }
 
-function CommunityComments({ postId, canModerate, canWrite }: { postId: string; canModerate: boolean; canWrite: boolean }) {
+function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: boolean; postId: string; canModerate: boolean; canWrite: boolean }) {
   const endpoint = `communities/posts/${postId}/comments/`;
   const load = useCallback(() => getCommunityPostComments(postId), [postId]);
   const comments = usePaged(load, endpoint, "Comments are currently unavailable.");
@@ -104,8 +112,7 @@ function CommunityComments({ postId, canModerate, canWrite }: { postId: string; 
   function item(comment: CommunityCommentDto, isReply: boolean) {
     return <article key={comment.id} className={`${isReply ? "ml-4 border-l border-theme pl-3 sm:ml-9" : "border-b border-theme pb-4"} space-y-2`}>
       <div className="flex flex-wrap items-center gap-2">
-        <CommunityAuthor author={comment.author_info} anonymous={comment.is_anonymous} />
-        <time className="text-xs text-muted" dateTime={comment.created_at}>{relativeDate(comment.created_at)}</time>
+        <CommunityAuthor createdAt={comment.created_at} author={comment.author_info} anonymous={comment.is_anonymous} />
         {canModerate && comment.can_remove !== false && <details className="ml-auto">
           <summary className="cursor-pointer list-none px-2 text-lg" aria-label="Comment actions">⋯</summary>
           <button className={button} onClick={() => setRemoving(comment.id)}>Remove</button>
@@ -127,7 +134,7 @@ function CommunityComments({ postId, canModerate, canWrite }: { postId: string; 
     {comments.data && !top.length && <p className="text-sm text-muted">No comments yet.</p>}
     <div className="space-y-4">
       {top.map(comment => {
-        const replies = [...new Map([...(comment.replies ?? []), ...rows.filter(row => row.parent === comment.id)].map(row => [row.id, row])).values()]
+        const replies = rows.filter(row => row.parent === comment.id)
           .filter(row => !(row.id in removed)).sort(chronological);
         return <div key={comment.id} className="space-y-3">
           {item(comment, false)}
@@ -139,6 +146,7 @@ function CommunityComments({ postId, canModerate, canWrite }: { postId: string; 
     </div>
     {comments.pageError && <Feedback error={comments.pageError} />}
     {comments.next && <button className={button} disabled={comments.busy} onClick={() => void comments.more()}>{comments.busy ? "Loading…" : "Load more comments"}</button>}
+    {!canWrite && <p className="text-sm text-muted">Commenting is unavailable during suspension.</p>}
     {comments.data && canWrite && <form ref={form} className="space-y-3" onSubmit={async event => {
       event.preventDefault();
       if (!text.trim() || lock.current) return;
@@ -146,7 +154,7 @@ function CommunityComments({ postId, canModerate, canWrite }: { postId: string; 
       setBusy(true);
       setError("");
       try {
-        const comment = await createCommunityPostComment(postId, { content: text.trim(), parent: reply?.id ?? null, is_anonymous: anonymous });
+        const comment = await createCommunityPostComment(postId, { content: text.trim(), parent: reply?.id ?? null, is_anonymous: !staff && anonymous });
         if (!comment.id || (comment.parent ?? null) !== (reply?.id ?? null)) throw new Error("Comment was not confirmed.");
         setCreated(previous => [...previous, comment]);
         setReply(undefined);
@@ -155,16 +163,16 @@ function CommunityComments({ postId, canModerate, canWrite }: { postId: string; 
       } catch (error) { setError(communityError(error, "Commenting is currently unavailable.")); }
       finally { lock.current = false; setBusy(false); }
     }}>
-      {reply && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>Replying to {reply.is_anonymous ? "Anonymous" : reply.author_info.display}</span><button type="button" className={button} disabled={busy} onClick={() => setReply(undefined)}>Cancel reply</button></div>}
+      {reply && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>Replying to {reply.is_anonymous || reply.author_info.type === "anonymous" ? "Anonymous" : reply.author_info.display}</span><button type="button" className={button} disabled={busy} onClick={() => setReply(undefined)}>Cancel reply</button></div>}
       <label className="block text-sm font-semibold">{reply ? "Your reply" : "Add a comment"}<textarea ref={field} className={`${input} mt-2`} rows={3} required maxLength={1000} disabled={busy} value={text} onChange={event => setText(event.target.value)} /></label>
-      <label className="flex items-center gap-2 text-sm"><input className="accent-purple-600" type="checkbox" checked={anonymous} disabled={busy} onChange={event => setAnonymous(event.target.checked)} /> Comment anonymously</label>
+      {!staff && <label className="flex items-center gap-2 text-sm"><input className="accent-purple-600" type="checkbox" checked={anonymous} disabled={busy} onChange={event => setAnonymous(event.target.checked)} /> Comment anonymously</label>}
       {error && <Feedback error={error} />}
       <button className={primary} disabled={busy || !text.trim()}>{busy ? "Sending…" : reply ? "Send reply" : "Post comment"}</button>
     </form>}
     {removing && <ConfirmAction title="Remove comment" reason close={() => setRemoving(undefined)} run={async reason => {
       await removeCommunityComment(removing, reason);
       toast.success("Comment removed.");
-      const parent = rows.find(row => row.id === removing)?.parent ?? top.find(row => row.replies?.some(reply => reply.id === removing))?.id ?? null;
+      const parent = rows.find(row => row.id === removing)?.parent ?? null;
       setRemoved(previous => ({ ...previous, [removing]: parent }));
       if (reply?.id === removing) setReply(undefined);
     }} />}
