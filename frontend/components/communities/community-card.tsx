@@ -1,7 +1,7 @@
 
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -24,7 +24,7 @@ export default function CommunityCard({
   onMembershipChange,
 }: CommunityCardProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+
 
   const handleMembership = async () => {
     if (isLoading) return;
@@ -41,7 +41,7 @@ export default function CommunityCard({
 
     try {
       setIsLoading(true);
-      setError("");
+
 
       if (isCurrentlyMember) {
         await leaveCommunity(community.slug);
@@ -54,7 +54,7 @@ export default function CommunityCard({
       }
     } catch (err) {
       console.error("Community membership update failed:", err);
-      setError(
+      toast.error(
         err instanceof Error
           ? err.message
           : "Something went wrong. Please try again.",
@@ -145,11 +145,6 @@ export default function CommunityCard({
                 : "Join community"}
           </button>
 
-          {error && (
-            <p role="alert" className="mt-2 text-center text-xs text-red-500">
-              {error}
-            </p>
-          )}
         </div>
       </div>
     </article>

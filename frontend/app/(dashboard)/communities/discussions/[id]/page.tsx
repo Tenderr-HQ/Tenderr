@@ -2,7 +2,7 @@
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -114,7 +114,7 @@ function DiscussionContent({ id }: { id: string }) {
   const [isJoining, setIsJoining] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [error, setError] = useState("");
-  const [actionError, setActionError] = useState("");
+
   const pollingRef = useRef(false);
   const [removingMessage, setRemovingMessage] = useState<string>();
   const [removedMessages, setRemovedMessages] = useState<string[]>([]);
@@ -140,7 +140,7 @@ function DiscussionContent({ id }: { id: string }) {
       setSecondsRemaining(discussionData.seconds_remaining ?? 0);
     } catch (err) {
       console.error("Discussion detail fetch error:", err);
-      setError(
+      reportFailure(setError,
         err instanceof Error
           ? err.message
           : "Unable to load this discussion. Please try again.",
@@ -207,7 +207,7 @@ function DiscussionContent({ id }: { id: string }) {
 
     try {
       setIsSending(true);
-      setActionError("");
+
       const created = await createDiscussionMessage(id, {
         content: trimmed,
         is_anonymous: isAnonymous,
@@ -222,7 +222,7 @@ function DiscussionContent({ id }: { id: string }) {
       );
     } catch (err) {
       console.error("Discussion message submit error:", err);
-      setActionError(
+      toast.error(
         err instanceof Error
           ? err.message
           : "Unable to send your message. Please try again.",
@@ -236,7 +236,7 @@ function DiscussionContent({ id }: { id: string }) {
     if (!community || isJoining) return;
     try {
       setIsJoining(true);
-      setActionError("");
+
       await joinCommunity(community.slug);
       toast.success("Community joined.");
       setCommunity((previous) =>
@@ -250,7 +250,7 @@ function DiscussionContent({ id }: { id: string }) {
       );
     } catch (err) {
       console.error("Discussion community join error:", err);
-      setActionError(
+      toast.error(
         err instanceof Error
           ? err.message
           : "Unable to join this community. Please try again.",
@@ -268,14 +268,14 @@ function DiscussionContent({ id }: { id: string }) {
     if (!confirmed) return;
     try {
       setIsClosing(true);
-      setActionError("");
+
       const updated = await closeDiscussion(id);
       toast.success("Discussion closed.");
       setDiscussion({ ...updated, status: "closed", is_active: false, seconds_remaining: 0 });
       setSecondsRemaining(0);
     } catch (err) {
       console.error("Discussion close error:", err);
-      setActionError(
+      toast.error(
         err instanceof Error
           ? err.message
           : "Unable to close this discussion. Please try again.",
@@ -300,7 +300,6 @@ function DiscussionContent({ id }: { id: string }) {
           <ArrowLeft size={17} /> Communities
         </Link>
         <section className="mt-6 rounded-2xl border border-theme bg-surface p-7 text-center">
-          <p role="alert" className="text-sm text-red-500">{error || "This discussion could not be found."}</p>
           <button type="button" onClick={() => void loadDiscussion()} className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-purple-500">
             <RefreshCw size={15} /> Try again
           </button>
@@ -507,7 +506,6 @@ function DiscussionContent({ id }: { id: string }) {
         setRemovedMessages(previous => [...previous, removingMessage]);
         setDiscussion(previous => previous ? { ...previous, message_count: Math.max(0, previous.message_count - 1) } : previous);
       }} />}
-      {actionError && <p role="alert" className="mt-3 text-sm text-red-500">{actionError}</p>}
       </div>
     </main>
   );

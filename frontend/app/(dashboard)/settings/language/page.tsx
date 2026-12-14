@@ -1,7 +1,7 @@
 
 "use client";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -89,7 +89,7 @@ export default function LanguageSettingsPage() {
         }
       } catch {
         if (mounted) {
-          setError(
+          reportFailure(setError,
             "Unable to load your language preference. Please try again."
           );
         }
@@ -114,16 +114,17 @@ export default function LanguageSettingsPage() {
 
     setSettings({ language });
     setSaving(true);
+    const feedback = toast.loading("Saving your changes...", "settings:language");
     setError("");
 
     try {
       const response = await updateLanguageSettings(language);
 
       setSettings(response);
-      toast.success("Your language preference has been saved.");
+      toast.success("Your language preference has been saved.", feedback);
     } catch {
       setSettings(previousSettings);
-      toast.error("Unable to save your language preference. Please try again.");
+      toast.error("Unable to save your language preference. Please try again.", feedback);
     } finally {
       setSaving(false);
     }
@@ -226,25 +227,9 @@ export default function LanguageSettingsPage() {
             })}
           </div>
         </section>
-      ) : (
-        <div className="mt-8 rounded-2xl border border-theme bg-surface p-6 text-sm text-muted">
-          Language settings are currently unavailable.
-        </div>
-      )}
+      ) : null}
 
-      {error && (
-        <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500">
-          {error}
-        </div>
-      )}
-
-
-      {saving && (
-        <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-          <OrnderSpinner size={16} label="Saving language preference" className="text-current" />
-          Saving your language preference...
-        </p>
-      )}
+      {error && <button type="button" className="my-4 text-sm font-semibold underline" onClick={() => window.location.reload()}>Try again</button>}
 
       <div className="mt-6 flex gap-3 rounded-xl border border-theme bg-surface p-4">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" />

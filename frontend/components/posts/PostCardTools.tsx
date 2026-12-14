@@ -2,9 +2,9 @@
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Ban,
@@ -22,7 +22,10 @@ import { submitReport } from "@/lib/api/moderation";
 import { ApiError } from "@/lib/api/errors";
 import type { ReportReason } from "@/lib/api/types";
 
-interface PostCardToolsProps {
+import { StandWithAction, type StandWithState } from "./StandWith";
+
+export interface PostCardToolsProps {
+  standWith: StandWithState;
   postId: string;
   postHref?: string;
   authorUsername?: string;
@@ -41,6 +44,7 @@ interface PostCardToolsProps {
 
 export default function PostCardTools({
   postId,
+  standWith,
   postHref,
   authorUsername,
   isOwnPost = false,
@@ -64,25 +68,58 @@ export default function PostCardTools({
   const [reportDetails, setReportDetails] = useState("");
   const [reported, setReported] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const reconcile = useEffectEvent(standWith.reconcile);
+  const [profileFailed, setProfileFailed] = useState(false);
+
+  // The top layer keeps menus reachable inside horizontally scrolling cards.
+  useLayoutEffect(() => {
+    const element = popup.current;
+    const anchor = menuRef.current;
+    if (!element || !anchor) return;
+    element.showPopover?.();
+    function position() {
+      if (!element || !anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const below = rect.bottom + 4;
+      const top = below + element.offsetHeight <= window.innerHeight - 8
+        ? below : Math.max(8, rect.top - element.offsetHeight - 4);
+      element.style.top = top + "px";
+      element.style.left = Math.max(8, Math.min(rect.right, window.innerWidth - 8) - element.offsetWidth) + "px";
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(element);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+      element.hidePopover?.();
+    };
+  }, [menuOpen, infoOpen]);
 
   useEffect(() => {
-    if (!menuOpen || !authorUsername || blocked !== null) return;
+    if (!menuOpen || !authorUsername || blocked !== null || profileFailed) return;
 
     let active = true;
     getPublicProfile(authorUsername)
       .then((profile) => {
         if (!active) return;
+        reconcile(profile);
         setBlocked(profile.blocked_by_me ?? false);
       })
       .catch(() => {
         if (!active) return;
-        setBlocked(false);
+        setProfileFailed(true);
+        toast.error("Unable to load account controls. Please retry.");
       });
 
     return () => {
       active = false;
     };
-  }, [menuOpen, authorUsername, blocked]);
+  }, [menuOpen, authorUsername, blocked, profileFailed]);
 
   useEffect(() => {
     if (!menuOpen && !infoOpen) return;
@@ -101,10 +138,11 @@ export default function PostCardTools({
   }, [menuOpen, infoOpen]);
 
   useEffect(() => {
-    if (!infoOpen && !confirmOpen && !reportOpen) return;
+    if (!menuOpen && !infoOpen && !confirmOpen && !reportOpen) return;
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) {
+        setMenuOpen(false);
         setInfoOpen(false);
         setConfirmOpen(false);
         setReportOpen(false);
@@ -112,7 +150,7 @@ export default function PostCardTools({
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [infoOpen, confirmOpen, reportOpen, busy]);
+  }, [menuOpen, infoOpen, confirmOpen, reportOpen, busy]);
 
   async function copyPostLink() {
     try {
@@ -145,7 +183,8 @@ export default function PostCardTools({
     setActionBusy(true);
     try {
       const result = await toggleBlock(authorUsername);
-      setBlocked(result.blocked);
+      if (result.blocked) standWith.block();
+      setBlocked(result.blocked ? true : null);
       toast.success(result.blocked ? "User blocked" : "User unblocked");
     } catch {
       toast.error("Unable to update block. Please try again.");
@@ -185,11 +224,11 @@ export default function PostCardTools({
     setBusy(true);
     try {
       await onArchive();
-      toast.success("Post archived.");
+      toast.success(communityActions ? "Post deleted." : "Post archived.");
       setConfirmOpen(false);
       setMenuOpen(false);
     } catch {
-      toast.error("Unable to archive this post. Please try again.");
+      toast.error(communityActions ? "Unable to delete this post. Please try again." : "Unable to archive this post. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -198,20 +237,6 @@ export default function PostCardTools({
   return (
     <>
       <div ref={menuRef} className="relative flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          onClick={() => {
-            setMenuOpen(false);
-            setInfoOpen((open) => !open);
-          }}
-          aria-label="Post information"
-          title="Post information"
-          aria-haspopup="dialog"
-          aria-expanded={infoOpen}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-purple-500/10 hover:text-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-        >
-          <Info className="h-[18px] w-[18px]" />
-        </button>
         <button
           type="button"
           onClick={() => {
@@ -226,136 +251,151 @@ export default function PostCardTools({
           <MoreVertical className="h-5 w-5" />
         </button>
 
-        {menuOpen && (
-          <div
-            role="menu"
-            aria-label="Post actions"
-            className="absolute right-0 top-11 z-40 w-52 rounded-xl border border-theme bg-surface p-1.5 shadow-xl shadow-black/15 animate-in fade-in zoom-in-95 duration-150"
-          >
-            {authorUsername && (
-              <>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => void toggleAuthorBlock()}
-                  disabled={actionBusy}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated disabled:opacity-50"
-                >
-                  <Ban className="h-4 w-4 text-muted" />
-                  {blocked ? "Unblock user" : "Block user"}
-                </button>
-              </>
-            )}
-            {communityActions?.pin && (
+        {(menuOpen || infoOpen) && (
+          <div ref={popup} popover="manual" className="fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-auto rounded-xl bg-surface text-foreground shadow-xl">
+            {menuOpen && (
+              <div
+              role="menu"
+              aria-label="Post actions"
+              className="w-52 rounded-xl border border-theme bg-surface p-1.5 shadow-xl shadow-black/15 animate-in fade-in zoom-in-95 duration-150"
+            >
               <button type="button" role="menuitem"
-                onClick={() => { setMenuOpen(false); communityActions.pin?.(); }}
+                onClick={() => { setMenuOpen(false); setInfoOpen(true); }}
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-surface-elevated">
-                <Pin size={16} />{communityActions.pinned ? "Unpin" : "Pin"}
+                <Info size={16} className="text-muted" />Post information
               </button>
-            )}
-            {!communityActions && !isOwnPost && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setReportOpen(true);
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
-              >
-                <Flag className="h-4 w-4 text-muted" />
-                Report post
-              </button>
-            )}
-            {(communityActions || !isOwnPost) && (
-              <>
+              {profileFailed && authorUsername && (
+                <button type="button" role="menuitem" onClick={() => setProfileFailed(false)}
+                  className="w-full rounded-lg p-2 text-left text-sm text-muted hover:bg-surface-elevated">
+                  Retry author actions
+                </button>
+              )}
+              {blocked === false && <StandWithAction state={standWith} disabled={actionBusy} close={() => setMenuOpen(false)} />}
+              {authorUsername && blocked !== null && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void toggleAuthorBlock()}
+                    disabled={actionBusy || standWith.pending}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated disabled:opacity-50"
+                  >
+                    <Ban className="h-4 w-4 text-muted" />
+                    {blocked ? "Unblock user" : "Block user"}
+                  </button>
+              )}
+              {communityActions?.pin && (
+                <button type="button" role="menuitem"
+                  onClick={() => { setMenuOpen(false); communityActions.pin?.(); }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-surface-elevated">
+                  <Pin size={16} />{communityActions.pinned ? "Unpin" : "Pin"}
+                </button>
+              )}
+              {!communityActions && !isOwnPost && (
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => void sharePost()}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (reported) toast.info("You already reported this.");
+                    else setReportOpen(true);
+                  }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
                 >
-                  <Share2 className="h-4 w-4 text-muted" />
-                  Share post
+                  <Flag className="h-4 w-4 text-muted" />
+                  Report post
                 </button>
+              )}
+              {(communityActions || !isOwnPost) && (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void sharePost()}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
+                  >
+                    <Share2 className="h-4 w-4 text-muted" />
+                    Share post
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void copyPostLink()}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
+                  >
+                    <Copy className="h-4 w-4 text-muted" />
+                    Copy post link
+                  </button>
+                </>
+              )}
+              {canArchive && onArchive && (
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => void copyPostLink()}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-surface-elevated"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirmOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-red-500 transition hover:bg-red-500/10"
                 >
-                  <Copy className="h-4 w-4 text-muted" />
-                  Copy post link
+                  <Trash2 className="h-4 w-4" />
+                  {archiveLabel}
                 </button>
-              </>
-            )}
-            {canArchive && onArchive && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setConfirmOpen(true);
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-red-500 transition hover:bg-red-500/10"
-              >
-                <Trash2 className="h-4 w-4" />
-                {archiveLabel}
-              </button>
-            )}
-          </div>
-        )}
-
-        {infoOpen && (
-          <section
-            role="dialog"
-            aria-labelledby={`post-info-title-${postId}`}
-            className="absolute right-0 top-11 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-theme bg-surface p-4 shadow-xl shadow-black/15 animate-in fade-in zoom-in-95 duration-150"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id={`post-info-title-${postId}`} className="text-sm font-semibold text-foreground">
-                  About this post
-                </h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setInfoOpen(false)}
-                className="rounded-full p-2 text-muted transition hover:bg-surface-elevated hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              )}
             </div>
-            <dl className="mt-3 divide-y divide-theme rounded-xl border border-theme bg-background px-3">
-              {category && (
-                <div className="flex items-start justify-between gap-4 py-3">
-                  <dt className="text-sm text-muted">Topic</dt>
-                  <dd className="text-right text-sm font-medium text-foreground">{category}</dd>
+          )}
+
+          {infoOpen && (
+            <section
+              role="dialog"
+              aria-labelledby={`post-info-title-${postId}`}
+              className="w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-theme bg-surface p-4 shadow-xl shadow-black/15 animate-in fade-in zoom-in-95 duration-150"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 id={`post-info-title-${postId}`} className="text-sm font-semibold text-foreground">
+                    About this post
+                  </h2>
                 </div>
-              )}
-              {intent && (
-                <div className="flex items-start justify-between gap-4 py-3">
-                  <dt className="text-sm text-muted">Intent</dt>
-                  <dd className="text-right text-sm font-medium text-foreground">{intent}</dd>
-                </div>
-              )}
-              {community && (
-                <div className="flex items-start justify-between gap-4 py-3">
-                  <dt className="text-sm text-muted">Community</dt>
-                  <dd className="text-right text-sm font-medium text-foreground">{community}</dd>
-                </div>
-              )}
-              {createdAt && (
-                <div className="flex items-start justify-between gap-4 py-3">
-                  <dt className="text-sm text-muted">Posted</dt>
-                  <dd className="text-right text-sm font-medium text-foreground">
-                    <RelativeTimestamp value={createdAt} />
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </section>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={() => setInfoOpen(false)}
+                  className="rounded-full p-2 text-muted transition hover:bg-surface-elevated hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <dl className="mt-3 divide-y divide-theme rounded-xl border border-theme bg-background px-3">
+                {category && (
+                  <div className="flex items-start justify-between gap-4 py-3">
+                    <dt className="text-sm text-muted">Topic</dt>
+                    <dd className="text-right text-sm font-medium text-foreground">{category}</dd>
+                  </div>
+                )}
+                {intent && (
+                  <div className="flex items-start justify-between gap-4 py-3">
+                    <dt className="text-sm text-muted">Intent</dt>
+                    <dd className="text-right text-sm font-medium text-foreground">{intent}</dd>
+                  </div>
+                )}
+                {community && (
+                  <div className="flex items-start justify-between gap-4 py-3">
+                    <dt className="text-sm text-muted">Community</dt>
+                    <dd className="text-right text-sm font-medium text-foreground">{community}</dd>
+                  </div>
+                )}
+                {createdAt && (
+                  <div className="flex items-start justify-between gap-4 py-3">
+                    <dt className="text-sm text-muted">Posted</dt>
+                    <dd className="text-right text-sm font-medium text-foreground">
+                      <RelativeTimestamp value={createdAt} />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+          )}
+          </div>
         )}
       </div>
 
@@ -431,7 +471,7 @@ export default function PostCardTools({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {reported ? <p role="status" className="mt-4 text-sm text-emerald-600">You already reported this.</p> : <>
+            {!reported && <>
             <select
               value={reportReason}
               onChange={(event) => setReportReason(event.target.value as ReportReason | "")}

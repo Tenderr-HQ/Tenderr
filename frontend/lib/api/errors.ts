@@ -55,11 +55,39 @@ export class ApiError extends Error {
   }
 }
 
+const fallback = "Something went wrong. Please try again.";
+
+// Reject technical diagnostics and sensitive values before they reach a live region.
+const unsafeParts = [
+  /[<>{}\r\n]|traceback|exception|\bat \S+\s*\(|\b(?:sql|select .* from|django|undefined|null|TypeError|Internal Server Error)\b/i,
+  /bearer|authorization|secret|cookie|token|api[_ -]?key|(?:session|refresh|access)[_-]?id\b/i,
+  /(?:password|credentials?|auth|key|passwd|pwd)\s*[:=]|[\w-]{36,}|@[\w.-]+\.[a-z]+/i,
+  /https?:\/\/|localhost|[A-Z]:\\|\/(?:etc|opt|tmp|srv|usr|home|var)\/|\b(?:\d{1,3}\.){3}\d{1,3}\b/i,
+];
+
+export function safeMessage(text: string, otherwise = fallback): string {
+  if (typeof text !== "string" || !text.trim() || text.length > 320) return otherwise;
+  return unsafeParts.some(pattern => pattern.test(text)) ? otherwise : text.trim();
+}
+
+const responses: Record<number, string> = {
+  400: "Check your entries and try again.",
+  401: "Please sign in again.",
+  403: "You don't have permission to do that.",
+  404: "This item could not be found.",
+  409: "This change conflicts with an existing record.",
+  422: "Check your entries and try again.",
+  429: "Too many requests. Please wait and try again.",
+};
+
 export function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
   // Network error (no response)
   if (axios.isAxiosError(error) && !error.response) {
     return new ApiError({
-      message: 'Cannot reach the server. Check your connection.',
+      message: ["ECONNABORTED", "ETIMEDOUT"].includes(error.code ?? "")
+        ? "The request timed out. Please try again."
+        : "Cannot reach the server. Check your connection.",
       status: 0,
       code: 'network',
       raw: error,
@@ -72,9 +100,20 @@ export function toApiError(error: unknown): ApiError {
     const status = axErr.response?.status ?? 500;
     const data = axErr.response?.data ?? {};
 
+    const defaultMessage = responses[status] ?? fallback;
+    const describe = (value: string) => [400, 403, 404, 409, 422].includes(status)
+      ? safeMessage(value, defaultMessage) : defaultMessage;
+
     // DRF simple detail
     if (typeof data === 'object' && 'detail' in data && typeof data.detail === 'string') {
-      return new ApiError({ message: data.detail, status, raw: data });
+      return new ApiError({
+        message: describe(data.detail), status, raw: data,
+        code: data.detail === "Invalid or expired token." ? "invalid_token" : undefined,
+      });
+    }
+
+    if (typeof data !== "object" || Array.isArray(data)) {
+      return new ApiError({ status, message: defaultMessage, raw: data });
     }
 
     // DRF field errors
@@ -83,16 +122,18 @@ export function toApiError(error: unknown): ApiError {
     for (const [key, value] of Object.entries(data)) {
       if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
         fields[key] = value as string[];
-        if (!firstMessage) firstMessage = (value as string[])[0];
+        if (!firstMessage && !/token|secret|credential|cookie|authorization|api.?key/i.test(key)) {
+          firstMessage = (value as string[])[0];
+        }
       }
     }
-    if (firstMessage) {
-      return new ApiError({ message: firstMessage, status, fields, raw: data });
+    if (Object.keys(fields).length) {
+      return new ApiError({ message: describe(firstMessage), status, fields, raw: data });
     }
 
     // Fallback
     return new ApiError({
-      message: `Request failed (${status})`,
+      message: defaultMessage,
       status,
       raw: data,
     });
@@ -100,7 +141,7 @@ export function toApiError(error: unknown): ApiError {
 
   // Non-axios error
   return new ApiError({
-    message: error instanceof Error ? error.message : 'Unknown error',
+    message: fallback,
     status: 500,
     raw: error,
   });

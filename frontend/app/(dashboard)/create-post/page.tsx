@@ -1,11 +1,10 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast, focusInvalid } from "@/lib/toast";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  AlertCircle,
   ArrowRight,
   Check,
   ChevronDown,
@@ -182,7 +181,6 @@ export default function CreatePostPage() {
   const [anonymous, setAnonymous] = useState(true);
   const [allowComments, setAllowComments] = useState(true);
 
-  const [error, setError] = useState("");
   const [isPublishing, setIsPublishing] = useState(false);
 
   const maxCharacters = 2000;
@@ -205,15 +203,15 @@ export default function CreatePostPage() {
   ) => {
     event.preventDefault();
 
-    setError("");
 
     if (!content.trim()) {
-      setError("Please write something before publishing.");
+      focusInvalid(document.querySelector("form textarea"));
+      toast.error("Please write something before publishing.");
       return;
     }
 
     if (!category) {
-      setError("Please select a category for your post.");
+      toast.error("Please select a category for your post.");
       return;
     }
 
@@ -442,15 +440,6 @@ export default function CreatePostPage() {
         </div>
 
         {/* Error message */}
-        {error && (
-          <p
-            role="alert"
-            className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500"
-          >
-            <AlertCircle size={16} className="shrink-0" />
-            {error}
-          </p>
-        )}
 
         {/* Form actions */}
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">

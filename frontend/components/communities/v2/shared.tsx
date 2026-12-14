@@ -3,13 +3,14 @@
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Heart, HandHeart, Mail } from "lucide-react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { communityError, getNextCommunityPage } from "@/lib/api/communities-v2";
 import type { CommunityPostV2 } from "@/lib/api/communities-v2";
 import type { AuthorInfo, Paginated } from "@/lib/api/types";
+import PostHeader from "@/components/posts/PostHeader";
 import AuthorChip from "@/components/identity/author-chip";
 
 export const panel = "rounded-2xl border border-theme bg-surface p-4 sm:p-6";
@@ -22,7 +23,8 @@ export function Loading() {
 }
 
 export function Feedback({ error, retry }: { error: string; retry?: () => void }) {
-  return <div role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm"><p>{error}</p>{retry && <button className={`${button} mt-2`} onClick={retry}>Try again</button>}</div>;
+  useEffect(() => { if (!retry) toast.error(error); }, [error, retry]);
+  return retry ? <button className={button} onClick={retry}>Try again</button> : null;
 }
 
 export function useRequest<T>(load: () => Promise<T>, notFound?: string) {
@@ -34,7 +36,10 @@ export function useRequest<T>(load: () => Promise<T>, notFound?: string) {
     void load().then(data => {
       if (active) setResult({ load, data });
     }).catch(error => {
-      if (active) setResult({ load, error: communityError(error, notFound) });
+      if (!active) return;
+      const message = communityError(error, notFound);
+      toast.error(message);
+      setResult({ load, error: message });
     });
     return () => { active = false; };
   }, [load, notFound, revision]);
@@ -44,7 +49,6 @@ export function useRequest<T>(load: () => Promise<T>, notFound?: string) {
 export function usePaged<T extends { id: number | string }>(load: () => Promise<Paginated<T>>, endpoint: string, notFound?: string) {
   const request = useRequest(load, notFound);
   const [extra, setExtra] = useState<{ base: Paginated<T>; rows: T[]; next: string | null }>();
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const base = request.data;
@@ -55,18 +59,17 @@ export function usePaged<T extends { id: number | string }>(load: () => Promise<
     if (!base || !next || lock.current) return;
     lock.current = true;
     setBusy(true);
-    setError("");
     try {
       const page = await getNextCommunityPage<T>(next, endpoint);
       setExtra({ base, rows: [...(current?.rows ?? []), ...page.results], next: page.next });
     } catch (error) {
-      setError(communityError(error, notFound));
+      toast.error(communityError(error, notFound));
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
-  return { ...request, rows, next, more, busy, pageError: error };
+  return { ...request, rows, next, more, busy };
 }
 
 export function ConfirmAction({ title, description, reason, reasonLabel = "Reason", duration, run, close, notFound }: {
@@ -85,7 +88,7 @@ export function ConfirmAction({ title, description, reason, reasonLabel = "Reaso
   const [message, setMessage] = useState("");
   const [days, setDays] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+
   useEffect(() => { ref.current?.showModal(); }, []);
   return createPortal(<dialog ref={ref} aria-labelledby={id} onCancel={event => { event.preventDefault(); if (!lock.current) close(); }}
     className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-theme bg-surface p-5 text-foreground backdrop:bg-black/60">
@@ -95,12 +98,12 @@ export function ConfirmAction({ title, description, reason, reasonLabel = "Reaso
       if (lock.current || (reason && !message.trim())) return;
       lock.current = true;
       setBusy(true);
-      setError("");
+
       try { await run(message.trim(), Number(days)); close(); }
       catch (error) {
         const message = communityError(error, notFound);
-        setError(message);
-        if (notFound === "Member not found.") toast.error(message);
+        toast.error(message);
+
       }
       finally { lock.current = false; setBusy(false); }
     }}>
@@ -108,13 +111,23 @@ export function ConfirmAction({ title, description, reason, reasonLabel = "Reaso
       {description && <p className="text-sm text-muted">{description}</p>}
       {duration && <label className="block text-sm">Duration in days<input className={input} type="number" min={1} step={1} required value={days} onChange={event => setDays(event.target.value)} /></label>}
       {reason && <label className="block text-sm">{reasonLabel}<textarea className={input} required value={message} onChange={event => setMessage(event.target.value)} /></label>}
-      {error && <Feedback error={error} />}
       <div className="flex justify-end gap-2"><button type="button" className={button} disabled={busy} onClick={close}>Cancel</button><button className={primary} disabled={busy || (reason && !message.trim())}>{busy ? "Saving…" : title}</button></div>
     </form>
   </dialog>, document.body);
 }
 
 export const warningRule = "3 warnings within 7 days results in automatic suspension.";
+
+export function CommunityPostHeader({ post, slug }: { post: CommunityPostV2; slug?: string }) {
+  return <PostHeader
+    postId={post.id}
+    author={post.author_info}
+    isAnonymous={post.is_anonymous}
+    createdAt={post.created_at}
+    postHref={contentHref(post, slug)}
+    communityActions={{ pinned: post.is_pinned }}
+  />;
+}
 
 export function CommunityAuthor({ author, anonymous, createdAt }: { author: AuthorInfo; anonymous: boolean; createdAt: string }) {
   return <div className="flex min-w-0 flex-wrap items-center gap-1.5">

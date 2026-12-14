@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { useRef, useState } from "react";
 import {
@@ -25,14 +25,14 @@ export default function CompanionControls({ username, relationship, onResolved }
 }) {
   const [current, setCurrent] = useState(relationship ?? null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+
   const lock = useRef(false);
 
   async function run(action: Action) {
     if (lock.current || (action === "send" ? current : current?.status !== "pending")) return;
     lock.current = true;
     setBusy(true);
-    setError("");
+
     try {
       if (action === "send") {
         const result = await sendCompanionRequest(username);
@@ -64,7 +64,7 @@ export default function CompanionControls({ username, relationship, onResolved }
         setCurrent(conflict);
         return;
       }
-      setError(error instanceof ApiError && error.status < 500
+      toast.error(error instanceof ApiError && error.status < 500
         ? error.message
         : "Unable to update this companion request. Please try again.");
     } finally {
@@ -87,6 +87,5 @@ export default function CompanionControls({ username, relationship, onResolved }
       {current?.status === "accepted" && <span role="status" className="rounded-full bg-purple-500/10 px-3 py-1 text-sm font-semibold text-purple-500">Companion</span>}
       {current?.status === "declined" && <span role="status" className="text-sm text-muted">Request declined</span>}
     </div>
-    {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
   </div>;
 }

@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast, focusInvalid } from "@/lib/toast";
+
 import { useState } from "react";
 import Link from "next/link";
 
@@ -8,7 +10,6 @@ export default function AccountSecurityPage() {
   const [email, setEmail] = useState("hello@example.com");
   const [editingEmail, setEditingEmail] = useState(false);
   const [newEmail, setNewEmail] = useState("");
-  const [showNotice, setShowNotice] = useState(false);
 
   const handleEmailUpdate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -16,6 +17,8 @@ export default function AccountSecurityPage() {
     const trimmedEmail = newEmail.trim();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      focusInvalid(e.currentTarget.querySelector("input"));
+      toast.error("Enter a valid email address.");
       return;
     }
 
@@ -23,7 +26,7 @@ export default function AccountSecurityPage() {
     setEmail(trimmedEmail);
     setNewEmail("");
     setEditingEmail(false);
-    setShowNotice(true);
+    toast.info("Email updated in this demo only.");
   };
 
   return (
@@ -45,13 +48,6 @@ export default function AccountSecurityPage() {
           Manage your account details and keep your Ornder account secure.
         </p>
       </div>
-
-      {showNotice && (
-        <div className="rounded-xl border border-purple-500/20 bg-purple-500/10 p-4 text-sm text-purple-600 dark:text-purple-300">
-          Your email was updated in this demo. Connect the verification
-          endpoint before using this in production.
-        </div>
-      )}
 
       {/* Email address */}
       <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-6">
@@ -81,7 +77,6 @@ export default function AccountSecurityPage() {
             <button
               onClick={() => {
                 setEditingEmail(!editingEmail);
-                setShowNotice(false);
               }}
               className="w-fit text-sm font-semibold text-purple-500 transition hover:text-purple-400"
             >

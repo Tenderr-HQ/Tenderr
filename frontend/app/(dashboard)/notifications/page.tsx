@@ -3,7 +3,7 @@
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -59,7 +59,7 @@ export default function NotificationsPage() {
   const [error, setError] = useState("");
   const [selectedLetter, setSelectedLetter] = useState<LetterDto | null>(null);
   const [openingLetterId, setOpeningLetterId] = useState<number | null>(null);
-  const [letterReadError, setLetterReadError] = useState("");
+
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -95,7 +95,7 @@ export default function NotificationsPage() {
       setPage(pageNumber);
       setHasMore(Boolean(notificationData.next));
     } catch {
-      setError("We couldn't load your notifications. Please try again.");
+      reportFailure(setError, "We couldn't load your notifications. Please try again.");
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -219,7 +219,7 @@ export default function NotificationsPage() {
 
       if (letterId) {
         setOpeningLetterId(notification.id);
-        setLetterReadError("");
+
 
         try {
           const inbox = await getLetterInbox();
@@ -234,7 +234,7 @@ export default function NotificationsPage() {
                 await markLetterRead(letter.id);
               } catch {
                 setSelectedLetter({ ...letter, is_read: false });
-                setLetterReadError("The letter opened, but its read status couldn’t be saved.");
+                toast.error("The letter opened, but its read status couldn’t be saved.");
               }
             }
           } else {
@@ -243,7 +243,7 @@ export default function NotificationsPage() {
             router.push(notification.link);
           }
         } catch {
-          setError("We couldn’t open that letter. Please try again from your inbox.");
+          reportFailure(setError, "We couldn’t open that letter. Please try again from your inbox.");
         } finally {
           setOpeningLetterId(null);
         }
@@ -333,16 +333,12 @@ export default function NotificationsPage() {
 
       {/* Error */}
       {error && (
-        <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-500">
-          {error}
-
           <button
             onClick={() => loadNotifications()}
             className="ml-2 font-semibold underline"
           >
             Retry
           </button>
-        </div>
       )}
 
       {/* Notification list */}
@@ -549,7 +545,6 @@ export default function NotificationsPage() {
               <p className="mt-5 flex items-center justify-center gap-2 text-xs opacity-60"><Heart className="h-3.5 w-3.5 text-pink-400" /> Sent with care</p>
             </article>
 
-            {letterReadError && <p role="status" className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-200">{letterReadError}</p>}
             <button
               type="button"
               onClick={() => setSelectedLetter(null)}

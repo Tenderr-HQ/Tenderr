@@ -1,8 +1,8 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -37,43 +37,48 @@ function ContentForm({ community, kind }: { community: CommunityDetailV2; kind: 
   const [content, setContent] = useState("");
   const [media, setMedia] = useState<File | null>(null);
   const [anonymous, setAnonymous] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+
+  const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const upload = useRef<HTMLInputElement>(null);
   const article = kind === "article";
   const staff = isCommunityModerator(community.viewer_role);
+  const longTitle = article && title.trim().length > 200;
+  const longArticle = article && content.length > 5000;
+  useEffect(() => {
+    if (longTitle) toast.warning("The server may reject titles over 200 characters.");
+  }, [longTitle]);
+  useEffect(() => {
+    if (longArticle) toast.warning("The server may reject articles over 5,000 characters including formatting.");
+  }, [longArticle]);
   return <form className={`${panel} space-y-4`} onSubmit={async event => {
     event.preventDefault();
     if (lock.current || !content.trim() || (article && !title.trim())) return;
     lock.current = true;
     setBusy(true);
-    setError("");
-    setSuccess("");
+
     try {
       const response = await createCommunityPostV2(community.slug, {
         ...(article ? { kind, title: title.trim() } : { kind }), content: content.trim(), media,
         is_anonymous: !staff && !media && anonymous,
       });
       if (!response.id || response.kind !== kind || (response.status !== "approved" && response.status !== "pending")) {
-        setError("The server returned an unexpected submission result. Check the community before trying again.");
+        toast.error("The server returned an unexpected submission result. Check the community before trying again.");
         return;
       }
       const message = response.status === "pending"
         ? article ? "Your article is under review." : "Your post is under review. Moderators will approve it shortly."
         : article ? "Article published." : "Post published.";
       toast.success(message);
-      setSuccess(message);
-    } catch (error) { setError(communityError(error, "Publishing is currently unavailable.")); }
+      setSubmitted(true);
+    } catch (error) { toast.error(communityError(error, "Publishing is currently unavailable.")); }
     finally { lock.current = false; setBusy(false); }
   }}>
-    {success ? <><p role="status" className="rounded-xl bg-purple-500/10 p-4 font-medium">{success}</p><Link className={button} href={`/communities/${community.slug}`}>Return to community</Link></> : <fieldset className="space-y-4" disabled={busy}>
+    {submitted ? <Link className={button} href={`/communities/${community.slug}`}>Return to community</Link> : <fieldset className="space-y-4" disabled={busy}>
       {article ? <>
         <label className="block text-sm font-semibold">Title<input className={`${input} mt-2`} maxLength={300} required value={title} onChange={event => setTitle(event.target.value)} /></label>
-        {title.trim().length > 200 && <p className="text-sm text-amber-600 dark:text-amber-400">The current server may reject titles over 200 characters.</p>}
         <ArticleEditor onChange={setContent} />
-        {content.length > 5000 && <p className="text-sm text-amber-600 dark:text-amber-400">The current server may reject articles over 5,000 characters including formatting.</p>}
       </> : <label className="block text-sm font-semibold">Post content
         <textarea className={`${input} mt-2`} rows={7} required maxLength={2000} value={content} onChange={event => setContent(event.target.value)} />
         <span className="block text-right text-xs text-muted">{content.length.toLocaleString()}/2,000</span>
@@ -85,17 +90,16 @@ function ContentForm({ community, kind }: { community: CommunityDetailV2; kind: 
           if ((!file.type.startsWith("image/") && (article || !file.type.startsWith("video/"))) || file.size > 50 * 1024 * 1024) {
             setMedia(null);
             event.target.value = "";
-            setError(article ? "Choose an image up to 50 MB." : "Choose an image or video up to 50 MB.");
+            toast.error(article ? "Choose an image up to 50 MB." : "Choose an image or video up to 50 MB.");
             return;
           }
           setMedia(file);
-          setError("");
+
         }} />
       </label>
       {media && <button className={button} type="button" onClick={() => { setMedia(null); if (upload.current) upload.current.value = ""; }}>Remove attachment</button>}
       {!staff && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-purple-600" disabled={Boolean(media)} checked={!media && anonymous} onChange={event => setAnonymous(event.target.checked)} /> Publish anonymously</label>}
       {!staff && media && <p className="text-sm text-muted">Attaching media makes your identity public.</p>}
-      {error && <Feedback error={error} />}
       <button className={primary} disabled={!content.trim() || (article && !title.trim())}>{busy ? "Sending…" : staff ? `Publish ${kind}` : "Submit for review"}</button>
     </fieldset>}
   </form>;

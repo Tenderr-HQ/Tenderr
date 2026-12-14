@@ -3,7 +3,7 @@
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,7 +33,7 @@ import {
 } from "@/lib/api/posts";
 import { getCachedMe } from "@/lib/api/accounts";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
-import PostCardTools from "@/components/posts/PostCardTools";
+import PostHeader from "@/components/posts/PostHeader";
 import ReportContentButton from "@/components/moderator/report-content-button";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
@@ -77,7 +77,6 @@ type PostCardProps = {
   post: PostCardData;
   showCategory?: boolean;
   showAuthorLink?: boolean;
-  standingWith?: boolean;
   onArchived?: () => void;
   onSavedChange?: (saved: boolean) => void;
 };
@@ -86,7 +85,6 @@ export default function PostCard({
   post,
   showCategory = true,
   showAuthorLink = true,
-  standingWith = false,
   onArchived,
   onSavedChange,
 }: PostCardProps) {
@@ -132,8 +130,7 @@ export default function PostCard({
   const [letterOpen, setLetterOpen] = useState(false);
   const [letterContent, setLetterContent] = useState("");
   const [letterSubmitting, setLetterSubmitting] = useState(false);
-  const [letterSent, setLetterSent] = useState(false);
-  const [letterError, setLetterError] = useState("");
+
 
   const contentRef = useRef<HTMLDivElement>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
@@ -270,7 +267,7 @@ export default function PostCard({
       setCommentsLoaded(true);
     } catch (error) {
       console.error("Could not load comments:", error);
-      setCommentsError("Could not load comments. Please try again.");
+      reportFailure(setCommentsError, "Could not load comments. Please try again.");
     } finally {
       setCommentsLoading(false);
     }
@@ -364,7 +361,7 @@ export default function PostCard({
       setExpandedReplies((current) => [...current, commentId]);
     } catch (error) {
       console.error("Could not load comment replies:", error);
-      setCommentsError("Could not load replies. Please try again.");
+      reportFailure(setCommentsError, "Could not load replies. Please try again.");
     } finally {
       setRepliesLoading((current) => current.filter((id) => id !== commentId));
     }
@@ -374,12 +371,12 @@ export default function PostCard({
   const handleSendLetter = async () => {
     const content = letterContent.trim();
 
-    if (isOwnPost || !content || content.length > 500 || letterSubmitting || letterSent) {
+    if (isOwnPost || !content || content.length > 500 || letterSubmitting) {
       return;
     }
 
     setLetterSubmitting(true);
-    setLetterError("");
+
 
     try {
       await sendLetter(String(post.id), {
@@ -388,11 +385,11 @@ export default function PostCard({
       });
 
       toast.success("Anonymous letter sent.");
-      setLetterSent(true);
+      setLetterOpen(false);
       setLetterContent("");
     } catch (error) {
       console.error("Could not send letter:", error);
-      setLetterError(
+      toast.error(
         "Your letter could not be sent. You may have already sent a letter to this post, or the author may not be eligible to receive one."
       );
     } finally {
@@ -473,13 +470,7 @@ export default function PostCard({
   const showVerifiedBadge =
     !post.anonymous && post.verified === true;
 
-  if (isArchived) {
-    return (
-      <div role="status" className="rounded-2xl border border-theme bg-surface px-4 py-5 text-sm text-muted">
-        Post deleted.
-      </div>
-    );
-  }
+  if (isArchived) return null;
 
   const intentLabels: Record<PostIntent, string> = {
     vent: "Just venting",
@@ -777,9 +768,6 @@ export default function PostCard({
         </div>
       </div>
 
-      {commentsError && (
-        <p className="mt-2 pl-14 text-xs text-red-500">{commentsError}</p>
-      )}
     </div>
   );
 
@@ -801,7 +789,6 @@ export default function PostCard({
     if (commentsError && !commentsLoaded) {
       return (
         <div className="py-6 text-center">
-          <p className="text-sm text-red-500">{commentsError}</p>
           <button
             type="button"
             onClick={loadComments}
@@ -863,92 +850,73 @@ export default function PostCard({
   return (
     <article className="overflow-visible rounded-2xl border border-theme bg-surface p-4 shadow-sm transition-all duration-200 hover:border-purple-500/35 hover:shadow-lg hover:shadow-purple-500/5 sm:p-6">
 
-      {/* Author information */}
-      <div className="flex items-start justify-between gap-2.5 sm:gap-4">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-
-          {/* Author avatar */}
+      <PostHeader
+        postId={String(post.id)}
+        authorUsername={!isOwnPost && !post.anonymous ? post.username?.replace(/^@/, "") : undefined}
+        isOwnPost={isOwnPost}
+        isAnonymous={post.anonymous}
+        category={post.category}
+        intent={intentLabels[post.intent]}
+        createdAt={post.createdAt}
+        commentsEnabled={post.allowComments}
+        canArchive={post.isMine === true}
+        onArchive={post.isMine ? handleArchive : undefined}
+      >
+        {/* Author avatar */}
+        {canViewProfile ? (
+          <Link
+            href={profileUrl!}
+            aria-label={`View ${post.author}'s profile`}
+            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-sm font-semibold text-white ring-2 ring-purple-500/15 transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-12 sm:w-12 sm:text-base"
+          >
+            {post.avatar ? (
+              <img
+                src={post.avatar}
+                alt={post.author}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              post.author.charAt(0).toUpperCase()
+            )}
+          </Link>
+        ) : (
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 sm:h-12 sm:w-12 sm:text-base ${post.anonymous ? "bg-purple-500/10 text-purple-500 ring-purple-500/10" : "bg-gradient-to-br from-purple-500 to-indigo-600 ring-purple-500/15"}`}>
+            {post.anonymous ? (
+              <img
+                src="/anonymous-avatar.png"
+                alt="Anonymous avatar"
+                className="h-full w-full object-cover"
+              />
+            ) : post.avatar ? (
+              <img
+                src={post.avatar}
+                alt={post.author}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              post.author.charAt(0).toUpperCase()
+            )}
+          </div>
+        )}
+        <div className="flex min-w-0 flex-nowrap items-center gap-1">
           {canViewProfile ? (
             <Link
               href={profileUrl!}
-              aria-label={`View ${post.author}'s profile`}
-              className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-sm font-semibold text-white ring-2 ring-purple-500/15 transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-12 sm:w-12 sm:text-base"
+              className="truncate text-[13px] font-semibold text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:text-sm"
             >
-              {post.avatar ? (
-                <img
-                  src={post.avatar}
-                  alt={post.author}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                post.author.charAt(0).toUpperCase()
-              )}
+              {post.author}
             </Link>
           ) : (
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 sm:h-12 sm:w-12 sm:text-base ${post.anonymous ? "bg-purple-500/10 text-purple-500 ring-purple-500/10" : "bg-gradient-to-br from-purple-500 to-indigo-600 ring-purple-500/15"}`}>
-              {post.anonymous ? (
-                <img
-                  src="/anonymous-avatar.png"
-                  alt="Anonymous avatar"
-                  className="h-full w-full object-cover"
-                />
-              ) : post.avatar ? (
-                <img
-                  src={post.avatar}
-                  alt={post.author}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                post.author.charAt(0).toUpperCase()
-              )}
-            </div>
+            <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
+              {post.anonymous ? "Anonymous" : post.author}
+            </p>
           )}
 
-          {/* Author name and time */}
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
-              {canViewProfile ? (
-                <Link
-                  href={profileUrl!}
-                  className="truncate text-[13px] font-semibold text-foreground outline-none transition-colors hover:text-purple-500 focus-visible:text-purple-500 sm:text-sm"
-                >
-                  {post.author}
-                </Link>
-              ) : (
-                <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
-                  {post.anonymous ? "Anonymous" : post.author}
-                </p>
-              )}
-
-              {showVerifiedBadge && (
-                <VerifiedAdminBadge size={16} />
-              )}
-              <RelativeTimestamp value={post.createdAt} separator className="text-[11px] text-muted sm:text-xs" />
-            </div>
-            {standingWith && !post.anonymous && (
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2 py-0.5 text-[11px] font-medium text-foreground">
-                <Heart size={11} className="shrink-0 text-purple-500" aria-hidden="true" />
-                Standing with
-              </span>
-            )}
-          </div>
+          {showVerifiedBadge && (
+            <VerifiedAdminBadge size={16} />
+          )}
         </div>
-
-        <div className="flex shrink-0 items-start gap-1">
-          <PostCardTools
-            postId={String(post.id)}
-            authorUsername={!isOwnPost && !post.anonymous ? post.username?.replace(/^@/, "") : undefined}
-            isOwnPost={isOwnPost}
-            isAnonymous={post.anonymous}
-            category={post.category}
-            intent={intentLabels[post.intent]}
-            createdAt={post.createdAt}
-            commentsEnabled={post.allowComments}
-            canArchive={post.isMine === true}
-            onArchive={post.isMine ? handleArchive : undefined}
-          />
-        </div>
-      </div>
+      </PostHeader>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:hidden">
         {showCategory && (
@@ -1009,8 +977,7 @@ export default function PostCard({
             type="button"
             onClick={() => {
               setLetterOpen(true);
-              setLetterSent(false);
-              setLetterError("");
+
             }}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-purple-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-purple-700 active:scale-95"
           >
@@ -1114,8 +1081,7 @@ export default function PostCard({
               type="button"
               onClick={() => {
                 setLetterOpen(true);
-                setLetterSent(false);
-                setLetterError("");
+
               }}
               aria-label="Send a private letter"
               className="flex items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-medium text-muted outline-none transition-colors hover:bg-purple-500/10 hover:text-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/60 sm:gap-2 sm:px-3 sm:text-xs"
@@ -1260,25 +1226,6 @@ export default function PostCard({
               </button>
             </div>
 
-            {letterSent ? (
-              <div className="py-8 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/10 text-purple-500">
-                  <Check className="h-6 w-6" />
-                </div>
-                <p className="mt-3 font-semibold text-foreground">Letter sent</p>
-                <p className="mt-1 text-sm text-muted">
-                  Your message has been delivered privately.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setLetterOpen(false)}
-                  className="mt-5 rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <>
                 <textarea
                   value={letterContent}
                   onChange={(event) => setLetterContent(event.target.value.slice(0, 500))}
@@ -1302,11 +1249,6 @@ export default function PostCard({
                   </p>
                 </div>
 
-                {letterError && (
-                  <p className="mt-3 text-xs leading-relaxed text-red-500">
-                    {letterError}
-                  </p>
-                )}
 
                 <div className="mt-5 flex justify-end gap-2">
                   <button
@@ -1328,8 +1270,6 @@ export default function PostCard({
                     Send letter
                   </button>
                 </div>
-              </>
-            )}
           </section>
         </div>,
         document.body

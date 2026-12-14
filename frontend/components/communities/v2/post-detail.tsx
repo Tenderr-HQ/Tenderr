@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { useCallback, useRef, useState } from "react";
 import { FileText, PenLine } from "lucide-react";
@@ -11,7 +11,7 @@ import type { CommunityCommentDto, CommunityKind, CommunityPostV2 } from "@/lib/
 import { ApiError } from "@/lib/api/errors";
 import { CommunityIcon, findCommunities } from "./hub";
 import { ArticleBody } from "./article-body";
-import { button, CommunityAuthor, CommunityMedia, ConfirmAction, Engagement, Feedback, input, Loading, panel, primary, usePaged, useRequest, warningRule } from "./shared";
+import { button, CommunityAuthor, CommunityPostHeader, CommunityMedia, ConfirmAction, Engagement, Feedback, input, Loading, panel, primary, usePaged, useRequest, warningRule } from "./shared";
 
 async function loadPost(id: string, slug?: string, kind?: CommunityKind, communityId?: string) {
   let post: CommunityPostV2 | undefined;
@@ -69,7 +69,7 @@ export default function CommunityPostDetail({ id, slug, kind, communityId }: { i
               {canModerate && <span className="capitalize text-muted">{post.status}</span>}
             </div>
             {post.kind === "article" && <h1 className="break-words text-3xl font-bold leading-tight sm:text-4xl">{post.title}</h1>}
-            <div className="flex flex-wrap items-center gap-3"><CommunityAuthor createdAt={post.created_at} author={post.author_info} anonymous={post.is_anonymous} /></div>
+            <CommunityPostHeader post={post} slug={community.slug} />
           </header>
           {post.kind === "article" ? <><CommunityMedia post={post} /><ArticleBody html={post.content} /></> :
             <><p className="whitespace-pre-wrap break-words leading-7">{post.content}</p><CommunityMedia post={post} /></>}
@@ -102,7 +102,7 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
   const [removing, setRemoving] = useState<string>();
   const [text, setText] = useState("");
   const [anonymous, setAnonymous] = useState(true);
-  const [error, setError] = useState("");
+
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const form = useRef<HTMLFormElement>(null);
@@ -144,7 +144,6 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
         </div>;
       })}
     </div>
-    {comments.pageError && <Feedback error={comments.pageError} />}
     {comments.next && <button className={button} disabled={comments.busy} onClick={() => void comments.more()}>{comments.busy ? "Loading…" : "Load more comments"}</button>}
     {!canWrite && <p className="text-sm text-muted">Commenting is unavailable during suspension.</p>}
     {comments.data && canWrite && <form ref={form} className="space-y-3" onSubmit={async event => {
@@ -152,7 +151,7 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
       if (!text.trim() || lock.current) return;
       lock.current = true;
       setBusy(true);
-      setError("");
+
       try {
         const comment = await createCommunityPostComment(postId, { content: text.trim(), parent: reply?.id ?? null, is_anonymous: !staff && anonymous });
         if (!comment.id || (comment.parent ?? null) !== (reply?.id ?? null)) throw new Error("Comment was not confirmed.");
@@ -160,13 +159,12 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
         setReply(undefined);
         setText("");
         setAnonymous(true);
-      } catch (error) { setError(communityError(error, "Commenting is currently unavailable.")); }
+      } catch (error) { toast.error(communityError(error, "Commenting is currently unavailable.")); }
       finally { lock.current = false; setBusy(false); }
     }}>
       {reply && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>Replying to {reply.is_anonymous || reply.author_info.type === "anonymous" ? "Anonymous" : reply.author_info.display}</span><button type="button" className={button} disabled={busy} onClick={() => setReply(undefined)}>Cancel reply</button></div>}
       <label className="block text-sm font-semibold">{reply ? "Your reply" : "Add a comment"}<textarea ref={field} className={`${input} mt-2`} rows={3} required maxLength={1000} disabled={busy} value={text} onChange={event => setText(event.target.value)} /></label>
       {!staff && <label className="flex items-center gap-2 text-sm"><input className="accent-purple-600" type="checkbox" checked={anonymous} disabled={busy} onChange={event => setAnonymous(event.target.checked)} /> Comment anonymously</label>}
-      {error && <Feedback error={error} />}
       <button className={primary} disabled={busy || !text.trim()}>{busy ? "Sending…" : reply ? "Send reply" : "Post comment"}</button>
     </form>}
     {removing && <ConfirmAction title="Remove comment" reason close={() => setRemoving(undefined)} run={async reason => {

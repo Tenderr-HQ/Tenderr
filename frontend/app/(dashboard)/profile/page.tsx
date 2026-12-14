@@ -1,7 +1,8 @@
 
 "use client";
 
-import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+import { reportFailure } from "@/lib/toast";
+
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -14,7 +15,7 @@ import { CalendarDays, Pencil, Users } from "lucide-react";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
-import PostCardTools from "@/components/posts/PostCardTools";
+import PostHeader from "@/components/posts/PostHeader";
 import { deletePost } from "@/lib/api/posts";
 
 const profileSections = ["Posts", "Communities", "About"] as const;
@@ -140,7 +141,7 @@ export default function ProfilePage() {
         }
       } catch {
         if (!cancelled) {
-          setError("We couldn't load your profile. Please try again.");
+          reportFailure(setError, "We couldn't load your profile. Please try again.");
         }
       } finally {
         if (!cancelled) {
@@ -185,7 +186,7 @@ export default function ProfilePage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setCommunitiesError(err instanceof Error ? err.message : "We couldn't load your communities.");
+          reportFailure(setCommunitiesError, err instanceof Error ? err.message : "We couldn't load your communities.");
         }
       } finally {
         if (!cancelled) setCommunitiesLoading(false);
@@ -213,7 +214,7 @@ export default function ProfilePage() {
         setPage(2);
       } catch {
         if (!cancelled) {
-          setPostsError("Couldn't load your posts. Please try again.");
+          reportFailure(setPostsError, "Couldn't load your posts. Please try again.");
         }
       } finally {
         if (!cancelled) {
@@ -286,7 +287,7 @@ export default function ProfilePage() {
       setHasMorePosts(Boolean(response.next));
       setPage((currentPage) => currentPage + 1);
     } catch {
-      setLoadMoreError("Couldn't load more posts. Please try again.");
+      reportFailure(setLoadMoreError, "Couldn't load more posts. Please try again.");
     } finally {
       loadingMoreRef.current = false;
       setLoadingMorePosts(false);
@@ -345,10 +346,6 @@ export default function ProfilePage() {
   if (error || !user) {
     return (
       <div className="mx-auto max-w-4xl rounded-2xl border border-theme bg-surface p-8 text-center">
-        <p className="text-sm text-red-500">
-          {error || "Profile information is unavailable."}
-        </p>
-
         <button
           onClick={() => window.location.reload()}
           className="mt-4 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700"
@@ -415,7 +412,6 @@ export default function ProfilePage() {
             ))
           ) : postsError ? (
             <div className="rounded-2xl border border-theme bg-surface p-6 text-center">
-              <p className="text-sm text-red-500">{postsError}</p>
 
               <button
                 onClick={() => window.location.reload()}
@@ -465,61 +461,44 @@ export default function ProfilePage() {
                     key={post.id}
                     className="rounded-2xl border border-theme bg-surface p-5 sm:p-6"
                   >
-                    {/* Author information */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-sm font-bold text-purple-500">
-                          {isAnonymous ? (
-                            <img
-                              src="/anonymous-avatar.png"
-                              alt="Anonymous"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : author.avatar_url ? (
-                            <img
-                              src={author.avatar_url}
-                              alt={authorName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            authorInitials
-                          )}
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-sm font-semibold text-foreground">
-                              {authorName}
-                            </span>
-
-                            {!isAnonymous && author.is_verified_admin && (
-                              <VerifiedAdminBadge size={16} />
-                            )}
-                            <RelativeTimestamp value={post.created_at} separator />
-                          </div>
-                        </div>
+                    <PostHeader
+                      postId={post.id}
+                      isOwnPost
+                      isAnonymous={isAnonymous}
+                      category={categoryLabels[post.category] || post.category}
+                      createdAt={post.created_at}
+                      commentsEnabled={post.allow_comments}
+                      canArchive={post.is_mine}
+                      onArchive={post.is_mine ? async () => {
+                        await deletePost(post.id);
+                        setPosts((current) => current.filter((item) => item.id !== post.id));
+                      } : undefined}
+                    >
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-sm font-bold text-purple-500">
+                        {isAnonymous ? (
+                          <img
+                            src="/anonymous-avatar.png"
+                            alt="Anonymous"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : author.avatar_url ? (
+                          <img
+                            src={author.avatar_url}
+                            alt={authorName}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          authorInitials
+                        )}
                       </div>
+                      <span className="truncate text-sm font-semibold text-foreground">
+                        {authorName}
+                      </span>
 
-                      <div className="flex shrink-0 items-center gap-1">
-                        <span className="hidden rounded-full bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-500 sm:inline-flex">
-                          {categoryLabels[post.category] || post.category}
-                        </span>
-                        <PostCardTools
-                          postId={post.id}
-                          authorUsername={post.author_info.type === "public" && !post.is_mine ? post.author_info.username ?? undefined : undefined}
-                          isOwnPost
-                          isAnonymous={isAnonymous}
-                          category={categoryLabels[post.category] || post.category}
-                          createdAt={post.created_at}
-                          commentsEnabled={post.allow_comments}
-                          canArchive={post.is_mine}
-                          onArchive={post.is_mine ? async () => {
-                            await deletePost(post.id);
-                            setPosts((current) => current.filter((item) => item.id !== post.id));
-                          } : undefined}
-                        />
-                      </div>
-                    </div>
+                      {!isAnonymous && author.is_verified_admin && (
+                        <VerifiedAdminBadge size={16} />
+                      )}
+                    </PostHeader>
 
                     {/* Post content */}
                     <ProfilePostContent content={post.content} />
@@ -553,9 +532,6 @@ export default function ProfilePage() {
               {/* Load-more error and retry */}
               {loadMoreError && (
                 <div className="py-4 text-center">
-                  <p className="text-sm text-red-500">
-                    {loadMoreError}
-                  </p>
 
                   <button
                     onClick={() => void fetchNextPosts()}
@@ -587,7 +563,6 @@ export default function ProfilePage() {
             </div>
           ) : communitiesError ? (
             <div className="rounded-2xl border border-theme bg-surface p-6 text-center">
-              <p role="alert" className="text-sm text-red-500">{communitiesError}</p>
               <button type="button" onClick={() => window.location.reload()} className="mt-4 text-sm font-semibold text-purple-500">Try again</button>
             </div>
           ) : communities.length === 0 ? (

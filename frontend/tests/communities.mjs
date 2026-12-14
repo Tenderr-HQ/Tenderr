@@ -117,6 +117,7 @@ try {
   await button("Join").click();
   await see("Joined");
   await (await afterJoin).finished();
+  await see("Community joined.");
   await see("No suggested communities right now.");
   console.log("PASS hub, mobile, optimistic join, rollback and empty state");
   hubFailure = true;
@@ -130,6 +131,7 @@ try {
   await confirm("Leave community");
   await button("Join").waitFor();
   assert.equal(joined,false);
+  await see("You left the community.");
   await go("/garden");
   await see("Open post");
   await absent("Private review");
@@ -141,7 +143,7 @@ try {
   await button("Articles").click();
   await see("A test article");
   await go("/posts/pending?community=garden&kind=post");
-  await page.getByRole("alert").first().waitFor();
+  await page.locator("[data-sonner-toast][data-type=error]").first().waitFor();
   await absent("Private review");
   console.log("PASS non-member, tabs, visibility and direct-link guard");
   role = "member";
@@ -167,12 +169,12 @@ try {
   await absent("Warn author");
   await page.locator("textarea").fill("Anonymous top-level");
   await button("Post comment").click();
-  await see("Anonymous top-level");
+  await page.locator("article").getByText("Anonymous top-level", { exact:true }).waitFor();
   assert.equal(JSON.parse(writes.at(-1).body).is_anonymous,true);
   await button("Reply").first().click();
   await page.locator("textarea").fill("Child text");
   await button("Send reply").click();
-  await see("Child text");
+  await page.locator("article").getByText("Child text", { exact:true }).waitFor();
   assert.equal(await button("Reply").count(),2);
   assert.equal(JSON.parse(writes.at(-1).body).parent,"root");
   await button("Load more comments").click();
@@ -253,7 +255,7 @@ try {
   await button("More post actions").first().click();
   await page.getByRole("menuitem",{name:"Delete"}).click();
   await button("Delete").click();
-  await see("Post archived.");
+  await page.locator("[data-sonner-toast]").getByText("Post deleted.", {exact:true}).waitFor();
   assert.equal(writes.at(-1).path, "garden/posts/p/delete/");
   await go("/garden/discussions/create");
   await page.getByLabel("Discussion title").fill("Timed topic");

@@ -1,5 +1,7 @@
 "use client";
 
+import { reportFailure } from "@/lib/toast";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bookmark } from "lucide-react";
@@ -13,7 +15,6 @@ export default function SavedPostsPage() {
   const [savedPosts, setSavedPosts] = useState<PostDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-  const [showRemovedMessage, setShowRemovedMessage] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -26,7 +27,7 @@ export default function SavedPostsPage() {
         if (active) setSavedPosts(response.results ?? []);
       } catch (err) {
         console.error("Failed to fetch saved posts:", err);
-        if (active) setError("Unable to load your saved posts. Please try again.");
+        if (active) reportFailure(setError, "Unable to load your saved posts. Please try again.");
       } finally {
         if (active) setIsLoading(false);
       }
@@ -56,15 +57,8 @@ export default function SavedPostsPage() {
         </span>
       </div>
 
-      {showRemovedMessage && (
-        <div role="status" className="mt-4 rounded-xl border border-purple-500/20 bg-purple-500/10 px-4 py-3 text-sm text-purple-500">
-          Post removed from your saved collection.
-        </div>
-      )}
       {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-500">
-          {error}
-        </div>
+        <button type="button" className="my-4 font-semibold text-purple-500 underline" onClick={() => window.location.reload()}>Try again</button>
       )}
 
       {isLoading ? (
@@ -86,7 +80,6 @@ export default function SavedPostsPage() {
               onSavedChange={(saved) => {
                 if (!saved) {
                   setSavedPosts((current) => current.filter((item) => item.id !== post.id));
-                  setShowRemovedMessage(true);
                 }
               }}
               onArchived={async () => {

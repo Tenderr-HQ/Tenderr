@@ -1,5 +1,7 @@
 "use client";
 
+import { toast, focusInvalid } from "@/lib/toast";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,7 +19,6 @@ import {
 import { GoogleLogin, useGoogleOneTapLogin } from "@react-oauth/google";
 
 import AuthModeToggle from "@/components/auth/AuthModeToggle";
-import GoogleAuthStatusModal from "@/components/auth/GoogleAuthStatusModal";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import {
   register,
@@ -78,7 +79,7 @@ export default function SignupPage() {
   const [googleAuthStage, setGoogleAuthStage] = useState<"idle" | "loading" | "success">("idle");
   const googleLoading = googleAuthStage !== "idle";
   const googleRedirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [error, setError] = useState("");
+
 
   // Responsive Google button width
   const googleButtonContainerRef = useRef<HTMLDivElement>(null);
@@ -110,13 +111,12 @@ export default function SignupPage() {
     if (googleLoading) return;
 
     if (!credential) {
-      setError(
+      toast.error(
         "Google authentication did not return a valid credential."
       );
       return;
     }
 
-    setError("");
     setGoogleAuthStage("loading");
 
     try {
@@ -126,6 +126,7 @@ export default function SignupPage() {
       });
 
       setGoogleAuthStage("success");
+      toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
         router.replace("/home");
         router.refresh();
@@ -133,7 +134,7 @@ export default function SignupPage() {
     } catch (err: unknown) {
       const apiError = toApiError(err);
       setGoogleAuthStage("idle");
-      setError(apiError.message);
+      toast.error(apiError.message);
     }
   }
 
@@ -141,15 +142,16 @@ export default function SignupPage() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    setError("");
 
     if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      focusInvalid(document.getElementById("password"));
+      toast.error("Password must be at least 8 characters long.");
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Your passwords do not match.");
+      focusInvalid(document.getElementById("confirmPassword"));
+      toast.error("Your passwords do not match.");
       return;
     }
 
@@ -164,11 +166,16 @@ export default function SignupPage() {
         password_confirm: confirmPassword,
       });
 
+      toast.success(needsVerification ? "Account created. Check your inbox for a verification link." : "Account created successfully.");
       router.replace(needsVerification ? "/verify-email" : "/home");
       router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);
-      setError(apiError.message);
+      const field = Object.keys(apiError.fields)[0];
+      if (field) requestAnimationFrame(() => focusInvalid(document.getElementById(
+        field === "full_name" ? "fullName" : field === "password_confirm" ? "confirmPassword" : field
+      )));
+      toast.error(apiError.message);
     } finally {
       setLoading(false);
     }
@@ -319,14 +326,6 @@ export default function SignupPage() {
                 </div>
 
                 {/* ERROR */}
-                {error && (
-                  <div
-                    role="alert"
-                    className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400"
-                  >
-                    {error}
-                  </div>
-                )}
 
                 {/* GOOGLE SIGNUP */}
                 <div className="mb-3">
@@ -349,7 +348,7 @@ export default function SignupPage() {
                           }
                           onError={() => {
                             setGoogleAuthStage("idle");
-                            setError(
+                            toast.error(
                               "Google sign-up failed. Please try again."
                             );
                           }}
@@ -628,7 +627,6 @@ export default function SignupPage() {
           </div>
         </section>
       </div>
-      <GoogleAuthStatusModal stage={googleAuthStage} />
     </main>
   );
 }

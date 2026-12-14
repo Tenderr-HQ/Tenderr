@@ -1,7 +1,7 @@
 
 "use client";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -90,7 +90,7 @@ export default function NotificationSettingsPage() {
         }
       } catch {
         if (mounted) {
-          setError("Unable to load notification settings. Please try again.");
+          reportFailure(setError, "Unable to load notification settings. Please try again.");
         }
       } finally {
         if (mounted) {
@@ -117,6 +117,7 @@ export default function NotificationSettingsPage() {
     );
 
     setSaving(key);
+    const feedback = toast.loading("Saving your changes...", "settings:notifications");
     setError("");
 
     try {
@@ -125,13 +126,13 @@ export default function NotificationSettingsPage() {
       });
 
       setSettings(updated);
-      toast.success("Your notification preferences have been saved.");
+      toast.success("Your notification preferences have been saved.", feedback);
     } catch {
       setSettings((current) =>
         current ? { ...current, [key]: previousValue } : current
       );
 
-      toast.error("Unable to save your changes. Please try again.");
+      toast.error("Unable to save your changes. Please try again.", feedback);
     } finally {
       setSaving(null);
     }
@@ -309,25 +310,9 @@ export default function NotificationSettingsPage() {
             </div>
           </section>
         </>
-      ) : (
-        <div className="mt-8 rounded-2xl border border-theme bg-surface p-6 text-sm text-muted">
-          Notification settings are currently unavailable.
-        </div>
-      )}
+      ) : null}
 
-      {/* Feedback */}
-      {error && (
-        <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500">
-          {error}
-        </div>
-      )}
-
-
-      {saving && (
-        <p className="mt-3 text-xs text-muted">
-          Saving your changes...
-        </p>
-      )}
+      {error && <button type="button" className="my-4 text-sm font-semibold underline" onClick={() => window.location.reload()}>Try again</button>}
 
       {/* Information */}
       <div className="mt-6 flex gap-3 rounded-xl border border-theme bg-surface p-4">

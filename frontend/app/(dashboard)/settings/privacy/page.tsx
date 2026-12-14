@@ -1,7 +1,7 @@
 
 "use client";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -70,7 +70,7 @@ export default function PrivacySettingsPage() {
         }
       } catch {
         if (mounted) {
-          setError("Unable to load your privacy settings. Please try again.");
+          reportFailure(setError, "Unable to load your privacy settings. Please try again.");
         }
       } finally {
         if (mounted) {
@@ -97,6 +97,7 @@ export default function PrivacySettingsPage() {
     );
 
     setSaving(key);
+    const feedback = toast.loading("Saving your changes...", "settings:privacy");
     setError("");
 
     try {
@@ -105,13 +106,13 @@ export default function PrivacySettingsPage() {
       });
 
       setSettings(updated);
-      toast.success("Your privacy settings have been saved.");
+      toast.success("Your privacy settings have been saved.", feedback);
     } catch {
       setSettings((current) =>
         current ? { ...current, [key]: previousValue } : current
       );
 
-      toast.error("Unable to save this change. Please try again.");
+      toast.error("Unable to save this change. Please try again.", feedback);
     } finally {
       setSaving(null);
     }
@@ -200,25 +201,11 @@ export default function PrivacySettingsPage() {
             );
           })
         ) : (
-          <div className="p-6 text-sm text-muted">
-            Privacy settings are currently unavailable.
-          </div>
+          null
         )}
       </div>
 
-      {/* Feedback */}
-      {error && (
-        <p className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500">
-          {error}
-        </p>
-      )}
-
-
-      {saving && (
-        <p className="mt-3 text-xs text-muted">
-          Saving your changes...
-        </p>
-      )}
+      {error && <button type="button" className="my-4 text-sm font-semibold underline" onClick={() => window.location.reload()}>Try again</button>}
 
       {/* Information */}
       <div className="mt-6 rounded-xl border border-purple-500/15 bg-purple-500/[0.05] p-4">

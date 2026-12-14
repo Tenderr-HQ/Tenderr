@@ -1,13 +1,14 @@
 
 "use client";
 
+import { reportFailure } from "@/lib/toast";
+
 import { useEffect, useState } from "react";
-import { AlertCircle, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
 import PostCard, {
   type PostCardData,
 } from "@/components/posts/PostCard";
 import { mapPostToCardData } from "@/components/posts/post-card-utils";
-import { getMyStandWith } from "@/lib/api/accounts";
 
 import {
   getFeed,
@@ -20,37 +21,9 @@ import type { PostDto } from "@/lib/api/types";
 
 export default function HomePage() {
   const [posts, setPosts] = useState<PostCardData[]>([]);
-  const [standingWith, setStandingWith] = useState<Set<string>>(() => new Set());
   const [activeTab, setActiveTab] = useState<FeedTab>("for_you");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadStandWith() {
-      const usernames = new Set<string>();
-
-      try {
-        for (let page = 1; active; page += 1) {
-          const response = await getMyStandWith(page);
-          if (!active) return;
-
-          for (const { target } of response.results) {
-            usernames.add(target.username.toLowerCase());
-          }
-          if (!response.next) break;
-        }
-      } catch {
-        // The feed remains usable if the private relationship list is unavailable.
-      }
-
-      if (active) setStandingWith(usernames);
-    }
-
-    void loadStandWith();
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -76,7 +49,7 @@ export default function HomePage() {
         console.error("Failed to fetch posts:", err);
 
         if (active) {
-          setError("Unable to load posts. Please try again.");
+          reportFailure(setError, "Unable to load posts. Please try again.");
           setPosts([]);
         }
       } finally {
@@ -148,13 +121,7 @@ export default function HomePage() {
           </div>
         ))}
 
-      {/* Error State */}
-      {!isLoading && error && (
-        <div className="flex items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
-          <AlertCircle size={18} className="shrink-0" />
-          {error}
-        </div>
-      )}
+      {!isLoading && error && <button type="button" className="my-4 font-semibold text-purple-500 underline" onClick={() => window.location.reload()}>Try again</button>}
 
       {/* Empty State */}
       {!isLoading && !error && posts.length === 0 && (
@@ -180,7 +147,6 @@ export default function HomePage() {
           <PostCard
             key={post.id}
             post={post}
-            standingWith={Boolean(post.username && standingWith.has(post.username.toLowerCase()))}
           />
         ))}
     </div>

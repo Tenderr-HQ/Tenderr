@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +13,6 @@ import {
   UserPlus,
   LogOut,
   CircleHelp,
-  AlertCircle,
 } from "lucide-react";
 
 import Logo from "../ui/Logo";
@@ -27,7 +28,7 @@ export default function Header() {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState("");
+
   const accountRef = useRef<HTMLDivElement>(null);
   const { unreadCount } = useUnreadNotifications();
 
@@ -57,14 +58,14 @@ export default function Header() {
         !accountRef.current.contains(event.target as Node)
       ) {
         setMenuOpen(false);
-        setLogoutError("");
+
       }
     };
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMenuOpen(false);
-        setLogoutError("");
+
       }
     };
 
@@ -96,16 +97,17 @@ export default function Header() {
     if (loggingOut) return;
 
     setLoggingOut(true);
-    setLogoutError("");
+
 
     try {
       await logout();
       setMenuOpen(false);
+      toast.success("You have signed out.");
       router.replace("/login");
       router.refresh();
     } catch (error) {
       console.error("Logout failed:", error);
-      setLogoutError("Unable to log out. Please try again.");
+      toast.error("Unable to log out. Please try again.");
       setLoggingOut(false);
     }
   };
@@ -144,7 +146,7 @@ export default function Header() {
             type="button"
             onClick={() => {
               setMenuOpen((previous) => !previous);
-              setLogoutError("");
+
             }}
             aria-label="Open account menu"
             aria-expanded={menuOpen}
@@ -221,12 +223,6 @@ export default function Header() {
                 </div>
               </div>
 
-              {logoutError && (
-                <p className="flex items-center gap-2 px-3 py-2 text-xs text-red-500">
-                  <AlertCircle size={14} />
-                  {logoutError}
-                </p>
-              )}
 
               <div className="border-t border-theme pt-2">
                 <button

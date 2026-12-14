@@ -1,7 +1,7 @@
 
 "use client";
 
-import { toast } from "sonner";
+import { toast, focusInvalid } from "@/lib/toast";
 
 import {
   useEffect,
@@ -34,10 +34,6 @@ export default function EditProfilePage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState<"success" | "error">(
-    "success"
-  );
 
   // Fetch the current user's profile
   useEffect(() => {
@@ -57,12 +53,11 @@ export default function EditProfilePage() {
       } catch (error) {
         if (!active) return;
 
-        setMessage(
+        toast.error(
           error instanceof Error
             ? error.message
             : "Unable to load your profile. Please try again."
         );
-        setMessageType("error");
       } finally {
         if (active) {
           setLoading(false);
@@ -90,12 +85,7 @@ export default function EditProfilePage() {
     text: string,
     type: "success" | "error"
   ) {
-    if (type === "success") {
-      toast.success(text);
-      return;
-    }
-    setMessage(text);
-    setMessageType(type);
+    toast[type](text);
   }
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
@@ -129,23 +119,25 @@ export default function EditProfilePage() {
 
     setAvatar(imageUrl);
     setAvatarFile(file);
-    setMessage("");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!name.trim() || !username.trim()) {
+      focusInvalid(document.getElementById(!name.trim() ? "name" : "username"));
       showMessage("Name and username are required.", "error");
       return;
     }
 
     if (username.length < 3) {
+      focusInvalid(document.getElementById("username"));
       showMessage("Username must contain at least 3 characters.", "error");
       return;
     }
 
     if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+      focusInvalid(document.getElementById("username"));
       showMessage(
         "Username can only contain letters, numbers and underscores.",
         "error"
@@ -159,7 +151,6 @@ export default function EditProfilePage() {
     }
 
     setSaving(true);
-    setMessage("");
 
     try {
       const trimmedName = name.trim();
@@ -225,6 +216,8 @@ export default function EditProfilePage() {
       </div>
     );
   }
+
+  if (!user) return <button className="underline" onClick={() => window.location.reload()}>Try again</button>;
 
   return (
     <div className="mx-auto max-w-3xl text-foreground transition-colors duration-200">
@@ -393,21 +386,6 @@ export default function EditProfilePage() {
             of posts you&apos;ve already published.
           </p>
         </div>
-
-        {/* Feedback */}
-        {message && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`rounded-xl border px-4 py-3 text-sm ${
-              messageType === "success"
-                ? "border-green-500/20 bg-green-500/10 text-green-600 dark:text-green-300"
-                : "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-300"
-            }`}
-          >
-            {message}
-          </div>
-        )}
 
         {/* Actions */}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

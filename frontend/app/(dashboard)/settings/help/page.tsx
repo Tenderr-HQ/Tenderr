@@ -1,6 +1,8 @@
 
 "use client";
 
+import { reportFailure } from "@/lib/toast";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -36,7 +38,7 @@ export default function HelpSupportPage() {
         }
       } catch {
         if (mounted) {
-          setError("Unable to load help and support information. Please try again.");
+          reportFailure(setError, "Unable to load help and support information. Please try again.");
         }
       } finally {
         if (mounted) {
@@ -83,9 +85,7 @@ export default function HelpSupportPage() {
           Loading support information...
         </div>
       ) : error ? (
-        <div className="mt-8 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500">
-          {error}
-        </div>
+        <button type="button" className="my-4 font-semibold text-purple-500 underline" onClick={() => window.location.reload()}>Try again</button>
       ) : data ? (
         <>
           {/* Contact support */}

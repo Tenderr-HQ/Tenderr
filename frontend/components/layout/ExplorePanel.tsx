@@ -1,7 +1,8 @@
 
 "use client";
 
-import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+import { reportFailure } from "@/lib/toast";
+
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
-import PostCardTools from "@/components/posts/PostCardTools";
+import PostHeader from "@/components/posts/PostHeader";
 import { deletePost } from "@/lib/api/posts";
 
 import {
@@ -34,6 +35,7 @@ export default function ExplorePanel() {
   const [results, setResults] = useState<SearchResults | null>(null);
   const [activeTab, setActiveTab] = useState<SearchTab>("users");
   const [isLoading, setIsLoading] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [error, setError] = useState("");
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
 
@@ -129,7 +131,7 @@ export default function ExplorePanel() {
       } catch {
         if (isActive) {
           setResults(null);
-          setError("Something went wrong. Please try again.");
+          reportFailure(setError, "Something went wrong. Please try again.");
         }
       } finally {
         if (isActive) {
@@ -142,7 +144,7 @@ export default function ExplorePanel() {
       isActive = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, searchAttempt]);
 
   const tabs: {
     id: SearchTab;
@@ -303,9 +305,7 @@ export default function ExplorePanel() {
 
       {/* Error */}
       {query.trim().length >= 2 && !isLoading && error && (
-        <p className="mt-6 rounded-lg bg-red-500/10 px-3 py-3 text-center text-xs text-red-500">
-          {error}
-        </p>
+        <button type="button" className="my-4 font-semibold text-purple-500 underline" onClick={() => setSearchAttempt(value => value + 1)}>Try again</button>
       )}
 
       {/* Search results */}
@@ -389,54 +389,31 @@ export default function ExplorePanel() {
                     key={post.id}
                     className="rounded-xl border border-theme bg-surface p-3 transition hover:border-purple-500/30 hover:bg-surface-elevated"
                   >
-                    <div className="mb-2 flex items-start justify-between gap-2">
-                      <span className="text-xs font-medium capitalize text-purple-500">
-                        {post.category.replace("_", " ")}
-                      </span>
-                      <PostCardTools
-                        postId={post.id}
-                        authorUsername={post.author_info.type === "public" && !post.is_mine ? post.author_info.username ?? undefined : undefined}
-                        isOwnPost={post.is_mine}
-                        isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
-                        category={post.category.replace("_", " ")}
-                        createdAt={post.created_at}
-                        commentsEnabled={post.allow_comments}
-                        canArchive={post.is_mine}
-                        onArchive={post.is_mine ? async () => {
-                          await deletePost(post.id);
-                          setResults((current) => current ? {
-                            ...current,
-                            posts: {
-                              ...current.posts,
-                              results: current.posts.results.filter((item) => item.id !== post.id),
-                              count: Math.max(0, current.posts.count - 1),
-                            },
-                          } : current);
-                        } : undefined}
-                      />
-                    </div>
+                    <span className="text-xs font-medium capitalize text-purple-500">
+                      {post.category.replace("_", " ")}
+                    </span>
+                    <PostHeader
+                      author={post.author_info}
+                      postId={post.id}
+                      isOwnPost={post.is_mine}
+                      isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
+                      category={post.category.replace("_", " ")}
+                      createdAt={post.created_at}
+                      commentsEnabled={post.allow_comments}
+                      canArchive={post.is_mine}
+                      onArchive={post.is_mine ? async () => {
+                        await deletePost(post.id);
+                        setResults((current) => current ? {
+                          ...current,
+                          posts: {
+                            ...current.posts,
+                            results: current.posts.results.filter((item) => item.id !== post.id),
+                            count: Math.max(0, current.posts.count - 1),
+                          },
+                        } : current);
+                      } : undefined}
+                    />
                     <Link href={`/post/${post.id}`} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-purple-500">
-                      <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] text-muted">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-[10px] font-semibold text-purple-500">
-                            {post.author_info.type === "anonymous" ? (
-                              <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full object-cover" />
-                            ) : post.author_info.avatar_url ? (
-                              <img src={post.author_info.avatar_url} alt="" className="h-full w-full object-cover" />
-                            ) : (
-                              post.author_info.display.charAt(0).toUpperCase()
-                            )}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="inline-flex max-w-full items-center gap-1">
-                            <span className="truncate">
-                              {post.author_info.type === "anonymous" ? "Anonymous" : post.author_info.display}
-                            </span>
-                            {post.author_info.type !== "anonymous" && post.author_info.is_verified_admin && <VerifiedAdminBadge size={14} />}
-                          </span>
-                        </span>
-                        <RelativeTimestamp value={post.created_at} separator className="text-[10px] text-muted" />
-                      </span>
-
                     <p className="line-clamp-3 text-sm leading-5 text-foreground">
                       {post.content}
                     </p>

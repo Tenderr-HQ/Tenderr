@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import { useState } from "react";
 import Link from "next/link";
 
@@ -44,7 +46,6 @@ export default function ActiveSessionsPage() {
   const [sessions, setSessions] = useState(initialSessions);
   const [showConfirm, setShowConfirm] = useState(false);
   const [selectedSession, setSelectedSession] = useState<number | null>(null);
-  const [notice, setNotice] = useState("");
 
   const otherSessions = sessions.filter((session) => !session.current);
 
@@ -56,7 +57,7 @@ export default function ActiveSessionsPage() {
 
     setShowConfirm(false);
     setSelectedSession(null);
-    setNotice("The selected session was removed from this demo.");
+    toast.info("The selected session was removed from this demo.");
   };
 
   const signOutAllOtherSessions = () => {
@@ -67,7 +68,7 @@ export default function ActiveSessionsPage() {
 
     setShowConfirm(false);
     setSelectedSession(null);
-    setNotice("All other sessions were removed from this demo.");
+    toast.info("All other sessions were removed from this demo.");
   };
 
   return (
@@ -88,15 +89,6 @@ export default function ActiveSessionsPage() {
           Review the devices currently signed in to your Ornder account.
         </p>
       </div>
-
-      {notice && (
-        <div
-          role="status"
-          className="rounded-xl border border-purple-500/20 bg-purple-500/10 p-4 text-sm text-purple-500"
-        >
-          {notice}
-        </div>
-      )}
 
       <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

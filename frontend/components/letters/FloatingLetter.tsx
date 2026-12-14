@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,7 +18,7 @@ export default function FloatingLetter() {
   const [isOpen, setIsOpen] = useState(false);
   const [isMarkingRead, setIsMarkingRead] = useState(false);
   const [phase, setPhase] = useState<OpeningPhase>("closed");
-  const [readError, setReadError] = useState("");
+
   const activeLetterId = useRef<string | null>(null);
   const mounted = useRef(false);
 
@@ -63,7 +65,7 @@ export default function FloatingLetter() {
     setIsOpen(false);
     setPhase("closed");
     setLetter(null);
-    setReadError("");
+
     if (!isMarkingRead) void loadUnreadLetter();
   }, [isMarkingRead, loadUnreadLetter]);
 
@@ -83,7 +85,7 @@ export default function FloatingLetter() {
 
     activeLetterId.current = letter.id;
     setIsOpen(true);
-    setReadError("");
+
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       || document.documentElement.dataset.reduceMotion === "true";
     setPhase(reduceMotion ? "open" : "opening");
@@ -98,7 +100,7 @@ export default function FloatingLetter() {
     } catch {
       if (activeLetterId.current === letter.id) {
         setLetter({ ...letter, is_read: false });
-        setReadError("We couldn’t save that you opened this letter. You can try again from Notifications.");
+        toast.error("We couldn’t save that you opened this letter. You can try again from Notifications.");
       }
     } finally {
       setIsMarkingRead(false);
@@ -172,7 +174,6 @@ export default function FloatingLetter() {
               </p>
             )}
 
-            {readError && <p role="status" className="mt-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-200">{readError}</p>}
 
             <div className="mt-6 flex gap-3">
               <button type="button" onClick={closeLetter} className="min-h-11 flex-1 rounded-xl border border-theme px-4 text-sm font-semibold text-muted transition hover:bg-surface-elevated hover:text-foreground">
