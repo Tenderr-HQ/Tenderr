@@ -20,7 +20,7 @@ const author = {type:"public",display:"Long Name ".repeat(22),username:"river",c
 const post = {id:"first",author_info:author,created_at:new Date(Date.now()-172800000).toISOString(),
   category:"career",intent:"talk",content:"Sample body",allow_comments:true,is_anonymous:false,is_mine:false,
   reactions:{love:0,me_too:0,mine:[]},comments_count:0,is_saved:false};
-const posts = [post,{...post,id:"second"},{...post,id:"other",author_info:{...author,username:"sky",display:"Sky"}},
+const posts = [post,{...post,id:"second",author_info:{...author,avatar_url:"/OrnderLogo.png"}},{...post,id:"other",author_info:{...author,username:"sky",display:"Sky"}},
   {...post,id:"masked",is_anonymous:true},{...post,id:"own",is_mine:true,author_info:{...author,username:"viewer"}},
   {...post,id:"private",author_info:{...author,type:"private",username:null,clickable:false}},
   {...post,id:"blocked",author_info:{...author,username:"blocked"}}];
@@ -63,7 +63,7 @@ await page.route("**/api/**", async route => {
 });
 
 const headers=page.locator("[data-post-header]:visible");
-const icon='[aria-label="You stand with this person"]';
+const ring=':scope[data-stand-with] [data-post-avatar]';
 const more=i=>headers.nth(i).getByRole("button",{name:"More post actions"});
 const action=name=>page.getByRole("menuitem",{name,exact:true});
 const open=async i=>{ await more(i).click(); await page.getByRole("menu").waitFor(); };
@@ -71,35 +71,45 @@ const go=async path=>{
   await page.goto(origin+path,{waitUntil:"domcontentloaded"});
   await headers.first().locator("time").waitFor();
 };
-async function checkHeader(header, expectIcon, long=true) {
+async function checkHeader(header, expectRing, long=true) {
   const info=await header.evaluate((el,selector)=>{
-    const time=el.querySelector("time"), heart=el.querySelector(selector), menu=el.querySelector("button");
+    const time=el.querySelector("time"), supported=el.querySelector(selector), menu=el.querySelector("button");
     const name=el.querySelector(".truncate");
-    const avatar=el.querySelector(".shrink-0.overflow-hidden");
+    const avatar=el.querySelector("[data-post-avatar]");
     const rect=node=>node.getBoundingClientRect();
     const box=rect(el);
-    const nodes=[avatar,name,time,heart,menu].filter(Boolean);
+    const nodes=[avatar,name,time,menu];
+    const style=getComputedStyle(avatar);
     const centers=nodes.map(n=>rect(n).top+rect(n).height/2);
     return {
       line: Math.max(...centers)-Math.min(...centers),
-      heart:!!heart, gap:heart?rect(heart).left-rect(time).right:0,
-      size:heart?rect(heart).width:0, end:box.right-rect(menu).right,
+      supported:!!supported, end:box.right-rect(menu).right,
+      outline:style.outline, offset:style.outlineOffset,
+      rounded:parseFloat(style.borderRadius)>=50 || style.borderRadius.includes("infinity"),
+      oldIndicator:!!el.querySelector('svg.lucide-heart'),
+      gap:rect(name).left-rect(avatar).right,
       fits:box.left>=0 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1,
       nowrap:getComputedStyle(el).flexWrap, time:getComputedStyle(time).whiteSpace,
       avatar:avatar && rect(avatar).width===rect(avatar).height && rect(avatar).width>=36,
       truncated: name && name.scrollWidth>name.clientWidth && getComputedStyle(name).textOverflow==="ellipsis",
       overflow:document.documentElement.scrollWidth-innerWidth,
     };
-  },icon);
-  assert.equal(info.heart,expectIcon);
+  },ring);
+  assert.equal(info.supported,expectRing);
+  assert(!info.oldIndicator);
   assert(info.line<=2 && info.fits && info.end<2 && info.avatar && info.overflow<=1, JSON.stringify(info));
-  assert(info.nowrap==="nowrap" && info.time==="nowrap" && info.gap<=8);
-  if (expectIcon) assert(info.size>=14 && info.size<=16);
+  assert(info.nowrap==="nowrap" && info.time==="nowrap" && info.gap>=4);
+  if (expectRing) {
+    assert.equal(info.outline,"rgb(147, 51, 234) solid 2px");
+    assert.equal(info.offset,"2px");
+    assert(info.rounded,JSON.stringify(info));
+  } else assert(info.outline.includes("none"));
   if (long) assert(info.truncated,JSON.stringify(info));
 }
 
 async function select(name) {
   await open(0);
+  assert.equal(await action(name).locator("svg").count(),1);
   await action(name).click();
   await page.getByRole("menu").waitFor({state:"hidden"});
   for(let n=0;n<100&&!release;n++) await delay(20);
@@ -121,8 +131,15 @@ try {
   }
   await go("/home");
   await checkHeader(headers.first(),false);
+  const geometry=()=>headers.first().evaluate(el=>Array.from(el.querySelectorAll("[data-post-avatar],.truncate,time,button"),node=>{
+    const {x,width,height}=node.getBoundingClientRect();
+    return {x,width,height};
+  }));
+  await page.evaluate(()=>document.fonts.ready.then(()=>true));
+  const before=await geometry();
   await select("Stand with");
-  assert.equal(await headers.locator(icon).count(),2);
+  assert.deepEqual(await geometry(),before);
+  assert.equal(await headers.locator(ring).count(),2);
   await open(1);
   await action("Undo Stand with").waitFor();
   assert(await action("Undo Stand with").isDisabled());
@@ -134,13 +151,15 @@ try {
     for (const theme of ["light","dark"]) {
       await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
       await checkHeader(headers.first(),true);
+      await checkHeader(headers.nth(1),true);
+      assert.equal(await headers.nth(1).locator("[data-post-avatar] img").count(),1);
       await checkHeader(headers.nth(3),false,false);
     }
     await open(0);
     const menu=await page.getByRole("menu").boundingBox();
     assert(menu.x>=0 && menu.x+menu.width<=width && menu.y>=0);
     await page.keyboard.press("Escape");
-    console.log("PASS single line, truncation, icon, avatar and menu",width);
+    console.log("PASS single line, truncation, ring, avatar and menu",width);
   }
   for (const i of [3,4,5,6]) {
     await open(i);
@@ -149,33 +168,33 @@ try {
     await page.keyboard.press("Escape");
   }
   await page.reload();
-  await headers.first().locator(icon).waitFor();
-  assert.equal(await headers.locator(icon).count(),2);
+  await headers.first().locator(ring).waitFor();
+  assert.equal(await headers.locator(ring).count(),2);
   await page.getByPlaceholder("Search Ornder...").first().fill("river");
   await page.locator("aside").getByRole("button",{name:/Posts/}).last().click();
   const search = page.locator("aside [data-post-header]").last();
-  await search.locator(icon).waitFor();
+  await search.locator(ring).waitFor();
   await checkHeader(search,true);
   await page.locator('aside a[href="/post/first"]').click();
   await page.waitForURL(origin+"/post/first");
   await page.getByText("Join the conversation.",{exact:true}).waitFor();
-  await headers.first().locator(icon).waitFor();
+  await headers.first().locator(ring).waitFor();
   await checkHeader(headers.first(),true);
   fail=true;
   await select("Undo Stand with");
-  assert.equal(await headers.locator(icon).count(),0);
+  assert.equal(await headers.locator(ring).count(),0);
   await finish();
-  await headers.first().locator(icon).waitFor();
+  await headers.first().locator(ring).waitFor();
   await page.getByText("This action isn't available.").waitFor();
   fail=false;
   await select("Undo Stand with");
   await finish();
-  assert.equal(await headers.locator(icon).count(),0);
+  assert.equal(await headers.locator(ring).count(),0);
   fail=true;
   await select("Stand with");
-  await headers.first().locator(icon).waitFor();
+  await headers.first().locator(ring).waitFor();
   await finish();
-  await headers.first().locator(icon).waitFor({state:"hidden"});
+  await headers.first().locator(ring).waitFor({state:"hidden"});
   fail=false;
   console.log("PASS optimistic toggle, duplicate prevention, privacy, refresh and rollback in both directions");
   await go("/user/river");
@@ -188,8 +207,8 @@ try {
   await select("Stand with");
   await finish();
   await go("/communities");
-  await headers.first().locator(icon).waitFor();
-  assert.equal(await headers.locator(icon).count(),2);
+  await headers.first().locator(ring).waitFor();
+  assert.equal(await headers.locator(ring).count(),2);
   await open(0);
   await action("Undo Stand with").waitFor();
   await action("Post information").click();
@@ -197,10 +216,10 @@ try {
   await page.keyboard.press("Escape");
   await page.setViewportSize({width:320,height:850});
   await go("/communities/posts/first?community=garden&kind=article");
-  await headers.first().locator(icon).waitFor();
+  await headers.first().locator(ring).waitFor();
   await checkHeader(headers.first(),true);
   await go("/home");
-  await headers.first().locator(icon).waitFor();
+  await headers.first().locator(ring).waitFor();
   await open(0);
   for (const name of ["Report post","Copy post link","Share post","Post information","Undo Stand with"]) {
     await action(name).waitFor();
@@ -214,7 +233,10 @@ try {
   const reaction = first.getByRole("button",{name:"Choose a reaction"});
   await reaction.evaluate(button => button.scrollIntoView({block:"center",behavior:"instant"}));
   await reaction.hover();
-  await first.getByRole("button",{name:"Love",exact:true}).click();
+  // Keyboard activation avoids crossing the hover gap underneath the sticky mobile header.
+  const love=first.getByRole("button",{name:"Love",exact:true});
+  await love.waitFor();
+  await love.press("Enter");
   await first.getByRole("button",{name:"Open comments"}).click();
   await page.getByLabel("Post comments").waitFor();
   await page.getByRole("button",{name:"Close comments"}).last().click();

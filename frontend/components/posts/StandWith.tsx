@@ -110,11 +110,6 @@ export function useStandWith(username?: string) {
 
 export type StandWithState = ReturnType<typeof useStandWith>;
 
-export function StandWithIndicator() {
-  return <Heart role="img" aria-label="You stand with this person" size={15}
-    className="shrink-0 text-purple-500" fill="currentColor" />;
-}
-
 export function StandWithAction({ state, close, disabled }: {
   state: StandWithState; close: () => void; disabled: boolean;
 }) {
