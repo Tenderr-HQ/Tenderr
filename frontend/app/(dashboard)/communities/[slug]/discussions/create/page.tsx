@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -94,6 +96,7 @@ function CreateCommunityDiscussionContent() {
         is_sensitive: isSensitive,
         close_at: closeDate.toISOString(),
       });
+      toast.success("Discussion created.");
       router.push(`/communities/discussions/${discussion.id}`);
     } catch (err) {
       console.error("Create discussion error:", err);

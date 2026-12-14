@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -106,9 +108,7 @@ async function loadEntireRoster(slug: string) {
 export function ManageMembers({ slug, moderators = false }: { slug: string; moderators?: boolean }) {
   const [selected, setSelected] = useState<CommunityMembership>();
   const [action, setAction] = useState<{ title: MemberAction; member: CommunityMembership }>();
-  const [notice, setNotice] = useState("");
   const onAction = (title: MemberAction, member: CommunityMembership) => {
-    setNotice("");
     setAction({ title, member });
   };
   const load = useCallback(() => getCommunityMembers(slug), [slug]);
@@ -116,7 +116,6 @@ export function ManageMembers({ slug, moderators = false }: { slug: string; mode
   const [revision, setRevision] = useState(0);
   return <section className="space-y-4">
     <h2 className="text-xl font-bold">{moderators ? "Moderators" : "Members"}</h2>
-    {notice && <p className="rounded-xl bg-purple-500/10 p-3 text-sm" role="status">{notice}</p>}
     {moderators ? <ModeratorRoster key={revision} slug={slug} select={setSelected} onAction={onAction} /> : <>
       {page.error && <Feedback error={page.error} retry={page.refresh} />}
       {!page.error && !page.data && <Loading />}
@@ -151,7 +150,7 @@ export function ManageMembers({ slug, moderators = false }: { slug: string; mode
           case "Unsuspend": await unsuspendCommunityMember(slug, id); break;
           case "Remove member": await removeCommunityMember(slug, id); break;
         }
-        setNotice(`Membership updated for @${action.member.user.username}.`);
+        toast.success(`Membership updated for @${action.member.user.username}.`);
         setSelected(undefined);
         page.refresh();
         setRevision(value => value + 1);

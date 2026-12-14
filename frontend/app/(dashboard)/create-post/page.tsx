@@ -1,12 +1,13 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
   Check,
-  CheckCircle2,
   ChevronDown,
   Info,
   ShieldCheck,
@@ -182,7 +183,6 @@ export default function CreatePostPage() {
   const [allowComments, setAllowComments] = useState(true);
 
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [isPublishing, setIsPublishing] = useState(false);
 
   const maxCharacters = 2000;
@@ -206,7 +206,6 @@ export default function CreatePostPage() {
     event.preventDefault();
 
     setError("");
-    setSuccess("");
 
     if (!content.trim()) {
       setError("Please write something before publishing.");
@@ -231,7 +230,7 @@ export default function CreatePostPage() {
         is_anonymous: anonymous,
       });
 
-      setSuccess(
+      toast.success(
         "Your post has been submitted successfully. It is awaiting moderation and will appear in the public feed once approved."
       );
 
@@ -247,7 +246,7 @@ export default function CreatePostPage() {
           ? err.message
           : "Something went wrong while publishing your post.";
 
-      setError(message);
+      toast.error(message);
     } finally {
       setIsPublishing(false);
     }
@@ -289,17 +288,6 @@ export default function CreatePostPage() {
           Share what&apos;s on your mind. Your voice matters.
         </p>
       </div>
-
-      {/* Success message */}
-      {success && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-2xl border border-green-500/20 bg-green-500/10 p-4 text-sm leading-6 text-green-500"
-        >
-          <CheckCircle2 size={18} className="mt-1 shrink-0" />
-          {success}
-        </div>
-      )}
 
       <form
         onSubmit={handleSubmit}

@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -74,7 +76,6 @@ export default function LanguageSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -114,16 +115,15 @@ export default function LanguageSettingsPage() {
     setSettings({ language });
     setSaving(true);
     setError("");
-    setSuccess("");
 
     try {
       const response = await updateLanguageSettings(language);
 
       setSettings(response);
-      setSuccess("Your language preference has been saved.");
+      toast.success("Your language preference has been saved.");
     } catch {
       setSettings(previousSettings);
-      setError("Unable to save your language preference. Please try again.");
+      toast.error("Unable to save your language preference. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -238,11 +238,6 @@ export default function LanguageSettingsPage() {
         </div>
       )}
 
-      {success && (
-        <div className="mt-5 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600">
-          {success}
-        </div>
-      )}
 
       {saving && (
         <p className="mt-3 flex items-center gap-2 text-xs text-muted">

@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -40,7 +42,6 @@ export default function DataStorageSettingsPage() {
   const [confirmationUsername, setConfirmationUsername] = useState("");
 
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -83,7 +84,6 @@ export default function DataStorageSettingsPage() {
 
     setSaving(key);
     setError("");
-    setSuccess("");
 
     try {
       const updated = await updateDataStorageSettings({
@@ -98,10 +98,10 @@ export default function DataStorageSettingsPage() {
       });
 
       setSettings(updated);
-      setSuccess("Your storage preferences have been saved.");
+      toast.success("Your storage preferences have been saved.");
     } catch {
       setSettings(previousSettings);
-      setError("Unable to save your changes. Please try again.");
+      toast.error("Unable to save your changes. Please try again.");
     } finally {
       setSaving(null);
     }
@@ -112,19 +112,18 @@ export default function DataStorageSettingsPage() {
 
     setExporting(true);
     setError("");
-    setSuccess("");
 
     try {
       await requestDataExport();
 
-      setSuccess(
+      toast.success(
         "Your data export has been requested. You will receive an email when your archive is ready."
       );
 
       const updated = await getDataStorageSettings();
       setSettings(updated);
     } catch {
-      setError("Unable to request your data export. Please try again.");
+      toast.error("Unable to request your data export. Please try again.");
     } finally {
       setExporting(false);
     }
@@ -135,7 +134,6 @@ export default function DataStorageSettingsPage() {
 
     setDeleting(true);
     setError("");
-    setSuccess("");
 
     try {
       await scheduleAccountDeletion();
@@ -146,11 +144,11 @@ export default function DataStorageSettingsPage() {
       setShowDeleteDialog(false);
       setConfirmationUsername("");
 
-      setSuccess(
+      toast.success(
         "Your account deletion has been scheduled. You can cancel it before the scheduled date."
       );
     } catch {
-      setError(
+      toast.error(
         "Unable to schedule account deletion. Please try again."
       );
     } finally {
@@ -163,7 +161,6 @@ export default function DataStorageSettingsPage() {
 
     setCancelling(true);
     setError("");
-    setSuccess("");
 
     try {
       await cancelAccountDeletion();
@@ -171,9 +168,9 @@ export default function DataStorageSettingsPage() {
       const updated = await getDataStorageSettings();
       setSettings(updated);
 
-      setSuccess("Your scheduled account deletion has been cancelled.");
+      toast.success("Your scheduled account deletion has been cancelled.");
     } catch {
-      setError(
+      toast.error(
         "Unable to cancel account deletion. Please try again."
       );
     } finally {
@@ -461,11 +458,6 @@ export default function DataStorageSettingsPage() {
         </div>
       )}
 
-      {success && (
-        <div className="mt-5 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600">
-          {success}
-        </div>
-      )}
 
       {saving && (
         <p className="mt-3 text-xs text-muted">

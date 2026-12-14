@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -55,7 +57,6 @@ export default function PrivacySettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<PrivacyKey | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -97,7 +98,6 @@ export default function PrivacySettingsPage() {
 
     setSaving(key);
     setError("");
-    setSuccess("");
 
     try {
       const updated = await updatePrivacySettings({
@@ -105,13 +105,13 @@ export default function PrivacySettingsPage() {
       });
 
       setSettings(updated);
-      setSuccess("Your privacy settings have been saved.");
+      toast.success("Your privacy settings have been saved.");
     } catch {
       setSettings((current) =>
         current ? { ...current, [key]: previousValue } : current
       );
 
-      setError("Unable to save this change. Please try again.");
+      toast.error("Unable to save this change. Please try again.");
     } finally {
       setSaving(null);
     }
@@ -213,11 +213,6 @@ export default function PrivacySettingsPage() {
         </p>
       )}
 
-      {success && (
-        <p className="mt-4 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600">
-          {success}
-        </p>
-      )}
 
       {saving && (
         <p className="mt-3 text-xs text-muted">

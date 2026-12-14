@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -294,6 +296,7 @@ export default function PublicProfilePage() {
 
     try {
       const result = await toggleStandWith(user.username);
+      toast.success(result.standing_with ? `You now stand with @${user.username}.` : `You no longer stand with @${user.username}.`);
       setUser((current) => current ? { ...current, standing_with: result.standing_with } : current);
     } catch (error) {
       setUser((current) => current ? { ...current, standing_with: wasStandingWith } : current);

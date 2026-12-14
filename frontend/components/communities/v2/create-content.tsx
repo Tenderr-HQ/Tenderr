@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -58,11 +60,13 @@ function ContentForm({ community, kind }: { community: CommunityDetailV2; kind: 
         setError("The server returned an unexpected submission result. Check the community before trying again.");
         return;
       }
-      setSuccess(response.status === "pending" ? "Your post is under review. Moderators will approve it shortly." : article ? "Article published." : "Post published.");
+      const message = response.status === "pending" ? "Your submission is awaiting moderation." : article ? "Article published." : "Post published.";
+      toast.success(message);
+      setSuccess(message);
     } catch (error) { setError(communityError(error, "Publishing is currently unavailable.")); }
     finally { lock.current = false; setBusy(false); }
   }}>
-    {success ? <><p role="status" className="rounded-xl bg-purple-500/10 p-4 font-medium">{success}</p><Link className={button} href={`/communities/${community.slug}`}>Return to community</Link></> : <fieldset className="space-y-4" disabled={busy}>
+    {success ? <><p className="rounded-xl bg-purple-500/10 p-4 font-medium">{success}</p><Link className={button} href={`/communities/${community.slug}`}>Return to community</Link></> : <fieldset className="space-y-4" disabled={busy}>
       {article ? <>
         <label className="block text-sm font-semibold">Title<input className={`${input} mt-2`} maxLength={300} required value={title} onChange={event => setTitle(event.target.value)} /></label>
         <ArticleEditor onChange={setContent} />

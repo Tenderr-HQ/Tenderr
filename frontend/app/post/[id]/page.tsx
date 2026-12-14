@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -102,7 +104,7 @@ export default function PostDetailsPage() {
       await toggleReaction(post.id, "love");
       await loadPost();
     } catch {
-      setError("We couldn't update your reaction. Please try again.");
+      toast.error("We couldn't update your reaction. Please try again.");
     } finally {
       setReactionLoading(false);
     }
@@ -115,12 +117,13 @@ export default function PostDetailsPage() {
 
     try {
       const result = await toggleSavePost(post.id);
+      toast.success(result.saved ? "Post saved." : "Post removed from saved posts.");
 
       setPost((current) =>
         current ? { ...current, is_saved: result.saved } : current
       );
     } catch {
-      setError("We couldn't update your saved posts. Please try again.");
+      toast.error("We couldn't update your saved posts. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -148,7 +151,7 @@ export default function PostDetailsPage() {
       setCommentText("");
       await Promise.all([loadComments(), loadPost()]);
     } catch {
-      setError("Your comment couldn't be posted. Please try again.");
+      toast.error("Your comment couldn't be posted. Please try again.");
     } finally {
       setSubmitting(false);
     }

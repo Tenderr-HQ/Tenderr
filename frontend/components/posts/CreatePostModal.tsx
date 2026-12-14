@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -299,7 +301,7 @@ export default function CreatePostModal({
           ? err.message
           : "Something went wrong while publishing your post.";
 
-      setError(message);
+      toast.error(message);
     } finally {
       setIsPublishing(false);
     }

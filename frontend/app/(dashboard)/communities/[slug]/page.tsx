@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -166,6 +168,7 @@ function CommunityDetailContent() {
       setDeletingPostId(post.id);
       setPostActionError("");
       await deleteCommunityPost(slug, post.id);
+      toast.success("Post archived.");
       setPosts((previous) => previous.filter((item) => item.id !== post.id));
       setCommunity((previous) => previous ? {
         ...previous,
@@ -235,6 +238,7 @@ function CommunityDetailContent() {
 
       if (community.is_member) {
         await leaveCommunity(slug);
+        toast.success("You left the community.");
 
         setCommunity((previous) =>
           previous
@@ -250,6 +254,7 @@ function CommunityDetailContent() {
         );
       } else {
         await joinCommunity(slug);
+        toast.success("Community joined.");
 
         setCommunity((previous) =>
           previous

@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -40,6 +42,7 @@ export default function ContentTriage() {
     try {
       await setContentStatus(type, id, { status: choice, note: note.trim(), auto_resolve: true });
       window.dispatchEvent(new Event("moderation:refresh-counts"));
+      toast.success("Moderation decision saved.");
       setDone(true);
       window.setTimeout(() => router.replace("/moderator/queue/"), 900);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the moderation decision."); }

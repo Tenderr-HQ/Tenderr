@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -56,7 +58,6 @@ export default function PostCardTools({
   const [reportReason, setReportReason] = useState<ReportReason | "">("");
   const [reportDetails, setReportDetails] = useState("");
   const [reported, setReported] = useState(false);
-  const [feedback, setFeedback] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -112,9 +113,9 @@ export default function PostCardTools({
     try {
       const href = postHref ?? `/post/${postId}`;
       await navigator.clipboard.writeText(new URL(href, window.location.origin).toString());
-      setFeedback("Link copied");
+      toast.success("Link copied");
     } catch {
-      setFeedback("Could not copy the link");
+      toast.error("Could not copy the link");
     }
   }
 
@@ -126,23 +127,23 @@ export default function PostCardTools({
         setMenuOpen(false);
       } else {
         await navigator.clipboard.writeText(url);
-        setFeedback("Link copied");
+        toast.success("Link copied");
       }
-    } catch {
-      setFeedback("Could not share this post");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast.error("Could not share this post");
     }
   }
 
   async function toggleAuthorBlock() {
     if (!authorUsername || actionBusy) return;
     setActionBusy(true);
-    setFeedback("");
     try {
       const result = await toggleBlock(authorUsername);
       setBlocked(result.blocked);
-      setFeedback(result.blocked ? "User blocked" : "User unblocked");
+      toast.success(result.blocked ? "User blocked" : "User unblocked");
     } catch {
-      setFeedback("Unable to update block. Please try again.");
+      toast.error("Unable to update block. Please try again.");
     } finally {
       setActionBusy(false);
     }
@@ -151,7 +152,6 @@ export default function PostCardTools({
   async function reportPost() {
     if (!reportReason || actionBusy) return;
     setActionBusy(true);
-    setFeedback("");
     try {
       await submitReport({
         content_type: "post",
@@ -163,10 +163,10 @@ export default function PostCardTools({
       setReportOpen(false);
       setReportReason("");
       setReportDetails("");
-      setMenuOpen(true);
-      setFeedback("Post reported");
+      setMenuOpen(false);
+      toast.success("Post reported");
     } catch (error) {
-      setFeedback(error instanceof ApiError && error.status === 409
+      toast.error(error instanceof ApiError && error.status === 409
         ? "You already reported this."
         : error instanceof Error ? error.message : "Unable to submit your report.");
     } finally {
@@ -178,13 +178,13 @@ export default function PostCardTools({
     if (!onArchive || busy) return;
 
     setBusy(true);
-    setFeedback("");
     try {
       await onArchive();
+      toast.success("Post archived.");
       setConfirmOpen(false);
       setMenuOpen(false);
     } catch {
-      setFeedback("Unable to archive this post. Please try again.");
+      toast.error("Unable to archive this post. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -210,7 +210,6 @@ export default function PostCardTools({
         <button
           type="button"
           onClick={() => {
-            setFeedback("");
             setInfoOpen(false);
             setMenuOpen((open) => !open);
           }}
@@ -292,11 +291,6 @@ export default function PostCardTools({
                 {archiveLabel}
               </button>
             )}
-            {feedback && (
-              <p role="status" className="px-3 py-2 text-xs text-muted">
-                {feedback}
-              </p>
-            )}
           </div>
         )}
 
@@ -373,7 +367,6 @@ export default function PostCardTools({
             <p className="mt-2 text-sm leading-6 text-muted">
                 This post will be removed from the feed.
             </p>
-            {feedback && <p role="alert" className="mt-3 text-sm text-red-500">{feedback}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
@@ -450,7 +443,6 @@ export default function PostCardTools({
               className="mt-3 w-full resize-none rounded-xl border border-theme bg-background p-3 text-sm text-foreground outline-none focus:border-purple-500"
             />
             </>}
-            {feedback && <p role="alert" className="mt-3 text-sm text-red-500">{feedback}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"

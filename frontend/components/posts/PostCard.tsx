@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -102,7 +104,6 @@ export default function PostCard({
   const [saved, setSaved] = useState(post.saved ?? false);
   const [saveLoading, setSaveLoading] = useState(false);
   const [isArchived, setIsArchived] = useState(false);
-  const [postActionError, setPostActionError] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [isClamped, setIsClamped] = useState(false);
 
@@ -332,7 +333,7 @@ export default function PostCard({
       setCommentsLoaded(true);
     } catch (error) {
       console.error("Could not submit comment:", error);
-      setCommentsError("Your comment could not be sent. Please try again.");
+      toast.error("Your comment could not be sent. Please try again.");
     } finally {
       setCommentSubmitting(false);
     }
@@ -385,6 +386,7 @@ export default function PostCard({
         is_sender_anonymous: true,
       });
 
+      toast.success("Anonymous letter sent.");
       setLetterSent(true);
       setLetterContent("");
     } catch (error) {
@@ -403,15 +405,15 @@ export default function PostCard({
     const previousSaved = saved;
     setSaved(!previousSaved);
     setSaveLoading(true);
-    setPostActionError("");
 
     try {
       const result = await toggleSavePost(String(post.id));
+      toast.success(result.saved ? "Post saved." : "Post removed from saved posts.");
       setSaved(result.saved);
       onSavedChange?.(result.saved);
     } catch {
       setSaved(previousSaved);
-      setPostActionError("Unable to update your saved posts. Please try again.");
+      toast.error("Unable to update your saved posts. Please try again.");
     } finally {
       setSaveLoading(false);
     }
@@ -456,6 +458,7 @@ export default function PostCard({
     } catch (error) {
       setReactionCounts(previousCounts);
       setMyReaction(previousReaction);
+      toast.error("Could not update your reaction.");
 
       console.error("Could not update reaction:", error);
     } finally {
@@ -1156,12 +1159,6 @@ export default function PostCard({
           </button>
         </div>
       </div>
-
-      {postActionError && (
-        <p role="alert" className="mt-3 text-right text-xs text-red-500">
-          {postActionError}
-        </p>
-      )}
 
       {/* Desktop inline comments */}
       {post.allowComments && commentsOpen && (

@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -177,7 +179,7 @@ export default function NotificationsPage() {
       );
 
       setUnreadCount((current) => current + 1);
-      setError("Couldn't update this notification. Please try again.");
+      toast.error("Couldn't update this notification. Please try again.");
     }
   }
 
@@ -196,10 +198,11 @@ export default function NotificationsPage() {
 
     try {
       await markAllNotificationsRead();
+      toast.success("All notifications marked as read.");
     } catch {
       setNotifications(previousNotifications);
       setUnreadCount(previousCount);
-      setError("Couldn't mark all notifications as read.");
+      toast.error("Couldn't mark all notifications as read.");
     } finally {
       setMarkingAll(false);
     }
@@ -221,12 +224,13 @@ export default function NotificationsPage() {
 
     try {
       await deleteNotification(id);
+      toast.success("Notification deleted.");
     } catch {
       setNotifications(previousNotifications);
       if (wasUnread) {
         setUnreadCount((current) => current + 1);
       }
-      setError("Couldn't delete this notification. Please try again.");
+      toast.error("Couldn't delete this notification. Please try again.");
     } finally {
       setDeletingIds((current) => current.filter((item) => item !== id));
     }

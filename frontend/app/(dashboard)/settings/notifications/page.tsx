@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "sonner";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -75,7 +77,6 @@ export default function NotificationSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<NotificationKey | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -117,7 +118,6 @@ export default function NotificationSettingsPage() {
 
     setSaving(key);
     setError("");
-    setSuccess("");
 
     try {
       const updated = await updateNotificationSettings({
@@ -125,13 +125,13 @@ export default function NotificationSettingsPage() {
       });
 
       setSettings(updated);
-      setSuccess("Your notification preferences have been saved.");
+      toast.success("Your notification preferences have been saved.");
     } catch {
       setSettings((current) =>
         current ? { ...current, [key]: previousValue } : current
       );
 
-      setError("Unable to save your changes. Please try again.");
+      toast.error("Unable to save your changes. Please try again.");
     } finally {
       setSaving(null);
     }
@@ -322,11 +322,6 @@ export default function NotificationSettingsPage() {
         </div>
       )}
 
-      {success && (
-        <div className="mt-5 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600">
-          {success}
-        </div>
-      )}
 
       {saving && (
         <p className="mt-3 text-xs text-muted">
