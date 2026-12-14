@@ -207,6 +207,7 @@ class StandWith(models.Model):
         # One stander can stand with a given target only once.
         # Toggling means delete + recreate, handled in the view.
         unique_together = ('stander', 'target')
+        ordering = ['-created_at']
         indexes = [
             # "My stand-with list, newest first" — the only list query.
             models.Index(fields=['stander', '-created_at'], name='acc_sw_stander_idx'),
