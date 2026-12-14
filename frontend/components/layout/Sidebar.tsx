@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bell, Bookmark, Compass, FileText, Home, PanelLeftClose, PanelLeftOpen, Plus, Settings, Users,
+  Bell, Bookmark, FileText, Home, PanelLeftClose, PanelLeftOpen, Plus, Settings, Users,
 } from "lucide-react";
 import Logo from "../ui/Logo";
 import AccountMenu from "./AccountMenu";
@@ -11,7 +11,6 @@ import "./sidebar.css";
 
 const mainLinks = [
   { label: "Home", href: "/home", icon: Home },
-  { label: "Explore", href: "/explore", icon: Compass },
   { label: "Communities", href: "/communities", icon: Users },
 ];
 

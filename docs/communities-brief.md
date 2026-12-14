@@ -1,7 +1,7 @@
 """
 COMMUNITIES - FRONTEND IMPLEMENTATION BRIEF
 
-This document explains what a "Community" is inside Tenderr, how the seven features around it work, and the exact rules the frontend must enforce. It assumes you've read docs/api-contract.md and are using the files in frontend/lib/api/ (especially communities.ts). Every endpoint referenced here has a corresponding typed function in that file.
+This document explains what a "Community" is inside Ornder, how the seven features around it work, and the exact rules the frontend must enforce. It assumes you've read docs/api-contract.md and are using the files in frontend/lib/api/ (especially communities.ts). Every endpoint referenced here has a corresponding typed function in that file.
 
 --------------------------------------------------------------------------
 
