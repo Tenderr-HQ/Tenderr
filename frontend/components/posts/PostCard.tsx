@@ -865,9 +865,10 @@ export default function PostCard({
         {/* Author avatar */}
         {canViewProfile ? (
           <Link
+            data-post-avatar
             href={profileUrl!}
             aria-label={`View ${post.author}'s profile`}
-            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-sm font-semibold text-white ring-2 ring-purple-500/15 transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-12 sm:w-12 sm:text-base"
+            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-sm font-semibold text-white transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-12 sm:w-12 sm:text-base"
           >
             {post.avatar ? (
               <img
@@ -880,7 +881,7 @@ export default function PostCard({
             )}
           </Link>
         ) : (
-          <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white ring-2 sm:h-12 sm:w-12 sm:text-base ${post.anonymous ? "bg-purple-500/10 text-purple-500 ring-purple-500/10" : "bg-gradient-to-br from-purple-500 to-indigo-600 ring-purple-500/15"}`}>
+          <div data-post-avatar className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white sm:h-12 sm:w-12 sm:text-base ${post.anonymous ? "bg-purple-500/10 text-purple-500" : "bg-gradient-to-br from-purple-500 to-indigo-600"}`}>
             {post.anonymous ? (
               <img
                 src="/anonymous-avatar.png"

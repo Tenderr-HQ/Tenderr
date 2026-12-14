@@ -25,7 +25,7 @@ export default function AuthorChip({
   if (author.type === "anonymous") {
     return (
       <div className={`inline-flex min-w-0 flex-nowrap items-center gap-2 ${className}`}>
-        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
+        <div data-post-avatar className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
           <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full object-cover" />
         </div>
 
@@ -55,7 +55,7 @@ export default function AuthorChip({
   const identity = (
     <>
       {showAvatar && (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-purple-500">
+        <div data-post-avatar className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-purple-500">
           {author.avatar_url ? (
             <img
               src={author.avatar_url}
