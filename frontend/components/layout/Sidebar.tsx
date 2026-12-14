@@ -11,7 +11,6 @@ import "./sidebar.css";
 
 const mainLinks = [
   { label: "Home", href: "/home", icon: Home },
-  { label: "Explore", href: "/explore", icon: Compass },
   { label: "Communities", href: "/communities", icon: Users },
 ];
 
