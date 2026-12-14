@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast, focusInvalid } from "@/lib/toast";
+
 import { useState } from "react";
 import Link from "next/link";
 
@@ -13,9 +15,6 @@ export default function ChangePasswordPage() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
-
   const passwordIsStrong =
     newPassword.length >= 8 &&
     /[A-Z]/.test(newPassword) &&
@@ -24,35 +23,37 @@ export default function ChangePasswordPage() {
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError("");
-    setSuccess(false);
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      setError("Please complete all fields.");
+      focusInvalid(document.getElementById(!currentPassword ? "current-password" : !newPassword ? "new-password" : "confirm-password"));
+      toast.error("Please complete all fields.");
       return;
     }
 
     if (!passwordIsStrong) {
-      setError(
+      focusInvalid(document.getElementById("new-password"));
+      toast.error(
         "Your new password must contain at least 8 characters, including uppercase, lowercase and a number."
       );
       return;
     }
 
     if (currentPassword === newPassword) {
-      setError(
+      focusInvalid(document.getElementById("new-password"));
+      toast.error(
         "Your new password must be different from your current password."
       );
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError("Your new passwords do not match.");
+      focusInvalid(document.getElementById("confirm-password"));
+      toast.error("Your new passwords do not match.");
       return;
     }
 
     // Demo only: connect this form to your Django password-change endpoint.
-    setSuccess(true);
+    toast.info("Password validation passed. This demo does not save passwords.");
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
@@ -119,21 +120,6 @@ export default function ChangePasswordPage() {
       </div>
 
       <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
-        {success && (
-          <div className="mb-6 rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-600 dark:text-green-300">
-            Password validation passed. Connect the Django API to save the
-            password securely.
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500"
-          >
-            {error}
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {passwordField(

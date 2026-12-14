@@ -1,6 +1,8 @@
 
 "use client";
 
+import { reportFailure } from "@/lib/toast";
+
 import { useCallback, useEffect, useState } from "react";
 import { Users, RefreshCw } from "lucide-react";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
@@ -32,7 +34,7 @@ export default function CommunityList() {
       setNextPage(response.next);
     } catch (err) {
       console.error("Unable to load communities", { status: err instanceof ApiError ? err.status : undefined });
-      setError(err instanceof Error ? err.message : "Unable to load communities. Please try again.");
+      reportFailure(setError, err instanceof Error ? err.message : "Unable to load communities. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -68,7 +70,7 @@ export default function CommunityList() {
       setNextPage(data.next);
     } catch (err) {
       console.error("Unable to load more communities", { status: err instanceof ApiError ? err.status : undefined });
-      setError(err instanceof Error ? err.message : "Unable to load more communities. Please try again.");
+      reportFailure(setError, err instanceof Error ? err.message : "Unable to load more communities. Please try again.");
     } finally {
       setIsLoadingMore(false);
     }
@@ -108,7 +110,6 @@ export default function CommunityList() {
   if (error && communities.length === 0) {
     return (
       <div className="rounded-2xl border border-theme bg-surface px-6 py-12 text-center">
-        <p className="text-sm text-red-500">{error}</p>
 
         <button
           type="button"
@@ -172,12 +173,6 @@ export default function CommunityList() {
         ))}
       </div>
 
-      {/* Error message */}
-      {error && (
-        <p className="mt-5 text-center text-sm text-red-500">
-          {error}
-        </p>
-      )}
 
       {/* Load more */}
       {nextPage && (

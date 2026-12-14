@@ -190,7 +190,7 @@ async function refreshAccessToken(
   }
 
   const refreshUrl =
-    `${DJANGO_API_URL.replace(/\/+$/, "")}/api/auth/token/refresh/`;
+    `${DJANGO_API_URL.replace(/\/+$/, "")}/api/auth/refresh/`;
 
   try {
     const response = await fetch(refreshUrl, {

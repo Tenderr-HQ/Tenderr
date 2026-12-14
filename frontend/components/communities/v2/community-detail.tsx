@@ -1,17 +1,16 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { BriefcaseBusiness, Camera, Globe, MessageCircle, Pin, ShieldCheck } from "lucide-react";
-import PostCardTools from "@/components/posts/PostCardTools";
-import { getCachedMe } from "@/lib/api/accounts";
+import PostHeader from "@/components/posts/PostHeader";
 import { deleteCommunityPost, joinCommunity, leaveCommunity } from "@/lib/api/communities";
 import { approveCommunityPost, canPublish, canReview, visiblePost, communityError, getCommunityPostsV2, getCommunityV2, isCommunityModerator, pinCommunityPost, rejectCommunityPost } from "@/lib/api/communities-v2";
 import type { CommunityDetailV2, CommunityKind, CommunityPostV2 } from "@/lib/api/communities-v2";
 import { CommunityIcon, findCommunities } from "./hub";
-import { button, ConfirmAction, CommunityAuthor, CommunityMedia, contentHref, ContentLink, Engagement, excerpt, Feedback, Loading, panel, primary, safeUrl, usePaged, useRequest } from "./shared";
+import { button, ConfirmAction, CommunityMedia, contentHref, ContentLink, Engagement, excerpt, Feedback, Loading, panel, primary, safeUrl, usePaged, useRequest } from "./shared";
 
 export function useCommunity(slug: string) {
   const load = useCallback(() => getCommunityV2(slug), [slug]);
@@ -45,7 +44,7 @@ function CommunityContent({ community, refresh }: { community: CommunityDetailV2
 function CommunityHeader({ community, refresh }: { community: CommunityDetailV2; refresh: () => void }) {
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [error, setError] = useState("");
+
   const [membership, setMembership] = useState<{ source: CommunityDetailV2; joined: boolean }>();
   const joined = membership?.source === community ? membership.joined : community.is_member;
   const loadStats = useCallback(async () => {
@@ -102,8 +101,8 @@ function CommunityHeader({ community, refresh }: { community: CommunityDetailV2;
           <button className={joined ? button : primary} disabled={busy} onClick={async () => {
             if (joined) { setConfirmLeave(true); return; }
             setBusy(true);
-            setError("");
-            try { await updateMembership(); } catch (error) { setError(communityError(error, "Community not found.")); } finally { setBusy(false); }
+
+            try { await updateMembership(); } catch (error) { toast.error(communityError(error, "Community not found.")); } finally { setBusy(false); }
           }}>{busy ? "Joining…" : joined ? "Leave" : "Join"}</button>
         </div>
       </div>
@@ -131,7 +130,6 @@ function CommunityHeader({ community, refresh }: { community: CommunityDetailV2;
           <Link className="hover:underline" href={"/user/" + encodeURIComponent(admin.username)}>{admin.display_name} @{admin.username}</Link>
         </li>)}</ul>
       </details>}
-      {error && <Feedback error={error} />}
       {confirmLeave && <ConfirmAction title="Leave community" description="Leaving a community doesn’t hide its posts. You can rejoin anytime." run={updateMembership} close={() => setConfirmLeave(false)} />}
     </div>
   </header>;
@@ -140,7 +138,6 @@ function CommunityHeader({ community, refresh }: { community: CommunityDetailV2;
 function CommunityFeed({ community, kind, refreshCommunity }: { community: CommunityDetailV2; kind: CommunityKind; refreshCommunity: () => void }) {
   const slug = community.slug;
   const load = useCallback(() => getCommunityPostsV2(slug, kind), [slug, kind]);
-  const viewer = useRequest(getCachedMe).data;
   const feed = usePaged(load, `communities/${slug}/posts/`);
   const [filterPending, setFilterPending] = useState(false);
   const [updates, setUpdates] = useState<Record<string, CommunityPostV2 | null>>({});
@@ -158,21 +155,20 @@ function CommunityFeed({ community, kind, refreshCommunity }: { community: Commu
     {feed.error && <Feedback error={feed.error} retry={feed.refresh} />}
     {!feed.error && !feed.data && <Loading />}
     {feed.data && !rows.length && <p className={`${panel} text-muted`}>{filterPending ? "No items pending review on this page." : `No ${kind}s to show yet.`}</p>}
-    {rows.map(post => <CommunityPostCard viewer={viewer?.username} key={post.id} post={post} community={community} update={updated => {
+    {rows.map(post => <CommunityPostCard key={post.id} post={post} community={community} update={updated => {
       setUpdates(previous => ({ ...previous, [post.id]: updated }));
       if (!updated) refreshCommunity();
     }} />)}
-    {feed.pageError && <Feedback error={feed.pageError} />}
     {feed.next && <button className={button} disabled={feed.busy} onClick={() => void feed.more()}>{feed.busy ? "Loading…" : "Load more"}</button>}
   </section>;
 }
 
 type PostAction = "Reject" | "Pin" | "Unpin";
 
-function CommunityPostCard({ post, community, update, viewer }: { viewer?: string; post: CommunityPostV2; community: CommunityDetailV2; update: (post: CommunityPostV2 | null) => void }) {
+function CommunityPostCard({ post, community, update }: { post: CommunityPostV2; community: CommunityDetailV2; update: (post: CommunityPostV2 | null) => void }) {
   const [action, setAction] = useState<PostAction>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+
   const approveLock = useRef(false);
   const canModerate = canReview(community, post);
   const canPin = canModerate && community.viewer_role === "admin";
@@ -181,43 +177,39 @@ function CommunityPostCard({ post, community, update, viewer }: { viewer?: strin
     if (approveLock.current) return;
     approveLock.current = true;
     setBusy(true);
-    setError("");
+
     try {
       const updated = await approveCommunityPost(post.id);
       if (updated.id !== post.id || updated.status !== "approved") throw new Error("Approval was not confirmed.");
       update(updated);
       toast.success("Post approved.");
-    } catch (error) { setError(communityError(error)); }
+    } catch (error) { toast.error(communityError(error)); }
     finally { approveLock.current = false; setBusy(false); }
   }
   return <article id={"post-" + post.id} className={`${panel} space-y-4`}>
     {post.kind === "article" && <h2 className="break-words text-xl font-bold"><ContentLink post={post} slug={community.slug}>{post.title}</ContentLink></h2>}
-    <header className="flex flex-wrap items-center gap-3">
-      <CommunityAuthor createdAt={post.created_at} author={post.author_info} anonymous={post.is_anonymous} />
+    <PostHeader
+      author={post.author_info}
+      postId={post.id}
+      postHref={contentHref(post, community.slug)}
+      community={community.name}
+      createdAt={post.created_at}
+      isAnonymous={post.is_anonymous}
+      communityActions={{
+        pinned: post.is_pinned,
+        pin: canPin ? () => setAction(post.is_pinned ? "Unpin" : "Pin") : undefined,
+      }}
+      canArchive={post.can_delete === true && !community.viewer_is_suspended}
+      archiveLabel="Delete"
+      onArchive={async () => {
+        await deleteCommunityPost(community.slug, post.id);
+        update(null);
+      }}
+    />
+    {(post.is_pinned || canModerate) && <div className="flex items-center gap-2">
       {post.is_pinned && <span className="flex items-center gap-1 text-xs text-muted"><Pin size={14} /> Pinned</span>}
       {canModerate && post.status && <span className={`rounded-full px-2 py-1 text-xs font-semibold capitalize ${post.status === "pending" ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : post.status === "rejected" ? "bg-red-500/10 text-red-500" : "bg-green-500/10 text-green-600 dark:text-green-400"}`}>{post.status}</span>}
-      <div className="ml-auto">
-        <PostCardTools
-          postId={post.id}
-          postHref={contentHref(post, community.slug)}
-          community={community.name}
-          createdAt={post.created_at}
-          isAnonymous={post.is_anonymous}
-          authorUsername={viewer && !post.is_anonymous && post.author_info.type === "public" &&
-            post.author_info.clickable && viewer !== post.author_info.username ? post.author_info.username ?? undefined : undefined}
-          communityActions={{
-            pinned: post.is_pinned,
-            pin: canPin ? () => setAction(post.is_pinned ? "Unpin" : "Pin") : undefined,
-          }}
-          canArchive={post.can_delete === true && !community.viewer_is_suspended}
-          archiveLabel="Delete"
-          onArchive={async () => {
-            await deleteCommunityPost(community.slug, post.id);
-            update(null);
-          }}
-        />
-      </div>
-    </header>
+    </div>}
     {post.kind === "article" && <CommunityMedia post={post} />}
     <p className="whitespace-pre-wrap break-words leading-7">{preview}</p>
     {post.kind === "post" && <CommunityMedia post={post} />}
@@ -226,7 +218,6 @@ function CommunityPostCard({ post, community, update, viewer }: { viewer?: strin
       <ContentLink post={post} slug={community.slug}>{preview.endsWith("…") ? "Read more" : "Open " + post.kind}</ContentLink>
     </footer>
     {canModerate && post.status === "pending" && <div className="flex gap-2"><button className={primary} disabled={busy} onClick={() => void approve()}>{busy ? "Approving…" : "Approve"}</button><button className={button} disabled={busy} onClick={() => setAction("Reject")}>Reject</button></div>}
-    {error && <Feedback error={error} />}
     {action && <ConfirmAction title={action} reason={action === "Reject"} close={() => setAction(undefined)} run={async reason => {
       const updated = action === "Reject" ? await rejectCommunityPost(post.id, reason) : await pinCommunityPost(community.slug, post.id);
       if (updated.id !== post.id || (action === "Reject" && updated.status !== "rejected") ||

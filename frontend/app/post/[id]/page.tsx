@@ -3,7 +3,7 @@
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/api/posts";
 import type { CommentDto, PostDto } from "@/lib/api/types";
 import AuthorChip from "@/components/identity/author-chip";
-import PostCardTools from "@/components/posts/PostCardTools";
+import PostHeader from "@/components/posts/PostHeader";
 
 const categoryLabels: Record<string, string> = {
   love: "Love",
@@ -38,14 +38,13 @@ export default function PostDetailsPage() {
   const [anonymous, setAnonymous] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [commentsFailed, setCommentsFailed] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [reactionLoading, setReactionLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [error, setError] = useState("");
   const [pageError, setPageError] = useState("");
-  const [showShareNotice, setShowShareNotice] = useState(false);
 
   const loadPost = useCallback(async () => {
     if (!postId) return;
@@ -57,7 +56,7 @@ export default function PostDetailsPage() {
       const result = await getPost(postId);
       setPost(result);
     } catch {
-      setPageError("We couldn't load this post. Please try again.");
+      reportFailure(setPageError, "We couldn't load this post. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -68,11 +67,13 @@ export default function PostDetailsPage() {
 
     try {
       setCommentsLoading(true);
+    setCommentsFailed(false);
 
       const result = await getComments(postId);
       setComments(result.results);
     } catch {
-      setError("We couldn't load the comments. Please refresh the page.");
+      setCommentsFailed(true);
+      toast.error("We couldn't load the comments. Please try again.");
     } finally {
       setCommentsLoading(false);
     }
@@ -82,7 +83,6 @@ export default function PostDetailsPage() {
     // These functions start async requests and update state after they resolve.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadPost();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadComments();
   }, [loadPost, loadComments]);
 
@@ -122,10 +122,10 @@ export default function PostDetailsPage() {
 
   const handleComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
+
 
     if (!commentText.trim()) {
-      setError("Please write something before commenting.");
+      toast.error("Please write something before commenting.");
       return;
     }
 
@@ -160,11 +160,10 @@ export default function PostDetailsPage() {
         });
       } else {
         await navigator.clipboard.writeText(url);
-        setShowShareNotice(true);
-        window.setTimeout(() => setShowShareNotice(false), 2500);
+        toast.success("Link copied.");
       }
-    } catch {
-      // Sharing was cancelled or unavailable.
+    } catch (cause) {
+      if (!(cause instanceof Error && cause.name === "AbortError")) toast.error("Could not share this post.");
     }
   };
 
@@ -179,9 +178,6 @@ export default function PostDetailsPage() {
   if (pageError || !post) {
     return (
       <div className="mx-auto max-w-3xl space-y-4 py-12 text-center">
-        <p className="text-sm text-red-400">
-          {pageError || "This post could not be found."}
-        </p>
 
         <button
           onClick={() => loadPost()}
@@ -215,32 +211,20 @@ export default function PostDetailsPage() {
 
       {/* Post */}
       <article className="rounded-2xl border border-theme bg-surface p-5 sm:p-7">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <AuthorChip author={post.author_info} />
-            <RelativeTimestamp value={post.created_at} separator />
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="hidden rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-400 sm:inline-flex">
-              {categoryLabels[post.category] || post.category}
-            </span>
-            <PostCardTools
-              postId={post.id}
-              authorUsername={post.author_info.type === "public" && !post.is_mine ? post.author_info.username ?? undefined : undefined}
-              isOwnPost={post.is_mine}
-              isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
-              category={categoryLabels[post.category] || post.category}
-              createdAt={post.created_at}
-              commentsEnabled={post.allow_comments}
-              canArchive={post.is_mine}
-              onArchive={post.is_mine ? async () => {
-                await deletePost(post.id);
-                router.replace("/home");
-              } : undefined}
-            />
-          </div>
-        </div>
+        <PostHeader
+          author={post.author_info}
+          postId={post.id}
+          isOwnPost={post.is_mine}
+          isAnonymous={post.is_anonymous || post.author_info.type === "anonymous"}
+          category={categoryLabels[post.category] || post.category}
+          createdAt={post.created_at}
+          commentsEnabled={post.allow_comments}
+          canArchive={post.is_mine}
+          onArchive={post.is_mine ? async () => {
+            await deletePost(post.id);
+            router.replace("/home");
+          } : undefined}
+        />
 
         <p className="mt-6 whitespace-pre-wrap text-sm leading-8 text-foreground sm:text-base">
           {post.content}
@@ -285,11 +269,6 @@ export default function PostDetailsPage() {
           </button>
         </div>
 
-        {showShareNotice && (
-          <p className="mt-3 text-xs text-green-400">
-            Link copied to clipboard.
-          </p>
-        )}
       </article>
 
       {/* Comments */}
@@ -336,11 +315,6 @@ export default function PostDetailsPage() {
               </div>
             </div>
 
-            {error && (
-              <p role="alert" className="mt-2 text-xs text-red-400">
-                {error}
-              </p>
-            )}
 
             <button
               type="submit"
@@ -356,14 +330,9 @@ export default function PostDetailsPage() {
           </div>
         )}
 
-        {error && !post.allow_comments && (
-          <p role="alert" className="mt-3 text-xs text-red-400">
-            {error}
-          </p>
-        )}
 
         <div className="mt-8 space-y-6">
-          {commentsLoading ? (
+          {commentsFailed ? <button onClick={loadComments} className="underline">Retry comments</button> : commentsLoading ? (
             <p className="py-6 text-center text-sm text-muted">
               Loading comments...
             </p>

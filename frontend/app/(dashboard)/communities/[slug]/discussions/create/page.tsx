@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast, reportFailure } from "@/lib/toast";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -53,7 +53,7 @@ function CreateCommunityDiscussionContent() {
       setCurrentUser(user);
     } catch (err) {
       console.error("Community discussion setup error:", err);
-      setError(err instanceof Error ? err.message : "Unable to load this community.");
+      reportFailure(setError, err instanceof Error ? err.message : "Unable to load this community.");
     } finally {
       setIsLoading(false);
     }
@@ -83,7 +83,7 @@ function CreateCommunityDiscussionContent() {
     const closeDate = new Date(closeAt);
     const diff = closeDate.getTime() - Date.now();
     if (diff < 15 * 60 * 1000 || diff > 90 * 24 * 60 * 60 * 1000) {
-      setError("Choose a close time between 15 minutes and 90 days from now.");
+      reportFailure(setError, "Choose a close time between 15 minutes and 90 days from now.");
       return;
     }
 
@@ -100,7 +100,7 @@ function CreateCommunityDiscussionContent() {
       router.push(`/communities/discussions/${discussion.id}`);
     } catch (err) {
       console.error("Create discussion error:", err);
-      setError(err instanceof Error ? err.message : "Unable to create this discussion.");
+      reportFailure(setError, err instanceof Error ? err.message : "Unable to create this discussion.");
     } finally {
       setIsSubmitting(false);
     }
@@ -113,7 +113,6 @@ function CreateCommunityDiscussionContent() {
   if (error && !community) {
     return (
       <main className="mx-auto max-w-3xl pb-12 text-foreground">
-        <p role="alert" className="rounded-2xl border border-theme bg-surface p-6 text-sm text-red-500">{error}</p>
         <button type="button" onClick={() => void load()} className="mt-4 text-sm font-semibold text-purple-500">Try again</button>
       </main>
     );
@@ -177,7 +176,6 @@ function CreateCommunityDiscussionContent() {
             </span>
           </label>
 
-          {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
           <button type="submit" disabled={isSubmitting || !title.trim() || !description.trim()} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50">
             {isSubmitting ? <OrnderSpinner size={18} label="Creating discussion" className="text-current" /> : <Send size={17} />}

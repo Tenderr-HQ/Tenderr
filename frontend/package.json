@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "email:dev": "email dev --dir emails --port 3001",
+    "test:toasts": "tsx --test tests/toast-errors.test.ts && node tests/toasts.mjs",
+    "test:stand-with": "node tests/stand-with.mjs",
     "test:timestamps": "tsx --test tests/relative-time.test.ts",
     "test:communities": "node tests/communities.mjs",
     "test:email": "tsx --test app/api/emails/send/route.test.ts"

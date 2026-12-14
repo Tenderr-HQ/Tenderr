@@ -1,11 +1,10 @@
 
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
   Check,
   ChevronDown,
   Info,
@@ -197,7 +196,6 @@ export default function CreatePostModal({
 
   const [currentUser, setCurrentUser] = useState<MeDto | null>(null);
 
-  const [error, setError] = useState("");
   const [isPublishing, setIsPublishing] = useState(false);
   const [showPostInfo, setShowPostInfo] = useState(false);
 
@@ -263,15 +261,15 @@ export default function CreatePostModal({
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
-    setError("");
+
 
     if (!content.trim()) {
-      setError("Please write something before publishing.");
+      toast.error("Please write something before publishing.");
       return;
     }
 
     if (!category) {
-      setError("Please select a category for your post.");
+      toast.error("Please select a category for your post.");
       return;
     }
 
@@ -607,17 +605,6 @@ export default function CreatePostModal({
           </div>
 
           {/* Error Message */}
-          {error && (
-            <div className="shrink-0 px-4 pb-3 sm:px-8">
-              <p
-                role="alert"
-                className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
-              >
-                <AlertCircle size={17} className="shrink-0" />
-                {error}
-              </p>
-            </div>
-          )}
 
           {/* Bottom Action Bar */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#6746A0]/40 bg-[#281942] px-4 py-3 sm:px-8 sm:py-4">

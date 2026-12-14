@@ -41,8 +41,8 @@ const AUTH_ENDPOINTS: Record<string, string> = {
   login: "login/",
   oauth: "oauth/",
   logout: "logout/",
-  refresh: "token/refresh/",
-  "token/refresh": "token/refresh/",
+  refresh: "refresh/",
+  "refresh/": "refresh/",
   "token/verify": "token/verify/",
   "email/verify": "email/verify/",
   "email/resend": "email/resend/",
@@ -301,7 +301,7 @@ async function handleAuthRequest(
 
   if (
     actionPath === "refresh" ||
-    actionPath === "token/refresh"
+    actionPath === "refresh"
   ) {
     if (!refreshCookie) {
       const response = jsonResponse(

@@ -1,5 +1,7 @@
 "use client";
 
+import { reportFailure } from "@/lib/toast";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -25,7 +27,7 @@ export default function MyPostsPage() {
         if (active) setPosts(myPosts);
       } catch (err) {
         console.error("Failed to fetch my posts:", err);
-        if (active) setError("Unable to load your posts. Please try again.");
+        if (active) reportFailure(setError, "Unable to load your posts. Please try again.");
       } finally {
         if (active) setIsLoading(false);
       }
@@ -66,9 +68,7 @@ export default function MyPostsPage() {
         </div>
       )}
       {!isLoading && error && (
-        <div role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-500">
-          {error}
-        </div>
+        <button type="button" className="my-4 font-semibold text-purple-500 underline" onClick={() => window.location.reload()}>Try again</button>
       )}
 
       {!isLoading && !error && (

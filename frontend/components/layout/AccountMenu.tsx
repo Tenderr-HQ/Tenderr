@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, CircleHelp, LogOut, Settings, UserRound } from "lucide-react";
@@ -20,7 +22,7 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
   const [user, setUser] = useState<User>();
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [error, setError] = useState("");
+
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -59,13 +61,14 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
   async function signOut() {
     if (loggingOut) return;
     setLoggingOut(true);
-    setError("");
+
     try {
       await logout();
       clearCachedMe();
+      try { sessionStorage.setItem("ornder:auth-feedback", "logout"); } catch { /* Storage disabled */ }
       window.location.replace("/login");
     } catch {
-      setError("Unable to log out. Please try again.");
+      toast.error("Unable to log out. Please try again.");
       setLoggingOut(false);
     }
   }
@@ -78,7 +81,7 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
         aria-label="Account menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => { setError(""); setOpen(value => !value); }}
+        onClick={() => { setOpen(value => !value); }}
         className={`ornder-sidebar-item flex min-h-11 items-center rounded-xl ${collapsed ? "mx-auto justify-center p-1" : "w-full min-w-0 gap-2.5 border border-theme p-2 text-left"} ${open ? "bg-surface-elevated" : ""}`}
       >
         <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-linear-to-br from-violet-500 to-purple-700 text-xs font-bold text-white">
@@ -117,7 +120,6 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
               </Link>
             ))}
           </div>
-          {error && <p role="alert" className="px-3 pb-2 text-xs text-red-500">{error}</p>}
           <button type="button" onClick={() => void signOut()} disabled={loggingOut} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-red-500 hover:bg-red-500/10 disabled:opacity-60">
             <LogOut size={16} aria-hidden />
             {loggingOut ? "Logging out…" : "Log out"}

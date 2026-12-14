@@ -663,3 +663,40 @@ html[data-auth-page="true"] .auth-fade-in {
 html[data-auth-page="true"] .loading-spinner {
   animation: Ornder-spin 0.7s linear infinite;
 }
+
+/* Sonner's built-in phone layout ends at 600px. Match the app's md breakpoint. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --normal-bg: var(--surface);
+  --normal-text: var(--foreground);
+  --normal-border: var(--border);
+  border-radius: 14px;
+  padding: 14px 42px 14px 16px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 16%);
+  font: inherit;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+[data-sonner-toast] [data-content] { min-width: 0; max-height: 20dvh; overflow: auto; }
+[data-sonner-toast] [data-icon] { color: var(--primary-hover); }
+[data-sonner-toast][data-type="success"] [data-icon] { color: #16a34a; }
+[data-sonner-toast][data-type="error"] [data-icon] { color: #ef4444; }
+[data-sonner-toast][data-type="warning"] [data-icon] { color: #d97706; }
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  left: auto; right: 8px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px;
+}
+@media (width < 48rem) {
+  body [data-sonner-toaster][data-x-position="center"][data-y-position="top"] {
+    --inset: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    top: calc(16px + env(safe-area-inset-top));
+    left: var(--inset); right: var(--inset); transform: none; width: auto;
+  }
+  body [data-sonner-toaster][data-x-position="center"][data-y-position="top"] [data-sonner-toast] {
+    left: 0; right: 0; width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] *, [data-sonner-toaster] *::before {
+    transition: none !important; animation: none !important;
+  }
+}
+:is(input, textarea, select)[aria-invalid="true"] { border-color: #ef4444; }

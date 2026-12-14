@@ -1,5 +1,7 @@
 "use client";
 
+import { toast, reportFailure } from "@/lib/toast";
+
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -36,7 +38,7 @@ export default function LettersPage({
   const [filter, setFilter] = useState<LetterFilter>("all");
   const [selectedLetter, setSelectedLetter] = useState<LetterDto | null>(null);
   const [phase, setPhase] = useState<LetterPhase>("closed");
-  const [readError, setReadError] = useState("");
+
 
   const loadLetters = useCallback(async (refresh = false) => {
     if (refresh) {
@@ -48,7 +50,7 @@ export default function LettersPage({
       const response = await getLetterInbox();
       setLetters(response.results ?? []);
     } catch {
-      setError("We couldn’t bring your letters in. Please try again.");
+      reportFailure(setError, "We couldn’t bring your letters in. Please try again.");
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -86,7 +88,10 @@ export default function LettersPage({
     if (!initialLetterId || isLoading || error || selectedLetter) return;
 
     const letter = letters.find((item) => item.id === initialLetterId);
-    if (!letter) return;
+    if (!letter) {
+      toast.info("This letter isn't on the current inbox page. You can still browse your other letters.");
+      return;
+    }
 
     const timer = window.setTimeout(() => void openLetter(letter), 0);
     return () => window.clearTimeout(timer);
@@ -104,7 +109,7 @@ export default function LettersPage({
 
   async function openLetter(letter: LetterDto) {
     setSelectedLetter(letter);
-    setReadError("");
+
 
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       || document.documentElement.dataset.reduceMotion === "true";
@@ -122,14 +127,14 @@ export default function LettersPage({
       setLetters((current) => current.map((item) =>
         item.id === letter.id ? { ...item, is_read: false } : item,
       ));
-      setReadError("The letter opened, but we couldn’t save its read status. Please try again.");
+      toast.error("The letter opened, but we couldn’t save its read status. Please try again.");
     }
   }
 
   function closeLetter() {
     setSelectedLetter(null);
     setPhase("closed");
-    setReadError("");
+
   }
 
   return (
@@ -220,20 +225,12 @@ export default function LettersPage({
         )}
 
         {!isLoading && error && (
-          <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center" role="alert">
-            <p className="font-medium text-foreground">We couldn’t load your letters</p>
-            <p className="mt-2 text-sm text-muted">{error}</p>
             <button type="button" onClick={() => void loadLetters(true)} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700">
               <RefreshCw className="h-4 w-4" /> Try again
             </button>
-          </div>
         )}
 
-        {!isLoading && !error && initialLetterId && !letters.some((letter) => letter.id === initialLetterId) && (
-          <div className="mb-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-muted" role="status">
-            This letter isn’t in the inbox page currently returned by the service. You can still browse the available letters below.
-          </div>
-        )}
+
 
         {!isLoading && !error && visibleLetters.length === 0 && (
           <div className="rounded-3xl border border-dashed border-theme bg-surface px-6 py-14 text-center">
@@ -363,7 +360,6 @@ export default function LettersPage({
                 </article>
               )}
 
-              {readError && <p role="status" className="mt-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-200">{readError}</p>}
 
               {phase === "open" && (
                 <button type="button" onClick={closeLetter} className="mt-6 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white transition hover:bg-purple-700">

@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -58,7 +60,11 @@ function CompanionList({ incoming, discover }: { incoming: boolean; discover: ()
       setCount(data.count);
       setHasMore(Boolean(data.next));
     } catch {
-      if (request === sequence.current) setError({ page: nextPage, message: incoming ? "Unable to load incoming requests." : "Unable to load your companions." });
+      if (request === sequence.current) {
+        const failure = { page: nextPage, message: incoming ? "Unable to load incoming requests." : "Unable to load your companions." };
+        setError(failure);
+        toast.error(failure.message);
+      }
     } finally {
       if (request === sequence.current) {
         blocked.current = false;
@@ -83,8 +89,7 @@ function CompanionList({ incoming, discover }: { incoming: boolean; discover: ()
       }} />}
     </div>)}
     {busy && <OrnderSpinner size={26} label={incoming ? "Loading requests" : "Loading companions"} className="text-purple-500" />}
-    {error && <div role="alert" className={panel}>
-      <p className="mb-3 text-sm">{error.message}</p>
+    {error && <div className={panel}>
       <button type="button" className={button} onClick={() => { if (!blocked.current) void load(error.page); }}>Try again</button>
     </div>}
     {!busy && !error && !items.length && <div className={`${panel} space-y-3 text-sm text-muted`}>
@@ -103,14 +108,13 @@ function SuggestedPeople() {
     let active = true;
     void getSuggestedUsers().then(data => {
       if (active) setUsers(data.users);
-    }).catch(() => { if (active) setError(true); });
+    }).catch(() => { if (active) { setError(true); toast.error("Unable to load suggested people."); } });
     return () => { active = false; };
   }, [attempt]);
 
   return <section className="space-y-3" aria-label="Suggested people">
     {!users && !error && <OrnderSpinner size={26} label="Loading suggested people" className="text-purple-500" />}
-    {error && <div role="alert" className={panel}>
-      <p className="mb-3 text-sm">Unable to load suggested people.</p>
+    {error && <div className={panel}>
       <button type="button" className={button} onClick={() => { setError(false); setAttempt(value => value + 1); }}>Try again</button>
     </div>}
     {users?.map(user => <div key={user.id} className={`${panel} space-y-3`}>

@@ -1,6 +1,8 @@
 
 "use client";
 
+import { reportFailure } from "@/lib/toast";
+
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -74,7 +76,7 @@ function CommunityDiscussionsContent() {
       setCurrentUser(user);
     } catch (err) {
       console.error("Discussions fetch error:", err);
-      setError(err instanceof Error ? err.message : "Unable to load discussions. Please try again.");
+      reportFailure(setError, err instanceof Error ? err.message : "Unable to load discussions. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -101,7 +103,7 @@ function CommunityDiscussionsContent() {
       setNextPage(data.next ?? null);
     } catch (err) {
       console.error("Load more discussions error:", err);
-      setError(err instanceof Error ? err.message : "Unable to load more discussions. Please try again.");
+      reportFailure(setError, err instanceof Error ? err.message : "Unable to load more discussions. Please try again.");
     } finally {
       setIsLoadingMore(false);
     }
@@ -183,7 +185,6 @@ function CommunityDiscussionsContent() {
       {/* Error */}
       {!isLoading && error && (
         <div className="mt-6 rounded-2xl border border-theme bg-surface p-8 text-center">
-          <p className="text-sm text-red-500">{error}</p>
 
           <button
             onClick={fetchDiscussions}

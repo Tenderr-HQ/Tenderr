@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "@/lib/toast";
+
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { BackToLogin, EmailFlowButton, EmailFlowCard, EmailFlowError, EmailFlowLink, emailInputClass } from "@/components/auth/EmailFlowCard";
+import { BackToLogin, EmailFlowButton, EmailFlowCard, EmailFlowLink, emailInputClass } from "@/components/auth/EmailFlowCard";
 import { clearCachedMe } from "@/lib/api/accounts";
 import { confirmPasswordReset } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
@@ -65,6 +67,9 @@ export default function ResetPasswordForm() {
 }
 
 function UnusableLink({ missing = false }: { missing?: boolean }) {
+  useEffect(() => {
+    toast.error(missing ? "Reset link missing." : "Invalid or expired password reset link.");
+  }, [missing]);
   return (
     <EmailFlowCard
       title={missing ? "Reset link missing" : "This reset link can't be used"}
@@ -88,17 +93,23 @@ function PasswordResetFlow({ token }: { token: string }) {
   const rules = passwordRules.map(({ label, test }) => ({ label, met: test(password.trim()) }));
   const strength = rules.filter(({ met }) => met).length;
 
+  function invalid(field: "password" | "confirmation", message: string) {
+    setError({ field, message });
+    toast.error(message);
+    requestAnimationFrame(() => document.getElementById(field)?.focus());
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || result !== "form") return;
 
     const confirmation = String(new FormData(event.currentTarget).get("confirmation"));
     if (strength < passwordRules.length) {
-      setError({ field: "password", message: "Your password must meet all five requirements." });
+      invalid("password", "Your password must meet all five requirements.");
       return;
     }
     if (password !== confirmation) {
-      setError({ field: "confirmation", message: "Your passwords do not match." });
+      invalid("confirmation", "Your passwords do not match.");
       return;
     }
 
@@ -108,19 +119,20 @@ function PasswordResetFlow({ token }: { token: string }) {
     try {
       await confirmPasswordReset({ token, new_password: password, new_password_confirm: confirmation });
       clearCachedMe();
+      toast.success("Password reset successfully.");
       setResult("success");
     } catch (error) {
-      const { status, fields, message } = toApiError(error);
-      if (status === 400 && (fields.token || message === "Invalid or expired token.")) {
+      const { status, fields, code } = toApiError(error);
+      if (status === 400 && (fields.token || code === "invalid_token")) {
         setResult("invalid");
       } else if (status === 400 && fields.new_password_confirm) {
-        setError({ field: "confirmation", message: "Your passwords do not match." });
+        invalid("confirmation", "Your passwords do not match.");
       } else if (status === 400) {
-        setError({ field: "password", message: "Ornder rejected this password. Check the requirements and try a different password." });
+        invalid("password", "Ornder rejected this password. Check the requirements and try a different password.");
       } else if (status === 429) {
-        setError({ message: "Too many requests. Please wait a few minutes and try again." });
+        toast.error("Too many requests. Please wait a few minutes and try again.");
       } else {
-        setError({ message: "We couldn't reset your password. Please try again." });
+        toast.error("We couldn't reset your password. Please try again.");
       }
     } finally {
       submitting.current = false;
@@ -146,7 +158,7 @@ function PasswordResetFlow({ token }: { token: string }) {
     <EmailFlowCard title="Choose a new password" description="Use a password you haven't used on another account.">
       <form onSubmit={handleSubmit} className="space-y-4" aria-busy={pending}>
         <PasswordInput id="password" label="New password" disabled={pending} invalid={error?.field === "password"}
-          describedBy={error?.field === "password" ? "password-rules reset-password-error" : "password-rules"} onChange={setPassword}>
+          describedBy="password-rules" onChange={setPassword}>
           <div id="password-rules" className="mt-3 space-y-2 text-xs text-[var(--muted)]">
             <p id="password-strength-label">Password strength · {strength} of {passwordRules.length} requirements met</p>
             <progress aria-labelledby="password-strength-label" value={strength} max={passwordRules.length} className="h-2 w-full overflow-hidden rounded-full accent-purple-600" />
@@ -161,8 +173,7 @@ function PasswordResetFlow({ token }: { token: string }) {
           </div>
         </PasswordInput>
         <PasswordInput id="confirmation" label="Confirm password" disabled={pending} invalid={error?.field === "confirmation"}
-          describedBy={error?.field === "confirmation" ? "reset-password-error" : undefined} />
-        {error && <div id="reset-password-error"><EmailFlowError>{error.message}</EmailFlowError></div>}
+           />
         <EmailFlowButton type="submit" pending={pending}>{pending ? "Updating password…" : "Reset password"}</EmailFlowButton>
       </form>
       <BackToLogin />

@@ -2,7 +2,7 @@
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { createContext, useContext, useRef, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -87,6 +87,16 @@ export function ManageOverview({ slug }: { slug: string }) {
 const Capacity = createContext<CommunityAnalytics | undefined>(undefined);
 
 type MemberAction = "Issue warning" | "Assign moderator" | "Remove moderator role" | "Assign admin" | "Suspend" | "Unsuspend" | "Remove member";
+const actionSuccess: Record<MemberAction, string> = {
+  "Issue warning": "Member warned.",
+  "Assign moderator": "Moderator assigned.",
+  "Remove moderator role": "Moderator role removed.",
+  "Assign admin": "Administrator assigned.",
+  Suspend: "Member suspended.",
+  Unsuspend: "Suspension lifted.",
+  "Remove member": "Member removed.",
+};
+
 
 function useCapacity() {
   const metrics = useContext(Capacity);
@@ -161,7 +171,7 @@ export function ManageMembers({ slug, moderators = false }: { slug: string; mode
           case "Unsuspend": await unsuspendCommunityMember(slug, id); break;
           case "Remove member": await removeCommunityMember(slug, id); break;
         }
-        toast.success(`Membership updated for @${action.member.user.username}.`);
+        toast.success(actionSuccess[action.title]);
         setSelected(undefined);
         analytics.refresh();
         setRevision(value => value + 1);
@@ -181,7 +191,6 @@ function MemberRoster({ slug, select, onAction }: RosterCallbacks & { slug: stri
       {page.error && <Feedback error={page.error} retry={page.refresh} />}
       {!page.error && !page.data && <Loading />}
       {page.data && <Roster rows={page.rows} select={select} onAction={onAction} />}
-      {page.pageError && <Feedback error={page.pageError} />}
       {page.next && <button className={button} disabled={page.busy} onClick={() => void page.more()}>{page.busy ? "Loading…" : "Load more members"}</button>}
     </>;
 }
@@ -275,7 +284,6 @@ function MemberDetails({ slug, member, close, onAction }: RosterCallbacksWithout
       <p className="whitespace-pre-wrap break-words">{warning.reason}</p>
       <p className="mt-1 text-sm text-muted">{warning.issued_by_name || warning.issued_by} · <time dateTime={warning.created_at}>{new Date(warning.created_at).toLocaleString()}</time></p>
     </li>)}</ul>
-    {warnings.pageError && <Feedback error={warnings.pageError} />}
     {warnings.next && <button className={button} disabled={warnings.busy} onClick={() => void warnings.more()}>{warnings.busy ? "Loading…" : "Load more warnings"}</button>}
   </dialog>;
 }

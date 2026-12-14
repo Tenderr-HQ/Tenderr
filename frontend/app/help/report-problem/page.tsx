@@ -1,6 +1,8 @@
 
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import { useState } from "react";
 import Link from "next/link";
 
@@ -20,21 +22,19 @@ export default function ReportProblemPage() {
   const [description, setDescription] = useState("");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState("");
+
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError("");
-    setSuccess(false);
+
 
     if (!issueType || !subject.trim() || !description.trim()) {
-      setError("Please complete all required fields.");
+      toast.error("Please complete all required fields.");
       return;
     }
 
     if (description.trim().length < 20) {
-      setError("Please provide at least 20 characters describing the issue.");
+      toast.error("Please provide at least 20 characters describing the issue.");
       return;
     }
 
@@ -51,13 +51,13 @@ export default function ReportProblemPage() {
         email: email.trim() || null,
       });
 
-      setSuccess(true);
+      toast.info("Report processed locally. It has not been sent to support.");
       setIssueType("");
       setSubject("");
       setDescription("");
       setEmail("");
     } catch {
-      setError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -89,29 +89,6 @@ export default function ReportProblemPage() {
         </div>
       </div>
 
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-green-500/20 bg-green-500/10 p-4"
-        >
-          <h2 className="text-sm font-semibold text-green-300">
-            Demo report submitted
-          </h2>
-          <p className="mt-1 text-sm text-green-300/80">
-            Your report was processed locally. It has not been sent to a
-            support team because the backend is not connected yet.
-          </p>
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300"
-        >
-          {error}
-        </div>
-      )}
 
       <form
         onSubmit={handleSubmit}

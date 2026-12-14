@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,7 +17,6 @@ import {
 import { GoogleLogin, useGoogleOneTapLogin } from "@react-oauth/google";
 
 import AuthModeToggle from "@/components/auth/AuthModeToggle";
-import GoogleAuthStatusModal from "@/components/auth/GoogleAuthStatusModal";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import {
   login,
@@ -71,7 +72,7 @@ export default function LoginPage() {
   const [googleAuthStage, setGoogleAuthStage] = useState<"idle" | "loading" | "success">("idle");
   const googleLoading = googleAuthStage !== "idle";
   const googleRedirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [error, setError] = useState("");
+
 
   const googleButtonContainerRef = useRef<HTMLDivElement>(null);
   const [googleButtonWidth, setGoogleButtonWidth] = useState(0);
@@ -101,7 +102,6 @@ export default function LoginPage() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    setError("");
     setLoading(true);
 
     try {
@@ -110,11 +110,12 @@ export default function LoginPage() {
         password,
       });
 
+      toast.success("Signed in successfully.");
       router.replace(user.is_email_verified === false ? "/verify-email" : "/home");
       router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);
-      setError(apiError.message);
+      toast.error([400, 401, 403].includes(apiError.status) ? "Invalid email or password." : apiError.message);
     } finally {
       setLoading(false);
     }
@@ -125,13 +126,12 @@ export default function LoginPage() {
     if (googleLoading) return;
 
     if (!credential) {
-      setError(
+      toast.error(
         "Google authentication did not return a valid credential."
       );
       return;
     }
 
-    setError("");
     setGoogleAuthStage("loading");
 
     try {
@@ -141,6 +141,7 @@ export default function LoginPage() {
       });
 
       setGoogleAuthStage("success");
+      toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
         router.replace("/home");
         router.refresh();
@@ -148,7 +149,7 @@ export default function LoginPage() {
     } catch (err: unknown) {
       const apiError = toApiError(err);
       setGoogleAuthStage("idle");
-      setError(apiError.message);
+      toast.error(apiError.message);
     }
   }
 
@@ -294,14 +295,6 @@ export default function LoginPage() {
                 </div>
 
                 {/* ERROR */}
-                {error && (
-                  <div
-                    role="alert"
-                    className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400"
-                  >
-                    {error}
-                  </div>
-                )}
 
                 {/* GOOGLE SIGN IN */}
                 <div className="mb-4">
@@ -324,7 +317,7 @@ export default function LoginPage() {
                           }
                           onError={() => {
                             setGoogleAuthStage("idle");
-                            setError(
+                            toast.error(
                               "Google sign-in failed. Please try again."
                             );
                           }}
@@ -502,7 +495,6 @@ export default function LoginPage() {
           </div>
         </section>
       </div>
-      <GoogleAuthStatusModal stage={googleAuthStage} />
     </main>
   );
 }

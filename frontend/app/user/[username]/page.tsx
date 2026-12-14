@@ -1,7 +1,8 @@
 
 "use client";
 
-import { toast } from "sonner";
+import { reportFailure } from "@/lib/toast";
+
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -11,13 +12,11 @@ import {
   Lock,
   MessageCircle,
   ArrowLeft,
-  Heart,
 } from "lucide-react";
 
 import CompanionControls from "@/components/companions/companion-controls";
-import { getCachedMe, getPublicProfile, toggleStandWith } from "@/lib/api/accounts";
+import { getCachedMe, getPublicProfile } from "@/lib/api/accounts";
 import { getUserPosts } from "@/lib/api/posts";
-import { ApiError } from "@/lib/api/errors";
 
 import PostCard from "@/components/posts/PostCard";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
@@ -119,8 +118,6 @@ export default function PublicProfilePage() {
   const [user, setUser] = useState<PublicUserDto | null>(null);
 
   const [posts, setPosts] = useState<PostDto[]>([]);
-  const [standBusy, setStandBusy] = useState(false);
-  const [standNotice, setStandNotice] = useState("");
 
 
   const [activeTab, setActiveTab] =
@@ -143,7 +140,7 @@ export default function PublicProfilePage() {
 
     async function fetchProfile() {
       if (!username) {
-        setError("Invalid username.");
+        reportFailure(setError, "Invalid username.");
         setLoading(false);
         setPostsLoading(false);
         return;
@@ -205,7 +202,7 @@ export default function PublicProfilePage() {
         );
 
         if (active) {
-          setError(
+          reportFailure(setError,
             "We couldn't load this profile. Please try again."
           );
         }
@@ -223,33 +220,6 @@ export default function PublicProfilePage() {
       active = false;
     };
   }, [username, router]);
-
-  async function handleToggleStandWith() {
-    if (!viewerId || !user || standBusy) return;
-
-    const wasStandingWith = user.standing_with ?? false;
-    const nextStandingWith = !wasStandingWith;
-    setUser((current) => current ? { ...current, standing_with: nextStandingWith } : current);
-    setStandNotice("");
-    setStandBusy(true);
-
-    try {
-      const result = await toggleStandWith(user.username);
-      toast.success(result.standing_with ? `You now stand with @${user.username}.` : `You no longer stand with @${user.username}.`);
-      setUser((current) => current ? { ...current, standing_with: result.standing_with } : current);
-    } catch (error) {
-      setUser((current) => current ? { ...current, standing_with: wasStandingWith } : current);
-      setStandNotice(
-        error instanceof ApiError && error.status === 404
-          ? "User not found."
-          : error instanceof ApiError && error.status === 403
-            ? "This action isn't available."
-            : "Unable to update Stand with. Please try again."
-      );
-    } finally {
-      setStandBusy(false);
-    }
-  }
 
   // =====================================================
   // PROFILE DISPLAY DATA
@@ -285,9 +255,7 @@ export default function PublicProfilePage() {
   if (error || !user) {
     return (
       <div className="mx-auto max-w-4xl py-16 text-center">
-        <p className="text-sm text-red-400">
-          {error || "This profile could not be found."}
-        </p>
+        <button className="mr-4 underline" onClick={() => window.location.reload()}>Try again</button>
 
         <Link
           href="/explore"
@@ -324,26 +292,7 @@ export default function PublicProfilePage() {
         bio={user.bio}
         verified={user.is_verified_admin}
         actions={viewerId && viewerId !== user.id && !user.has_blocked_me && !user.blocked_by_me ? (
-          <>
-            <div className="flex flex-wrap items-start gap-2 sm:justify-end">
-              <CompanionControls key={user.id} username={user.username} relationship={user.companion_status} />
-              {!user.is_private && (
-                <button
-                  type="button"
-                  onClick={() => void handleToggleStandWith()}
-                  disabled={standBusy}
-                  aria-pressed={user.standing_with ?? false}
-                  aria-label="Stand with this person"
-                  title={user.standing_with ? "Stop standing with this person (private)" : "Stand with this person (private)"}
-                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-theme px-2.5 text-sm font-medium text-muted transition hover:border-purple-500/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500 disabled:opacity-60"
-                >
-                  <Heart size={16} className={user.standing_with ? "text-purple-500" : undefined} fill={user.standing_with ? "currentColor" : "none"} aria-hidden="true" />
-                  {!user.standing_with && <span>Stand with</span>}
-                </button>
-              )}
-            </div>
-            {standNotice && <p role="alert" className="mt-2 text-xs text-muted sm:text-right">{standNotice}</p>}
-          </>
+          <CompanionControls key={user.id} username={user.username} relationship={user.companion_status} />
         ) : undefined}
         details={user.is_private ? (
           <span className="inline-flex items-center gap-1.5">

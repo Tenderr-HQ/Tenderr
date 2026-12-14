@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { getCachedMe } from "@/lib/api/accounts";
 import { getCommunities, joinCommunity, membershipRevision } from "@/lib/api/communities";
 import { communityError, getCommunityHub, getNextCommunityPage } from "@/lib/api/communities-v2";
 import type { CommunityV2, HubResponse } from "@/lib/api/communities-v2";
-import { button, CommunityAuthor, ContentLink, Engagement, excerpt, Feedback, Loading, panel, primary, safeUrl, useRequest } from "./shared";
+import { button, CommunityPostHeader, ContentLink, Engagement, excerpt, Feedback, Loading, panel, primary, safeUrl, useRequest } from "./shared";
 
 export function CommunityIcon({ community, className = "size-8" }: { community: CommunityV2; className?: string }) {
   const url = safeUrl(community.icon_url);
@@ -117,7 +117,7 @@ export default function CommunitiesHub({ directory }: { directory: React.ReactNo
 function HubSections({ hub, loadedAt }: { hub: HubResponse; loadedAt: number }) {
   const [joined, setJoined] = useState<string[]>([]);
   const [joining, setJoining] = useState<string[]>([]);
-  const [joinError, setJoinError] = useState("");
+
   const locks = useRef(new Set<string>());
   const [badges, setBadges] = useState<Map<string, CommunityV2>>(new Map());
 
@@ -137,13 +137,13 @@ function HubSections({ hub, loadedAt }: { hub: HubResponse; loadedAt: number }) 
     if (locks.current.has(slug)) return;
     locks.current.add(slug);
     setJoining(previous => [...previous, slug]);
-    setJoinError("");
+
     try {
       const response = await joinCommunity(slug);
       if (response.joined !== true) throw new Error("Membership was not confirmed.");
       setJoined(previous => [...previous, slug]);
       toast.success("Community joined.");
-    } catch (error) { setJoinError(communityError(error, "Community not found.")); }
+    } catch (error) { toast.error(communityError(error, "Community not found.")); }
     finally {
       locks.current.delete(slug);
       setJoining(previous => previous.filter(item => item !== slug));
@@ -165,7 +165,7 @@ function HubSections({ hub, loadedAt }: { hub: HubResponse; loadedAt: number }) 
           const KindIcon = post.kind === "article" ? FileText : PenLine;
           return <article className={`${panel} relative flex w-72 max-w-full shrink-0 snap-start flex-col gap-3`} key={post.id}>
             <div className="flex items-center gap-2 text-sm">{community && <><CommunityIcon community={community} />{community.name}</>}</div>
-            <CommunityAuthor createdAt={post.created_at} author={post.author_info} anonymous={post.is_anonymous} />
+            <CommunityPostHeader post={post} slug={community?.slug} />
             <ContentLink stretch post={post} slug={community?.slug}><span className="flex items-center gap-2 text-xs font-semibold capitalize text-purple-500"><KindIcon size={14} />{post.kind}</span><p className="mt-1 break-words">{(post.kind === "article" ? excerpt(post.content, 100) : post.content.slice(0, 100)) || "Read more"}</p></ContentLink>
             <Engagement post={post} />
           </article>;
@@ -175,7 +175,6 @@ function HubSections({ hub, loadedAt }: { hub: HubResponse; loadedAt: number }) 
     </section>
     <section aria-labelledby="suggested-heading">
       <h2 id="suggested-heading" className="mb-3 text-lg font-bold">Suggested communities</h2>
-      {joinError && <Feedback error={joinError} />}
       <div className="flex snap-x gap-3 overflow-x-auto pb-3">
         {suggested.map(community => <CommunityCard key={community.id}
           community={{ ...community, is_member: joining.includes(community.slug) }}
@@ -191,7 +190,7 @@ function HubSections({ hub, loadedAt }: { hub: HubResponse; loadedAt: number }) 
           return <article className={`${panel} relative space-y-3`} key={post.id}>
             {community && <span className="flex items-center gap-2 text-sm"><CommunityIcon community={community} />{community.name}</span>}
             <ContentLink stretch post={post} slug={community?.slug}><h3 className="text-xl font-bold">{post.title}</h3></ContentLink>
-            <CommunityAuthor createdAt={post.created_at} author={post.author_info} anonymous={post.is_anonymous} />
+            <CommunityPostHeader post={post} slug={community?.slug} />
             <p className="text-sm text-muted">{excerpt(post.content, 160)}</p>
             <Engagement post={post} />
           </article>;

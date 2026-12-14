@@ -1,8 +1,10 @@
 "use client";
 
+import { toast } from "@/lib/toast";
+
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BackToLogin, EmailFlowButton, EmailFlowCard, EmailFlowError, EmailFlowLink } from "@/components/auth/EmailFlowCard";
+import { BackToLogin, EmailFlowButton, EmailFlowCard, EmailFlowLink } from "@/components/auth/EmailFlowCard";
 import { clearCachedMe, getCachedMe } from "@/lib/api/accounts";
 import { resendVerificationEmail, verifyEmail, verifyToken } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
@@ -46,14 +48,18 @@ function VerificationFlow({ token }: { token: string }) {
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
-  const [resendError, setResendError] = useState("");
+
 
   useEffect(() => {
     let active = true;
     // Reuse the request across effect replays so a single-use link is submitted once.
     request.current ??= checkVerification(token);
     void request.current.then((outcome) => {
-      if (active) setResult(outcome);
+      if (!active) return;
+      setResult(outcome);
+      if (outcome.verification === "verified") toast.success("Email verified successfully.");
+      if (outcome.verification === "invalid") toast.error("Invalid or expired verification link.");
+      if (outcome.verification === "unavailable") toast.error("Unable to verify your email. Please try again.");
     });
     return () => { active = false; };
   }, [token, attempt]);
@@ -62,21 +68,23 @@ function VerificationFlow({ token }: { token: string }) {
     if (resendInFlight.current || resent) return;
     resendInFlight.current = true;
     setResending(true);
-    setResendError("");
+
     try {
       const outcome = await resendVerificationEmail();
       if (outcome === "already-verified") {
         clearCachedMe();
         await getCachedMe().catch(() => null);
+        toast.info("Your email is already verified.");
         setResult({ verification: "verified", signedIn: true, accountVerified: true });
       } else {
+        toast.success("Verification email sent. Check your inbox.");
         setResent(true);
       }
     } catch (error) {
       const { status } = toApiError(error);
-      if (status === 429) setResendError("Too many requests. Please wait a few minutes and try again.");
-      else if (status === 401 || status === 403) setResendError("Your session has expired. Sign in again to request a new link.");
-      else setResendError("We couldn't send a new link. Please try again.");
+      if (status === 429) toast.error("Too many requests. Please wait a few minutes and try again.");
+      else if (status === 401 || status === 403) toast.error("Your session has expired. Sign in again to request a new link.");
+      else toast.error("We couldn't send a new link. Please try again.");
     } finally {
       resendInFlight.current = false;
       setResending(false);
@@ -108,8 +116,6 @@ function VerificationFlow({ token }: { token: string }) {
               {resending ? "Sending link…" : "Resend verification email"}
             </EmailFlowButton>
           )}
-          {resent && <p role="status" className="text-sm text-foreground">A new verification link was sent. Check your inbox.</p>}
-          {resendError && <EmailFlowError>{resendError}</EmailFlowError>}
           <BackToLogin />
         </div>
       )}

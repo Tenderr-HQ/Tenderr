@@ -24,12 +24,12 @@ export default function AuthorChip({
   // Anonymous identity
   if (author.type === "anonymous") {
     return (
-      <div className={`inline-flex items-center gap-2 ${className}`}>
+      <div className={`inline-flex min-w-0 flex-nowrap items-center gap-2 ${className}`}>
         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
           <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full object-cover" />
         </div>
 
-        <span className="text-sm font-medium text-muted">
+        <span className="truncate text-sm font-medium text-muted">
           Anonymous
         </span>
       </div>
@@ -39,12 +39,12 @@ export default function AuthorChip({
   // System identity
   if (author.type === "system") {
     return (
-      <div className={`inline-flex items-center gap-2 ${className}`}>
+      <div className={`inline-flex min-w-0 flex-nowrap items-center gap-2 ${className}`}>
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-purple-500">
           <ShieldCheck size={18} />
         </div>
 
-        <span className="text-sm font-semibold text-foreground">
+        <span className="truncate text-sm font-semibold text-foreground">
           {author.display || "Ornder"}
         </span>
       </div>
@@ -87,7 +87,7 @@ export default function AuthorChip({
     return (
       <Link
         href={`/user/${encodeURIComponent(author.username)}`}
-        className={`inline-flex min-w-0 items-center gap-2 transition hover:opacity-80 ${className}`}
+        className={`inline-flex min-w-0 flex-nowrap items-center gap-2 transition hover:opacity-80 ${className}`}
       >
         {identity}
       </Link>
@@ -96,7 +96,7 @@ export default function AuthorChip({
 
   // Private or non-clickable identity
   return (
-    <div className={`inline-flex min-w-0 items-center gap-2 ${className}`}>
+    <div className={`inline-flex min-w-0 flex-nowrap items-center gap-2 ${className}`}>
       {identity}
     </div>
   );

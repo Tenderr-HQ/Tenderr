@@ -26,7 +26,7 @@ export default function Input({
         </label>
       )}
 
-      <input
+      <input aria-invalid={error ? true : undefined}
         id={inputId}
         className={`w-full rounded-xl border border-[#352744] bg-[#15101e] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#82758f] focus:border-purple-500 focus:ring-2 focus:ring-purple-500/10 disabled:cursor-not-allowed disabled:opacity-50 ${
           error ? "border-red-500 focus:border-red-500" : ""
@@ -34,7 +34,6 @@ export default function Input({
         {...props}
       />
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
     </div>
   );
 }

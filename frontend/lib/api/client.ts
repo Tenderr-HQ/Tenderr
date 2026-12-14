@@ -25,6 +25,7 @@ apiClient.interceptors.response.use(
       typeof window !== "undefined" &&
       window.location.pathname !== "/login"
     ) {
+      try { sessionStorage.setItem("ornder:auth-feedback", "expired"); } catch { /* Storage disabled */ }
       window.location.replace("/login");
     }
 

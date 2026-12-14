@@ -65,11 +65,3 @@ export function BackToLogin() {
     </Link>
   );
 }
-
-export function EmailFlowError({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-3 text-sm text-foreground">
-      {children}
-    </p>
-  );
-}
