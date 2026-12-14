@@ -1,6 +1,8 @@
 
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -20,14 +22,13 @@ import {
   getDiscussions,
 } from "@/lib/api/communities";
 import { getCachedMe } from "@/lib/api/accounts";
-import { apiClient } from "@/lib/api/client";
+import { getNextCommunityPage } from "@/lib/api/communities-v2";
 import DiscussionCountdown from "@/components/communities/discussion-countdown";
 
 import type {
   CommunityDetailDto,
   DiscussionDto,
   MeDto,
-  Paginated,
 } from "@/lib/api/types";
 
 type DiscussionFilter = "open" | "closed";
@@ -84,7 +85,7 @@ function CommunityDiscussionsContent() {
   }, [slug, fetchDiscussions]);
 
   const isAdmin = useMemo(
-    () => Boolean(currentUser && (currentUser.is_staff || community?.admins.some((admin) => admin.id === currentUser.id))),
+    () => Boolean(currentUser && (community?.viewer_role === "admin" || community?.admins.some((admin) => admin.id === currentUser.id))),
     [community, currentUser],
   );
 
@@ -92,7 +93,7 @@ function CommunityDiscussionsContent() {
     if (!nextPage || isLoadingMore) return;
     try {
       setIsLoadingMore(true);
-      const { data } = await apiClient.get<Paginated<DiscussionDto>>(nextPage);
+      const data = await getNextCommunityPage<DiscussionDto>(nextPage, "communities/" + slug + "/discussions/");
       setDiscussions((current) => {
         const known = new Set(current.map((item) => item.id));
         return [...current, ...data.results.filter((item) => !known.has(item.id))];
@@ -245,18 +246,7 @@ function CommunityDiscussionsContent() {
                         {discussion.admin_info.display}
                       </span>
 
-                      <span>•</span>
-
-                      <span>
-                        {new Date(discussion.created_at).toLocaleDateString(
-                          "en-US",
-                          {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          },
-                        )}
-                      </span>
+                      <RelativeTimestamp value={discussion.created_at} separator />
                     </div>
                   </div>
 

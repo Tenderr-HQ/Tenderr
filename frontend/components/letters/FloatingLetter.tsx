@@ -1,5 +1,7 @@
 "use client";
 
+import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Heart, Mail, VenetianMask, X } from "lucide-react";
 
@@ -8,16 +10,6 @@ import { getLetterInbox, markLetterRead } from "@/lib/api/posts";
 import type { LetterDto } from "@/lib/api/types";
 
 type OpeningPhase = "closed" | "opening" | "open";
-
-function receivedDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Just for you";
-
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
 
 export default function FloatingLetter() {
   const [letter, setLetter] = useState<LetterDto | null>(null);
@@ -162,7 +154,7 @@ export default function FloatingLetter() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-500/10 text-purple-500"><VenetianMask className="h-4 w-4" /></span>
                     Anonymous
                   </span>
-                  <time dateTime={letter.created_at} className="text-xs opacity-65">{receivedDate(letter.created_at)}</time>
+                  <RelativeTimestamp value={letter.created_at} className="text-xs opacity-65" />
                 </div>
                 <p className="mt-5 whitespace-pre-wrap break-words font-serif text-lg leading-8">{letter.content}</p>
                 {letter.post_preview?.snippet && (

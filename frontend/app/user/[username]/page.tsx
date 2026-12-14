@@ -36,66 +36,6 @@ import type {
 const profileSections = ["Posts", "About"] as const;
 
 // =====================================================
-// DATE HELPERS
-// =====================================================
-
-function formatDate(date: string): string {
-  const value = new Date(date);
-
-  if (Number.isNaN(value.getTime())) {
-    return "";
-  }
-
-  return value.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function formatRelativeTime(date: string): string {
-  const value = new Date(date);
-
-  if (Number.isNaN(value.getTime())) {
-    return "";
-  }
-
-  const seconds = Math.floor(
-    (Date.now() - value.getTime()) / 1000
-  );
-
-  if (seconds < 60) {
-    return "Just now";
-  }
-
-  const minutes = Math.floor(seconds / 60);
-
-  if (minutes < 60) {
-    return `${minutes}m ago`;
-  }
-
-  const hours = Math.floor(minutes / 60);
-
-  if (hours < 24) {
-    return `${hours}h ago`;
-  }
-
-  const days = Math.floor(hours / 24);
-
-  if (days < 7) {
-    return `${days}d ago`;
-  }
-
-  const weeks = Math.floor(days / 7);
-
-  if (weeks < 5) {
-    return `${weeks}w ago`;
-  }
-
-  return formatDate(date);
-}
-
-// =====================================================
 // CATEGORY HELPER
 // =====================================================
 
@@ -144,7 +84,6 @@ function mapPostToCard(post: PostDto): PostCardData {
 
     content: post.content,
 
-    time: formatRelativeTime(post.created_at),
     createdAt: post.created_at,
     isMine: post.is_mine,
 

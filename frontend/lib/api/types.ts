@@ -344,13 +344,6 @@ export interface CommunityPostDto {
   updated_at: string;
 }
 
-export interface CreateCommunityPostPayload {
-  title: string;
-  content: string;
-  media?: File | null;
-  is_anonymous: boolean;
-}
-
 export interface DiscussionDto {
   id: string;
   community: string;
