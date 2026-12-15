@@ -21,6 +21,12 @@ export async function getNotifications(params: {
   const { data } = await apiClient.get<Paginated<NotificationDto>>(
     'notifications/', { params, signal },
   );
+  if (!Array.isArray(data?.results) || !Number.isSafeInteger(data.count) || data.count < 0 ||
+      (data.count > 0 && !data.results.length && (params.page ?? 1) === 1) ||
+      data.results.some(row => !Number.isSafeInteger(row?.id) || typeof row.is_read !== "boolean" ||
+        typeof row.masked_title !== "string" || typeof row.link !== "string" || typeof row.body !== "string")) {
+    throw new Error("Invalid notification page");
+  }
   return data;
 }
 

@@ -30,13 +30,11 @@ const server = spawn(process.execPath,["node_modules/next/dist/bin/next","start"
 const context = await browser.newContext({viewport:{width:1280,height:850}});
 context.setDefaultTimeout(10000);
 const errors=[];
+let listStatus=200;
 let denyCount=false, fail=false, counts=0, lists=0, limited=false;
 const prefs={email_comments:false,email_letters:false,email_digest:false,push_comments:false,push_letters:false};
 await context.addInitScript(()=>{
   sessionStorage.setItem("ornder-initial-splash-completed","true");
-  // Shorten only the visible inbox poll interval.
-  const timer=window.setTimeout;
-  window.setTimeout=(fn,ms,...args)=>timer(fn,ms===180000 ? 1800 : ms,...args);
 });
 await context.route("**/*",async route=>{
   const req=route.request(),url=new URL(req.url());
@@ -57,6 +55,8 @@ await context.route("**/*",async route=>{
   }
   if(path==="notifications"){
     lists++;
+    if(listStatus===0)return route.abort("internetdisconnected");
+    if(listStatus!==200)return reply({},listStatus);
     const page=Number(url.searchParams.get("page"));
     return reply({results:page===1?rows.slice(0,3):rows.slice(2),next:page===1 && rows.length>3?"page2":null,count:rows.length});
   }
@@ -80,6 +80,7 @@ await context.route("**/*",async route=>{
 const open = async width=>{
   const p=await context.newPage();
   p.on("pageerror",e=>errors.push(e.message));
+  if(width===375)await p.clock.install();
   await p.setViewportSize({width,height:850});
   await p.goto(origin+"/notifications");
   return p;
@@ -100,6 +101,17 @@ try {
   assert.equal(lists,1);
   assert.equal(await page.locator('[aria-label="Notifications, 5 unread"]').count(),2);
   assert.doesNotMatch(await page.locator("body").innerText(),/forest|Someone a Someone/i);
+  const preview=page.getByRole("region",{name:"Recent notifications"});
+  const refreshed=page.waitForResponse(r=>r.url().includes("/api/proxy/notifications?"));
+  await page.getByRole("button",{name:"Preview notifications"}).click();
+  await cards(preview).nth(2).waitFor();
+  await refreshed;
+  assert.equal(counts,1);
+  assert.equal(lists,2);
+  assert(rows.every(row=>!row.is_read));
+  await page.keyboard.press("Escape");
+  await preview.waitFor({state:"hidden"});
+  console.log("PASS preview refresh shares badge and does not mark items read");
   await cards(page).first().click();
   await page.getByText("Letter fixture").waitFor();
   await page.getByRole("button",{name:"Close letter"}).last().click();
@@ -113,6 +125,12 @@ try {
   const mobile=await open(375);
   await summary(mobile,4);
   await mobile.evaluate(()=>document.documentElement.classList.add("dark"));
+  await mobile.getByRole("button",{name:"Notifications, 4 unread"}).click();
+  const dropdown=mobile.getByRole("region",{name:"Recent notifications"});
+  await cards(dropdown).first().waitFor();
+  assert.equal(await dropdown.evaluate(node=>node.scrollWidth<=node.clientWidth),true);
+  await mobile.keyboard.press("Escape");
+  await dropdown.waitFor({state:"hidden"});
   assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   fail=true;
   await remove(page).click();
@@ -129,6 +147,8 @@ try {
   await summary(page,0);
   console.log("PASS mobile, failed delete and mark-all rollback, cross-tab deletion and read-all");
   rows.unshift(row(20,"system","New login to your account","/settings/security/"));
+  await delay(300);
+  await mobile.clock.fastForward(60000);
   await mobile.getByText("New login to your account").waitFor();
   await summary(mobile,1);
   await page.evaluate(()=>window.dispatchEvent(new Event("ornder:session-change")));
@@ -141,18 +161,26 @@ try {
   });
   await delay(300);
   const paused=counts;
-  await delay(2100);
+  await mobile.clock.fastForward(61000);
+  await delay(250);
   assert.equal(counts,paused);
   rows.unshift(row(21,"moderation","Content reviewed"),row(22,"discussion","New discussion message"));
   await mobile.evaluate(()=>{delete document.hidden; window.dispatchEvent(new Event("focus"));});
   await summary(mobile,3);
   await mobile.getByText("Content reviewed").waitFor();
   assert.equal(await mobile.locator('[aria-label="Notifications, 3 unread"]:visible').count(),1);
+  await delay(300);
   denyCount=true;
+  const previousCount=counts;
+  await mobile.clock.fastForward(57000);
+  await delay(100);
+  assert.equal(counts,previousCount);
+  await mobile.clock.fastForward(3000);
   const retry=mobile.getByRole("button",{name:"Retry",exact:true});
   await retry.waitFor();
   const denied=counts;
-  await delay(2100);
+  await mobile.clock.fastForward(61000);
+  await delay(250);
   assert.equal(counts,denied);
   denyCount=false;
   await retry.click();
@@ -161,18 +189,22 @@ try {
   console.log("PASS badge denial pauses automatic retry and allows manual recovery");
   limited=true;
   const throttled=mobile.waitForResponse(r=>r.status()===429);
-  await focus(mobile);
+  await delay(250);
+  await mobile.clock.fastForward(60000);
   await throttled;
   await delay(350);
   const before=counts;
   await focus(mobile);
-  await delay(2000);
+  await mobile.clock.fastForward(27000);
+  await delay(100);
   assert.equal(counts,before);
   limited=false;
-  await mobile.addInitScript(()=>{
-    const real=Date.now;
-    Date.now=()=>real()+31000;
-  });
+  const recovered=mobile.waitForResponse(r=>r.url().endsWith("notifications/unread-count") && r.status()===200);
+  await mobile.clock.fastForward(3100);
+  await recovered;
+  assert.equal(counts,before+1);
+  // Discard the simulated future deadline before returning to wall time.
+  await mobile.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith("ornder:retry:")).forEach(key=>localStorage.removeItem(key)));
   console.log("PASS visible polling, hidden pause, focus and Retry-After");
   await mobile.goto(origin+"/settings/notifications");
   const comments=mobile.getByRole("switch",{name:"Comments"});
@@ -186,6 +218,22 @@ try {
   await mobile.getByText("Load more",{exact:true}).click();
   await cards(mobile).filter({hasText:"New comment on your post"}).click();
   await mobile.waitForURL(origin+destination);
+  await mobile.close();
+  listStatus=401;
+  const failed=await open(375);
+  const retryList=failed.getByRole("button",{name:"Retry",exact:true});
+  for(const [status,message] of [[401,"Sign in to load notifications."],[403,"Access denied while loading notifications."],[0,"Network unavailable."],[503,"Could not load notifications."]]){
+    listStatus=status;
+    if(status!==401)await retryList.click();
+    await failed.getByText(message,{exact:false}).first().waitFor();
+    assert.equal(await failed.getByText("Nothing to see here yet").count(),0);
+  }
+  listStatus=200;
+  rows=[];
+  await retryList.click();
+  await failed.getByText("Nothing to see here yet").waitFor();
+  await summary(failed,0);
+  console.log("PASS failed list requests remain distinct from successful empty pages");
   assert.deepEqual(errors,[]);
   console.log("PASS native preferences, unavailable push and post destination");
 } finally {

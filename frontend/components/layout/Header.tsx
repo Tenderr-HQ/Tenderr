@@ -15,6 +15,7 @@ import {
   CircleHelp,
 } from "lucide-react";
 
+import NotificationPreview from "./NotificationPreview";
 import Logo from "../ui/Logo";
 import { getCachedMe } from "@/lib/api/accounts";
 import { logout } from "@/lib/api/auth";
@@ -113,18 +114,14 @@ export default function Header() {
 
       <nav className="flex items-center gap-2">
         {/* Notifications */}
-        <Link
-          href="/notifications"
-          aria-label={`Notifications${unreadCount !== null && unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-          className="relative flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-surface-elevated hover:text-foreground"
-        >
+        <NotificationPreview label={`Notifications${unreadCount ? ", " + unreadCount + " unread" : ""}`}>
           <Bell size={21} />
           {unreadCount !== null && unreadCount > 0 && (
             <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
-        </Link>
+        </NotificationPreview>
 
         {/* Settings */}
         <Link

@@ -520,7 +520,7 @@ export interface NotificationDto {
   masked_title: string;
   body: string;
   link: string;
-  actor_info: AuthorInfo;
+  actor_info: AuthorInfo | { type: "system"; display: string; clickable: false; username?: null; avatar_url?: null };
   target_is_anonymous: boolean;
   is_read: boolean;
   created_at: string;
