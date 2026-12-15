@@ -9,7 +9,7 @@ import { toast } from "@/lib/toast";
 
 const initial = {
   notifications: [] as NotificationDto[], unreadCount: null as number | null,
-  loading: true, loadingMore: false, hasMore: false, error: false, saving: false,
+  loading: true, loadingMore: false, hasMore: false, countError: "", listError: "", saving: false,
 };
 
 // One instance per authenticated dashboard. Only invalidations cross tabs.
@@ -17,10 +17,11 @@ function createInbox() {
   let state = initial;
   const listeners = new Set<() => void>();
   let active = false;
-  let open = false;
+  let open = 0;
   let pages = 1;
   let timer: number | undefined;
-  let retryAt = 0;
+  const retryAt = { count: 0, list: 0 };
+  const due = { count: 0, list: 0 };
   let rateLimitedUntil = 0;
   const failures = { count: 0, list: 0 };
   const paused = new Set<"count" | "list">();
@@ -37,37 +38,52 @@ function createInbox() {
   function schedule() {
     window.clearTimeout(timer);
     if (!active || document.hidden || (paused.has("count") && (!open || paused.has("list")))) return;
-    // Each GET can also cost an authenticated Django viewer check.
-    const interval = open ? 180000 + (pages - 1) * 60000 : 300000;
-    const wait = retryAt - Date.now();
-    timer = window.setTimeout(refresh, Math.min(2147483647, wait > 0 ? wait : interval));
+    const next = Math.min(
+      paused.has("count") ? Infinity : Math.max(due.count, retryAt.count),
+      open && !paused.has("list") ? Math.max(due.list, retryAt.list) : Infinity,
+    );
+    const wait = Math.max(next, rateLimitedUntil) - Date.now();
+    timer = window.setTimeout(() => void refresh(false, true), Math.min(2147483647, Math.max(0, wait)));
   }
 
   function throttle(error: unknown) {
     if (error instanceof ApiError && error.status === 429) {
       rateLimitedUntil = Math.max(rateLimitedUntil, Date.now() + (error.retryAfter ?? fallbackSeconds) * 1000);
-      retryAt = Math.max(retryAt, rateLimitedUntil);
     }
   }
 
-  async function refresh(more = false) {
+  async function refresh(more = false, scheduled = false) {
     if (!active || document.hidden || request || state.saving) return;
-    if (Date.now() < retryAt) {
-      if (open && state.loading) update({ loading: false, error: true });
+    const now = Date.now();
+    if (now < rateLimitedUntil) {
+      if (open) update({ loading: false, listError: "Notifications are rate limited. Refresh will resume automatically." });
       return schedule();
     }
+    const eligible = (target: keyof typeof due) => !paused.has(target) &&
+      now >= retryAt[target] && (!scheduled || now >= due[target]);
+    const count = !more && eligible("count");
+    const list = !!open && eligible("list");
+    if (!count && !list) return schedule();
     window.clearTimeout(timer);
     const controller = new AbortController();
     request = controller;
     const { signal } = controller;
-    if (more) update({ loadingMore: true });
-    const list = open;
+    if (more && list) update({ loadingMore: true });
+    const badgeOnly = !open;
     function failedRead(target: keyof typeof failures, error: unknown) {
       if (signal.aborted) return;
-      if (error instanceof ApiError && error.isRateLimited) return throttle(error);
+      const status = error instanceof ApiError ? error.status : undefined;
+      const name = target === "list" ? "notifications" : "the unread count";
+      const message = status === 429 ? "Notifications are rate limited. Refresh will resume automatically."
+        : status === 401 ? "Sign in to load notifications."
+        : status === 403 ? "Access denied while loading " + name + "."
+        : status === 0 ? "Network unavailable. Check your connection."
+        : "Could not load " + name + ".";
+      update(target === "list" ? { listError: message } : { countError: message });
+      if (status === 429) return throttle(error);
       const delay = transientReadDelay(error, ++failures[target], 30000, 3);
       if (delay === null) paused.add(target);
-      else retryAt = Math.max(retryAt, Date.now() + delay);
+      else retryAt[target] = Date.now() + delay;
     }
 
     async function loadCount() {
@@ -76,7 +92,7 @@ function createInbox() {
         if (!Number.isSafeInteger(count) || count < 0) throw Error();
         if (signal.aborted) return;
         failures.count = 0;
-        update({ unreadCount: count });
+        update({ unreadCount: count, countError: "" });
       } catch (error) {
         failedRead("count", error);
       }
@@ -97,7 +113,7 @@ function createInbox() {
           if (!result.next || page >= limit) {
             failures.list = 0;
             pages = page;
-            update({ notifications: [...rows.values()], hasMore: !!result.next, error: paused.has("count") });
+            update({ notifications: [...rows.values()], hasMore: !!result.next, listError: "" });
             break;
           }
           if (document.hidden || Date.now() < rateLimitedUntil) return;
@@ -106,21 +122,25 @@ function createInbox() {
       } catch (error) {
         if (signal.aborted) return;
         failedRead("list", error);
-        if (!state.error && open && !(error instanceof ApiError && error.isRateLimited)) toast.error("Couldn't load notifications. Please try again.");
-        update({ error: true });
       }
     }
 
-    await Promise.all([!more && !paused.has("count") && loadCount(), list && !paused.has("list") && loadList()]);
+    await Promise.all([count && loadCount(), list && loadList()]);
     if (signal.aborted) return;
     request = undefined;
-    if (list) update({
-      loading: false, loadingMore: false,
-      error: state.error || paused.has("count"),
-    });
-    if (refreshPending || (open && !list)) {
+    // Use one timer. A failing list must not change the healthy badge cadence.
+    const next = Date.now() + 60_000;
+    if (count) due.count = state.countError ? 0 : next;
+    if (list && open) {
+      due.list = state.listError ? 0 : next;
+      update({ loading: false, loadingMore: false });
+    }
+    if (refreshPending) {
       refreshPending = false;
       void refresh();
+    } else if (open && badgeOnly) {
+      due.list = 0;
+      void refresh(false, true);
     } else schedule();
   }
 
@@ -174,7 +194,7 @@ function createInbox() {
     if (!active || state.saving) return false;
     if (rateLimitedUntil > Date.now()) {
       toast.warning("Please wait before updating notifications.");
-      return action === "read";
+      return false;
     }
     const previous = state;
     const item = previous.notifications.find(row => row.id === id);
@@ -204,6 +224,7 @@ function createInbox() {
       throttle(error);
       update({ ...previous, loadingMore: false });
       toast.error("Couldn't update notifications. Please try again.");
+      return false;
     } finally {
       if (active) {
         update({ saving: false });
@@ -218,16 +239,18 @@ function createInbox() {
     retry() {
       paused.clear();
       failures.list = failures.count = 0;
-      retryAt = rateLimitedUntil;
+      retryAt.list = retryAt.count = 0;
       void refresh();
     },
-    loadMore: () => { if (state.hasMore) void refresh(true); },
+    loadMore: () => { if (state.hasMore && !paused.has("list")) void refresh(true); },
     watchPage() {
-      open = true;
-      queueMicrotask(wake);
+      open++;
+      due.list = 0;
+      queueMicrotask(() => void refresh(false, true));
       return () => {
-        open = false;
+        if (--open) return;
         pages = 1;
+        if (!state.notifications.length && !state.listError) update({ loading: true });
         schedule();
       };
     },
@@ -252,5 +275,5 @@ export function useUnreadNotifications(page = false) {
   if (!store) throw Error("NotificationProvider is missing");
   useEffect(() => page ? store.watchPage() : undefined, [store, page]);
   const state = useSyncExternalStore(store.subscribe, store.snapshot, () => initial);
-  return { ...state, ...store };
+  return { ...state, ...store, error: state.listError || state.countError };
 }
