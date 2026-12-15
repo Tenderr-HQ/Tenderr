@@ -150,7 +150,6 @@ class CommunityListView(generics.ListAPIView):
         return ctx
 
 
-
 class CommunityDetailView(generics.RetrieveAPIView):
     """
     GET /api/communities/<slug>/
@@ -236,6 +235,50 @@ class CommunityPostListView(generics.ListAPIView):
         return qs.order_by('-is_pinned', '-created_at')
  
 
+class CommunityPostDetailView(generics.RetrieveAPIView):
+    """
+    GET /api/communities/posts/<post_id>/
+
+    Single community post detail. Used by the frontend's
+    /communities/posts/[id] page.
+
+    Visibility:
+      - Approved posts: visible to everyone.
+      - Pending / rejected posts: visible ONLY to the author and
+        community moderators/admins. Everyone else gets 404 (not
+        403 — avoid leaking the existence of moderated content).
+      - Archived posts (is_archived=True): visible only to the author
+        and admins/moderators.
+    """
+    serializer_class = CommunityPostSerializer
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+
+    def get_queryset(self):
+        return CommunityPost.objects.select_related(
+            'author', 'community',
+        ).prefetch_related('comments')
+
+    def get_object(self):
+        post = super().get_object()
+        viewer = self.request.user if self.request.user.is_authenticated else None
+
+        # Author and moderators/admins can always see the post —
+        # even when pending, rejected, or archived.
+        can_see_any_state = (
+            viewer
+            and viewer.is_authenticated
+            and (
+                post.author_id == viewer.id
+                or is_admin_or_moderator(viewer, post.community)
+            )
+        )
+        if can_see_any_state:
+            return post
+
+        # Everyone else — only approved, non-archived posts
+        if post.is_archived or post.status != 'approved':
+            raise Http404('Post not found.')
+        return post
 
 class CommunityPostCreateView(APIView):
     """
