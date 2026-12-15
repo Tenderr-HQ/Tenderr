@@ -256,14 +256,6 @@ export default function PublicProfilePage() {
     return (
       <div className="mx-auto max-w-4xl py-16 text-center">
         <button className="mr-4 underline" onClick={() => window.location.reload()}>Try again</button>
-
-        <Link
-          href="/explore"
-          className="mt-5 inline-flex items-center gap-2 text-sm text-purple-400 hover:text-purple-300"
-        >
-          <ArrowLeft size={16} />
-          Back to Explore
-        </Link>
       </div>
     );
   }
