@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description:
     "A space where your voice matters. Share your thoughts, connect with others and feel heard.",
   icons: {
-    icon: "/OrnderLogo.png",
+    icon: "/ornderlogo.jpeg",
   },
 };
 
