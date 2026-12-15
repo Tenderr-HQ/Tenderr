@@ -1,23 +1,6 @@
-/**
- * notifications.ts
- *
- * Client for `/api/notifications/*` — the bell icon, the list page,
- * and preferences.
- *
- * The backend masks actor identity at the serializer level, so
- * `NotificationDto.actor_info` is already safe to render:
- *   - anonymous post → { type: 'anonymous', display: 'Someone' }
- *   - public actor  → { type: 'public', username, avatar_url }
- *   - system        → { type: 'system', display: 'unheard' }
- *
- * NOTHING in the frontend needs to mask usernames — the backend
- * already did it. Do NOT try to "improve" the display by looking at
- * `NotificationDto.actor_info.username` when type is 'anonymous' —
- * it will be null.
- */
 import { apiClient } from './client';
 import type {
-  NotificationDto, Paginated, UnreadCountDto,
+  NotificationSettingsDto, NotificationDto, Paginated, UnreadCountDto,
 } from './types';
 
 // ────────────────────────────────────────────────────────────
@@ -30,17 +13,13 @@ import type {
  * Paginated list, newest first.
  * Optional `?unread=true` filter.
  *
- * UI USAGE:
- *   - `/notifications` page: full paginated list.
- *   - Bell dropdown: fetch only the first page (20 items) without
- *     pagination; on "view all" navigate to the full page.
  */
 export async function getNotifications(params: {
   unread?: boolean;
   page?: number;
-} = {}): Promise<Paginated<NotificationDto>> {
+} = {}, signal?: AbortSignal): Promise<Paginated<NotificationDto>> {
   const { data } = await apiClient.get<Paginated<NotificationDto>>(
-    'notifications/', { params },
+    'notifications/', { params, signal },
   );
   return data;
 }
@@ -49,12 +28,10 @@ export async function getNotifications(params: {
  * GET /api/notifications/unread-count/
  *
  * Cheap endpoint that returns only `{ count }`.
- * Poll this every 60 seconds for the bell badge. Do NOT poll
- * `/notifications/` — that fetches the full list on every poll.
  */
-export async function getUnreadCount(): Promise<UnreadCountDto> {
+export async function getUnreadCount(signal?: AbortSignal): Promise<UnreadCountDto> {
   const { data } = await apiClient.get<UnreadCountDto>(
-    'notifications/unread-count/',
+    'notifications/unread-count/', { signal },
   );
   return data;
 }
@@ -111,38 +88,12 @@ export async function deleteNotification(id: number): Promise<void> {
 // Preferences
 // ────────────────────────────────────────────────────────────
 
-/**
- * GET /api/notifications/preferences/
- *
- * Same data as `/api/settings/notifications/`, but this is the
- * "native" endpoint — use it from the bell dropdown's "settings" link
- * if you don't want to route through the settings page.
- */
-export async function getNotificationPreferences(): Promise<{
-  email_comments: boolean;
-  email_letters: boolean;
-  email_digest: boolean;
-  push_comments: boolean;
-  push_letters: boolean;
-}> {
-  const { data } = await apiClient.get('notifications/preferences/');
+export async function getNotificationPreferences(): Promise<NotificationSettingsDto> {
+  const { data } = await apiClient.get<NotificationSettingsDto>('notifications/preferences/');
   return data;
 }
 
-/**
- * PATCH /api/notifications/preferences/
- *
- * Same as updateNotificationSettings() in settings.ts. Either works —
- * both hit the same model. Prefer settings.ts for the Settings page
- * and this one for the bell dropdown.
- */
-export async function updateNotificationPreferences(patch: Partial<{
-  email_comments: boolean;
-  email_letters: boolean;
-  email_digest: boolean;
-  push_comments: boolean;
-  push_letters: boolean;
-}>): Promise<typeof patch> {
-  const { data } = await apiClient.patch('notifications/preferences/', patch);
+export async function updateNotificationPreferences(patch: Partial<NotificationSettingsDto>): Promise<NotificationSettingsDto> {
+  const { data } = await apiClient.patch<NotificationSettingsDto>('notifications/preferences/', patch);
   return data;
 }

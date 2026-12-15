@@ -1,7 +1,8 @@
+import { retrySeconds } from "@/lib/api/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import {
   accessName, authPost, clearSession, failure, issued, json, objectBody, persist,
-  privateHeaders, refreshName, rejectedAccess, renew, renewalFailure, sameOrigin, TooLarge, type Tokens,
+  privateHeaders, refreshName, rejectedAccess, renew, limited, renewalFailure, sameOrigin, TooLarge, type Tokens,
 } from "@/lib/server/session";
 
 const inputs = new Map<string, string[]>([
@@ -25,7 +26,6 @@ function publicUser(value: unknown) {
 
 // Preserve field names for focus and recovery, never echo credentials or upstream diagnostics.
 function rejected(action: string, status: number, data: Record<string, unknown>) {
-  if (status === 429) return failure(429, "Too many requests. Please try again later.", "upstream");
   if (status >= 500) return failure(status, "Authentication service unavailable.", "upstream");
   if (action === "login") return failure(status, "Invalid email or password.", "upstream");
   if (action === "password/reset/confirm" && (data.token || data.detail === "Invalid or expired token.")) {
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
   if (action === "refresh") {
     if (!refresh) return failure(401, "Sign in again.");
     const result = await renew(refresh);
-    return result.status === "success" ? persist(json({ success: true }), result.tokens) : renewalFailure(result.status);
+    return result.status === "success" ? persist(json({ success: true }), result.tokens) : renewalFailure(result);
   }
 
   let body: Record<string, unknown> = {};
@@ -98,15 +98,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     if (!response || (authenticated && await rejectedAccess(response))) {
       if (!refresh) return failure(401, "Authentication required.");
       const result = await renew(refresh);
-      if (result.status !== "success") return renewalFailure(result.status);
+      if (result.status !== "success") return renewalFailure(result);
       updated = result.tokens;
       response = await send(updated.access);
     }
+    if (response.status === 429) return persist(limited(retrySeconds(response.headers.get("retry-after"))), updated);
     if (!response.ok) {
       const data = await objectBody(response).catch(() => ({}));
       const error = rejected(action, response.status, data);
-      const delay = response.headers.get("retry-after");
-      if (response.status === 429 && delay && /^\d+$/.test(delay)) error.headers.set("Retry-After", delay);
       return persist(error, updated);
     }
     if (response.status === 204 && action === "email/resend") {

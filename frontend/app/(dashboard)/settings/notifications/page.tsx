@@ -35,14 +35,14 @@ const notificationOptions: {
   {
     key: "email_comments",
     title: "Comments",
-    description: "Receive an email when someone comments on your posts.",
+    description: "Email preference for when someone comments on your posts.",
     icon: MessageCircle,
     category: "email",
   },
   {
     key: "email_letters",
     title: "Letters",
-    description: "Receive an email when someone sends you a letter.",
+    description: "Email preference for when someone sends you a letter.",
     icon: Mail,
     category: "email",
   },
@@ -50,21 +50,21 @@ const notificationOptions: {
     key: "email_digest",
     title: "Daily email digest",
     description:
-      "Receive a daily summary of comments and letters instead of individual emails.",
+      "Prefer a daily summary of comments and letters instead of individual emails.",
     icon: Bell,
     category: "email",
   },
   {
     key: "push_comments",
     title: "Comments",
-    description: "Get push notifications when someone comments on your posts.",
+    description: "Comment alerts are unavailable.",
     icon: MessageCircle,
     category: "push",
   },
   {
     key: "push_letters",
     title: "Letters",
-    description: "Get push notifications when someone sends you a letter.",
+    description: "Letter alerts are unavailable.",
     icon: Mail,
     category: "push",
   },
@@ -147,7 +147,7 @@ export default function NotificationSettingsPage() {
     const checked = settings[option.key];
 
     const disabled =
-      saving !== null ||
+      option.category === "push" || saving !== null ||
       (option.category === "email" &&
         option.key !== "email_digest" &&
         settings.email_digest);
@@ -240,7 +240,7 @@ export default function NotificationSettingsPage() {
                   Email notifications
                 </h2>
                 <p className="text-xs text-muted">
-                  Updates delivered to your email address.
+                  Save preferences for supported email delivery.
                 </p>
               </div>
             </div>
@@ -271,7 +271,7 @@ export default function NotificationSettingsPage() {
                   Push notifications
                 </h2>
                 <p className="text-xs text-muted">
-                  Notifications delivered to your device.
+                  Device push delivery is not available yet.
                 </p>
               </div>
             </div>
@@ -297,8 +297,7 @@ export default function NotificationSettingsPage() {
                   </h3>
 
                   <p className="mt-1 text-xs leading-5 text-muted">
-                    In-app notifications are always enabled so you can
-                    stay informed while using Ornder.
+                    Email and push preferences never hide in-app notifications, including moderation and system updates.
                   </p>
 
                   <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-green-500/10 px-3 py-1 text-[11px] font-medium text-green-600">

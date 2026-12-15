@@ -1,3 +1,4 @@
+import { rateMessage, retrySeconds } from "../api/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 
@@ -11,7 +12,7 @@ const accessLimit = 30 * 60;
 const refreshLimit = 14 * 86400;
 
 export type Tokens = { access: string; refresh?: string };
-type Renewal = { status: "success"; tokens: Tokens } | { status: "invalid" | "unavailable" };
+type Renewal = { status: "limited"; seconds: number } | { status: "success"; tokens: Tokens } | { status: "invalid" | "unavailable" };
 export const privateHeaders = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
@@ -154,6 +155,7 @@ export function authPost(action: string, body: Record<string, unknown>, access?:
 async function exchange(refresh: string): Promise<Renewal> {
   try {
     const result = await authPost("refresh", { refresh });
+    if (result.status === 429) return { status: "limited", seconds: retrySeconds(result.headers.get("retry-after")) };
     if (!result.headers.get("content-type")?.includes("application/json")) return { status: "unavailable" };
     const data = await objectBody(result);
     if (result.status === 401 && (data.detail === "Invalid or expired refresh token." ||
@@ -167,17 +169,40 @@ async function exchange(refresh: string): Promise<Renewal> {
 // Collapse overlapping refreshes for one session in this runtime only.
 // Cross-instance serialization needs an atomic exchange on Django.
 const inflight = new Map<string, Promise<Renewal>>();
-export function renew(refresh: string) {
+const refreshLimits = new Map<string, number>();
+export function renew(refresh: string): Promise<Renewal> {
   const key = createHash("sha256").update(refresh).digest("hex");
+  const remaining = (refreshLimits.get(key) ?? 0) - Date.now();
+  if (remaining > 0) return Promise.resolve({status:"limited", seconds: Math.ceil(remaining / 1000)});
+  refreshLimits.delete(key);
   const current = inflight.get(key);
   if (current) return current;
-  const pending = exchange(refresh).finally(() => inflight.delete(key));
+  const pending = exchange(refresh).then(result => {
+    if (result.status === "limited") {
+      if (refreshLimits.size >= 4096) {
+        for (const [id, expiry] of refreshLimits) if (expiry <= Date.now()) refreshLimits.delete(id);
+      }
+      if (refreshLimits.size < 4096) refreshLimits.set(key, Date.now() + result.seconds * 1000);
+    }
+    return result;
+  }).finally(() => inflight.delete(key));
   inflight.set(key, pending);
   return pending;
 }
 
-export function renewalFailure(status: "invalid" | "unavailable") {
-  return status === "invalid" ? expired() : failure(503, "Unable to refresh your session. Please try again.");
+export function limited(seconds: number) {
+  const response = failure(429, rateMessage, "upstream");
+  response.headers.set("Retry-After", String(Math.ceil(seconds)));
+  return response;
+}
+
+export function renewalFailure(result: Exclude<Renewal,{status:"success"}>) {
+  if (result.status === "limited") {
+    const response = limited(result.seconds);
+    response.headers.set("X-Ornder-Retry-Scope", "refresh");
+    return response;
+  }
+  return result.status === "invalid" ? expired() : failure(503, "Unable to refresh your session. Please try again.");
 }
 
 // DRF rejects invalid JWTs during authentication, before entering the view.

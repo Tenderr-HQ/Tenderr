@@ -20,7 +20,10 @@ global.fetch = async (url,init) => {
     throw Error("External calls are disabled");
   }
   const path=target.pathname;
-  const data=init?.body ? JSON.parse(init.body) : {};
+  if (process.env.ORNDER_TEST_COUNTS) {
+    process.getBuiltinModule("node:fs").appendFileSync(process.env.ORNDER_TEST_COUNTS,path+"\n");
+  }
+  const data=init?.body ? JSON.parse(Buffer.from(init.body).toString("utf8")) : {};
   const token=new Headers(init?.headers).get("authorization")?.slice(7);
   const id=owners.get(token);
   if(path==="/api/auth/oauth/" && data.id_token==="trusted-fixture") {

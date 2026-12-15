@@ -42,13 +42,14 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
     if (!user) return;
     let active = true;
     const refresh = async () => {
+      if (document.hidden) return;
       try {
         const [flags, reports] = await Promise.all([getFlagQueue(), getReportQueue()]);
         if (active) setCounts({ flags: flags.count, reports: reports.count });
       } catch { /* Queue pages display the actionable API errors. */ }
     };
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 60_000);
+    const timer = window.setInterval(() => void refresh(), 300_000);
     window.addEventListener("moderation:refresh-counts", refresh);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("moderation:refresh-counts", refresh); };
   }, [user]);

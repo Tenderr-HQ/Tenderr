@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { accessName, djangoUrl, objectBody, privateHeaders } from "@/lib/server/session";
+import { viewerResponse } from "./lib/server/viewer";
+import { accessName, objectBody, privateHeaders } from "@/lib/server/session";
 
 // A page request cannot see the /api/ refresh cookie. Leave session restoration
 // to the gated layout and enforce permissions at Django on each API request.
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const access = request.cookies.get(accessName)?.value;
-  if (access && !request.nextUrl.searchParams.has("next") && (pathname === "/login" || pathname === "/signup")) {
+  if (access && !request.headers.has("next-router-prefetch") && !request.nextUrl.searchParams.has("next") && (pathname === "/login" || pathname === "/signup")) {
     try {
-      const result = await fetch(djangoUrl("accounts/me"), {
-        headers: { Authorization: "Bearer " + access, Accept: "application/json" },
-        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
-      });
+      const result = await viewerResponse(access);
       if (result.ok && result.headers.get("content-type")?.includes("application/json")) {
         const me = await objectBody(result);
         if (!me.id || typeof me.is_email_verified !== "boolean") return NextResponse.next();

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUnreadNotifications } from "@/lib/hooks/useUnreadNotifications";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -28,24 +29,29 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ collapsed, onToggle, onCreatePost }: SidebarProps) {
+  const { unreadCount } = useUnreadNotifications();
   const pathname = usePathname();
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
 
   function renderLinks(links: typeof mainLinks) {
     return links.map(({ href, label, icon: Icon }) => {
+      const badge = href === "/notifications" ? unreadCount : null;
       const active = pathname === href || pathname.startsWith(`${href}/`);
       return (
         <Link
           key={href}
           href={href}
           aria-current={active ? "page" : undefined}
-          aria-label={collapsed ? label : undefined}
+          aria-label={badge ? label + ", " + badge + " unread" : collapsed ? label : undefined}
           title={collapsed ? label : undefined}
-          className={`ornder-sidebar-item flex min-h-11 items-center rounded-xl text-sm ${collapsed ? "justify-center" : "gap-3 px-3"} ${active ? "font-semibold" : "font-medium"}`}
+          className={`ornder-sidebar-item relative flex min-h-11 items-center rounded-xl text-sm ${collapsed ? "justify-center" : "gap-3 px-3"} ${active ? "font-semibold" : "font-medium"}`}
         >
           <Icon size={19} strokeWidth={active ? 2.15 : 1.75} aria-hidden className="shrink-0" />
           {!collapsed && <span>{label}</span>}
+          {!!badge && <span className={`rounded-full bg-purple-600 px-1.5 text-[10px] font-bold leading-4 text-white ${collapsed ? "absolute right-0 top-0" : "ml-auto"}`}>
+            {badge > 99 ? "99+" : badge}
+          </span>}
         </Link>
       );
     });

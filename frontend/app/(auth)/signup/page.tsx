@@ -130,7 +130,6 @@ export default function SignupPage() {
       toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
         router.replace(user.is_email_verified === true ? afterLogin() : "/verify-email");
-        router.refresh();
       }, 1100);
     } catch (err: unknown) {
       const apiError = toApiError(err);
@@ -170,7 +169,6 @@ export default function SignupPage() {
       const needsVerification = user.is_email_verified !== true || email_verification_required === true;
       toast.success("Account created successfully.");
       router.replace(needsVerification ? "/verify-email" : afterLogin());
-      router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);
       const field = Object.keys(apiError.fields)[0];
