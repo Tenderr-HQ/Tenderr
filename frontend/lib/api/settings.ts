@@ -8,15 +8,14 @@
  *   - The backend writes `is_profile_private` to BOTH UserSettings
  *     and User, so changing it here immediately affects permission
  *     checks everywhere.
- *   - `/notifications/` proxies to `apps.notifications` — the shape
- *     matches NotificationSettingsDto.
+ *   - Notification preferences use the native notifications API.
  */
+import { clearCachedMe } from "./accounts";
 import { apiClient } from './client';
 import type {
   AccountSettingsDto, AppearanceSettingsDto, DataStorageSettingsDto,
   HelpSupportDto, LanguageCode, LanguageSettingsDto,
-  NotificationSettingsDto, PrivacySettingsDto, SecuritySettingsDto,
-  Theme, FontSize,
+  PrivacySettingsDto, SecuritySettingsDto,
 } from './types';
 
 // ────────────────────────────────────────────────────────────
@@ -64,6 +63,7 @@ export async function updatePrivacySettings(
   const { data } = await apiClient.patch<PrivacySettingsDto>(
     'settings/privacy/', patch,
   );
+  clearCachedMe();
   return data;
 }
 
@@ -71,34 +71,12 @@ export async function updatePrivacySettings(
 // Notifications (proxied to apps.notifications)
 // ────────────────────────────────────────────────────────────
 
-/**
- * GET /api/settings/notifications/
- *
- * Email + push preferences. In-app notifications are always on.
- */
-export async function getNotificationSettings(): Promise<NotificationSettingsDto> {
-  const { data } = await apiClient.get<NotificationSettingsDto>(
-    'settings/notifications/',
-  );
-  return data;
-}
+// The Django settings facade imports a missing serializer. Use the native API.
+export {
+  getNotificationPreferences as getNotificationSettings,
+  updateNotificationPreferences as updateNotificationSettings,
+} from "./notifications";
 
-/**
- * PATCH /api/settings/notifications/
- *
- * `email_digest` supersedes the per-type email flags — when true,
- * comments and letters are batched into the nightly digest instead
- * of real-time emails. UI should visually disable the per-type
- * toggles when digest is on.
- */
-export async function updateNotificationSettings(
-  patch: Partial<NotificationSettingsDto>,
-): Promise<NotificationSettingsDto> {
-  const { data } = await apiClient.patch<NotificationSettingsDto>(
-    'settings/notifications/', patch,
-  );
-  return data;
-}
 
 // ────────────────────────────────────────────────────────────
 // Security

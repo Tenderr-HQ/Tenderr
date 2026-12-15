@@ -20,12 +20,11 @@
  * No localStorage. No tokenStore.
  */
 
+import { toApiError } from "./errors";
 import axios from "axios";
-import { clearCachedMe } from "./accounts";
 import { accountChanged, sessionAdapter } from "./session-client";
 
 function resetViewer() {
-  clearCachedMe();
   accountChanged();
 }
 
@@ -113,7 +112,7 @@ export async function register(
  * The proxy stores the authentication cookies.
  *
  * The caller should redirect based on email verification:
- *   - Verified: /feed
+ *   - Verified: /home
  *   - Not verified: /verify-email
  */
 export async function login(
@@ -211,7 +210,8 @@ export async function verifyToken(): Promise<boolean> {
   try {
     await authClient.post("token/verify");
     return true;
-  } catch {
+  } catch (error) {
+    if (toApiError(error).status !== 401) throw error;
     return false;
   }
 }

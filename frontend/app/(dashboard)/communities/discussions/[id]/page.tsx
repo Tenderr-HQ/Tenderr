@@ -182,17 +182,17 @@ function DiscussionContent({ id }: { id: string }) {
     if (!isOpen) return;
     let mounted = true;
     const timer = window.setInterval(async () => {
-      if (pollingRef.current) return;
+      if (document.hidden || pollingRef.current) return;
       pollingRef.current = true;
       try {
         const latest = await getAllDiscussionMessages(id);
         if (mounted) setMessages(latest);
-      } catch (err) {
-        console.error("Discussion message refresh error:", err);
+      } catch {
+        // Retain the last visible messages until the next eligible poll.
       } finally {
         pollingRef.current = false;
       }
-    }, 5000);
+    }, 30000);
 
     return () => {
       mounted = false;

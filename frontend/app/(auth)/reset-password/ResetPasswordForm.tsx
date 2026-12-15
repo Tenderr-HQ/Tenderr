@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { BackToLogin, EmailFlowButton, EmailFlowCard, EmailFlowLink, emailInputClass } from "@/components/auth/EmailFlowCard";
-import { clearCachedMe } from "@/lib/api/accounts";
 import { confirmPasswordReset } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/errors";
 
@@ -118,7 +117,6 @@ function PasswordResetFlow({ token }: { token: string }) {
     setError(null);
     try {
       await confirmPasswordReset({ token, new_password: password, new_password_confirm: confirmation });
-      clearCachedMe();
       toast.success("Password reset successfully.");
       setResult("success");
     } catch (error) {

@@ -265,9 +265,9 @@ export async function sendLetter(
 /**
  * GET /api/posts/letters/inbox/
  */
-export async function getLetterInbox(): Promise<Paginated<LetterDto>> {
+export async function getLetterInbox(page = 1): Promise<Paginated<LetterDto>> {
   const { data } = await apiClient.get<Paginated<LetterDto>>(
-    "posts/letters/inbox/",
+    "posts/letters/inbox/", page > 1 ? { params: { page } } : undefined,
   );
 
   return data;

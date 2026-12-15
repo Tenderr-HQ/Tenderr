@@ -30,85 +30,98 @@ import type {
  */
 let viewerGeneration = 0;
 let cachedMe: MeDto | null = null;
+let freshUntil = 0;
+let eviction: ReturnType<typeof setTimeout> | undefined;
 let meRequest: Promise<MeDto> | null = null;
-let meThrottleUntil = 0;
-let meThrottleError: ApiError | null = null;
+let controller: AbortController | undefined;
+let handoff = 0;
 
-/**
- * GET /api/accounts/me/
- *
- * Fetch the current user's full profile.
- */
-export async function getMe(signal?: AbortSignal): Promise<MeDto> {
-  const { data } = await apiClient.get<MeDto>('accounts/me/', { signal });
-  return data;
+function storeViewer(me: MeDto) {
+  cachedMe = me;
+  freshUntil = Date.now() + 5 * 60_000;
+  clearTimeout(eviction);
+  if (typeof window !== "undefined") {
+    // Drop the stored snapshot only. An active revalidation owns its own lifetime.
+    eviction = setTimeout(() => {
+      cachedMe = null;
+      freshUntil = handoff = 0;
+    }, 10 * 60_000);
+  }
 }
 
-/**
- * Get the current user using a shared cache.
- *
- * - Returns cached data when available.
- * - Reuses an in-flight request when multiple components
- *   request the user at the same time.
- * - Caches successful responses.
- */
-export async function getCachedMe(): Promise<MeDto> {
-  if (meThrottleError && Date.now() < meThrottleUntil) {
-    throw meThrottleError;
-  }
+// Consumers cancel their subscription without killing a request shared by others.
+function subscribe(request: Promise<MeDto>, signal?: AbortSignal) {
+  if (!signal) return request;
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<MeDto>((resolve,reject) => {
+    const cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+    request.then(resolve,reject).finally(() => signal.removeEventListener("abort", cancel));
+  });
+}
 
-  if (meThrottleUntil && Date.now() >= meThrottleUntil) {
-    meThrottleUntil = 0;
-    meThrottleError = null;
-  }
-
-  if (cachedMe) {
-    return cachedMe;
-  }
-
+export function getMe(signal?: AbortSignal): Promise<MeDto> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
   if (!meRequest) {
     const generation = viewerGeneration;
-    meRequest = getMe()
-      .then((user) => {
-        if (generation !== viewerGeneration) throw new Error("Session changed.");
-        cachedMe = user;
-        return user;
-      })
-      .catch((error: unknown) => {
-        if (generation === viewerGeneration && error instanceof ApiError && error.isRateLimited) {
-          const retrySeconds = error.message.match(/available in (\d+) seconds?/i);
-          if (retrySeconds) {
-            meThrottleUntil = Date.now() + Number(retrySeconds[1]) * 1000;
-            meThrottleError = error;
-          }
-        }
+    controller = new AbortController();
+    meRequest = apiClient.get<MeDto>("accounts/me/", { signal: controller.signal })
+      .then(({data}) => {
+        if (generation !== viewerGeneration) throw new DOMException("Session changed", "AbortError");
+        if (!data?.id || typeof data.is_email_verified !== "boolean") throw Error("Invalid session response");
+        storeViewer(data);
+        return data;
+      }).catch(error => {
+        if (generation === viewerGeneration && error instanceof ApiError && error.status === 401) clearCachedMe();
         throw error;
-      })
-      .finally(() => {
-        if (generation === viewerGeneration) meRequest = null;
+      }).finally(() => {
+        if (generation === viewerGeneration) {
+          meRequest = null;
+          controller = undefined;
+        }
       });
   }
-
-  return meRequest;
+  return subscribe(meRequest, signal);
 }
 
-/**
- * Clear the cached user.
- *
- * Call this after logout or when the authenticated account changes.
- */
-export function clearCachedMe(): void {
+export function getCachedMe() {
+  if (meRequest) return meRequest;
+  return cachedMe && Date.now() < freshUntil ? Promise.resolve(cachedMe) : getMe();
+}
+
+export function clearCachedMe() {
   viewerGeneration++;
-  cachedMe = null;
-  meRequest = null;
-  meThrottleUntil = 0;
-  meThrottleError = null;
+  clearTimeout(eviction);
+  controller?.abort();
+  controller = undefined;
+  meRequest = cachedMe = null;
+  freshUntil = handoff = 0;
 }
 
-// Only call with a fresh /accounts/me/ response for this browser session.
-export function rememberVerifiedViewer(me: MeDto) {
+if (typeof window !== "undefined") {
+  window.addEventListener("ornder:session-change", clearCachedMe);
+  window.addEventListener("ornder:session-expired", clearCachedMe);
+}
+
+// A single immediate transition can reuse the just-completed status check.
+// Ordinary profile freshness never authorizes a new route boundary.
+export function handOffViewer(me: MeDto) {
+  if (cachedMe === me) handoff = Date.now() + 5000;
+}
+
+export function checkViewer(signal: AbortSignal) {
+  if (handoff > Date.now() && cachedMe) {
+    handoff = 0;
+    return subscribe(Promise.resolve(cachedMe), signal);
+  }
+  return getMe(signal);
+}
+
+function replaceViewer(data: MeDto) {
   clearCachedMe();
-  if (me.id && me.is_email_verified === true) cachedMe = me;
+  if (data.id && typeof data.is_email_verified === "boolean") {
+    storeViewer(data);
+  }
 }
 
 /**
@@ -119,7 +132,7 @@ export function rememberVerifiedViewer(me: MeDto) {
  */
 export async function updateMyProfile(payload: UpdateProfilePayload): Promise<MeDto> {
   const { data } = await apiClient.patch<MeDto>('accounts/me/', payload);
-  cachedMe = data;
+  replaceViewer(data);
   return data;
 }
 
@@ -133,7 +146,7 @@ export async function changeUsername(username: string): Promise<MeDto> {
   const { data } = await apiClient.post<MeDto>(
     'accounts/me/username/', { username },
   );
-  cachedMe = data;
+  replaceViewer(data);
   return data;
 }
 

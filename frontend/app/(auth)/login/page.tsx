@@ -113,7 +113,6 @@ export default function LoginPage() {
 
       toast.success("Signed in successfully.");
       router.replace(user.is_email_verified === true ? afterLogin() : "/verify-email");
-      router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);
       toast.error([400, 401, 403].includes(apiError.status) ? "Invalid email or password." : apiError.message);
@@ -145,7 +144,6 @@ export default function LoginPage() {
       toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
         router.replace(user.is_email_verified === true ? afterLogin() : "/verify-email");
-        router.refresh();
       }, 1100);
     } catch (err: unknown) {
       const apiError = toApiError(err);

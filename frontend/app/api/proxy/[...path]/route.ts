@@ -1,21 +1,16 @@
-import { createHash } from "node:crypto";
+import { retrySeconds } from "@/lib/api/rate-limit";
+import { viewerResponse, userLimit, recordLimit } from "@/lib/server/viewer";
 import { NextRequest, NextResponse } from "next/server";
 import {
   accessName, accessSeconds, bounded, djangoUrl, expired, failure, objectBody, persist, privateHeaders,
-  refreshName, rejectedAccess, renew, renewalFailure, sameOrigin, TooLarge, type Tokens,
+  refreshName, rejectedAccess, renew, limited, renewalFailure, sameOrigin, TooLarge, type Tokens,
 } from "@/lib/server/session";
 
 const namespaces = new Set(["accounts", "posts", "communities", "moderation", "notifications", "settings"]);
 const uploadLimit = 51 * 1024 * 1024; // 50 MiB community media plus multipart framing
 
-// Collapse only simultaneous checks. Never reuse an old verification decision.
-const checks = new Map<string, Promise<Response | null>>();
-
-async function checkViewer(token: string) {
-  const result = await fetch(djangoUrl("accounts/me"), {
-    headers: { Authorization: "Bearer " + token, Accept: "application/json" },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
-  });
+async function verificationBlock(token: string) {
+  const result = await viewerResponse(token);
   if (!result.ok) return result;
   const me = await objectBody(result);
   if (!me.id || typeof me.is_email_verified !== "boolean") throw new Error("Invalid session response");
@@ -23,16 +18,6 @@ async function checkViewer(token: string) {
   return Response.json({ detail: "Verify your email to continue.", code: "verification_required" }, {
     status: 403, headers: { "X-Ornder-Verification-Required": "true" },
   });
-}
-
-async function verificationBlock(token: string) {
-  const key = createHash("sha256").update(token).digest("hex");
-  let check = checks.get(key);
-  if (!check) {
-    check = checkViewer(token).finally(() => checks.delete(key));
-    checks.set(key, check);
-  }
-  return (await check)?.clone();
 }
 
 async function handleProxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
@@ -67,9 +52,24 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
     return response;
   }
 
+  // These exact Django handlers require IsAuthenticated AND IsEmailVerified.
+  // Other routes, including public reads, still need the proxy preflight.
+  const endpoint = path.join("/");
+  const verifiedByDjango =
+    (endpoint === "notifications/preferences" && ["GET","PATCH"].includes(method)) ||
+    (method === "DELETE" && /^notifications\/\d+$/.test(endpoint)) ||
+    (method === "POST" && (/^notifications\/(read-all|\d+\/read)$/.test(endpoint) ||
+      /^posts\/[a-f0-9-]+\/(react|save|letters)$/.test(endpoint) ||
+      endpoint === "accounts/me/username" ||
+      /^communities\/[\w-]+\/(?:join|leave|discussions\/create)$/.test(endpoint) ||
+      /^accounts\/[\w.-]+\/stand-with$/.test(endpoint)));
+
   async function send(token?: string) {
     if (!token) return expired();
-    if (!sessionCheck) {
+    const blocked = userLimit(token);
+    if (blocked) return blocked;
+    if (sessionCheck && !url.search) return viewerResponse(token);
+    if (!sessionCheck && !verifiedByDjango) {
       const block = await verificationBlock(token);
       if (block) return block;
     }
@@ -86,14 +86,14 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
   try {
     if (!access && refresh) {
       const result = await renew(refresh);
-      if (result.status !== "success") return renewalFailure(result.status);
+      if (result.status !== "success") return renewalFailure(result);
       updated = result.tokens;
     }
     let upstream = await send(updated?.access ?? access);
     if (access && await rejectedAccess(upstream)) {
       if (!refresh) return expired();
       const result = await renew(refresh);
-      if (result.status !== "success") return renewalFailure(result.status);
+      if (result.status !== "success") return renewalFailure(result);
       updated = result.tokens;
       await upstream.body?.cancel();
       upstream = await send(updated.access);
@@ -104,8 +104,17 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
     if (status >= 300 && status < 400) return persist(failure(502, "Unexpected API redirect."), updated);
 
     const headers = new Headers(privateHeaders);
-    const retryAfter = upstream.headers.get("retry-after");
-    if (status === 429 && retryAfter && /^\d+$/.test(retryAfter)) headers.set("Retry-After", retryAfter);
+    if (status === 429) {
+      const credential = updated?.access ?? access;
+      if (credential) recordLimit(credential, upstream);
+      return persist(limited(retrySeconds(upstream.headers.get("retry-after"))), updated);
+    }
+    if (verifiedByDjango && status === 403) {
+      const denial = await objectBody(upstream.clone()).catch(() => null);
+      if (denial?.detail === "Please verify your email address to continue.") {
+        headers.set("X-Ornder-Verification-Required", "true");
+      }
+    }
     if (status === 403 && upstream.headers.get("X-Ornder-Verification-Required") === "true") {
       headers.set("X-Ornder-Verification-Required", "true");
     }

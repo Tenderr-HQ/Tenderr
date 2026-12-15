@@ -5,21 +5,15 @@ import { safeDestination } from "@/lib/api/session-client";
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { toast, reportFailure } from "@/lib/toast";
+import { toast } from "@/lib/toast";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Check, Heart, VenetianMask, X } from "lucide-react";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 
-import {
-  getNotifications,
-  getUnreadCount,
-  markNotificationRead,
-  markAllNotificationsRead,
-  deleteNotification,
-} from "@/lib/api/notifications";
+import { useUnreadNotifications } from "@/lib/hooks/useUnreadNotifications";
 import { getLetterInbox, markLetterRead } from "@/lib/api/posts";
 
 import type {
@@ -47,68 +41,27 @@ const icons: Record<NotificationType, string> = {
   system: "✦",
 };
 
+function displayTitle(row: NotificationDto) {
+  // Do not infer the original words or actor from a damaged masked title.
+  const title = row.masked_title?.trim();
+  if (row.type === "letter") return "You received a new letter";
+  if (row.type === "comment") return title === "New reply to your comment" ? title
+    : title === "New comment on your post" ? title : "New comment or reply";
+  if (row.type === "reaction" && row.target_is_anonymous) return "New reaction on your post";
+  if (row.type === "discussion" && row.target_is_anonymous) return "New discussion message";
+  if (title && !/\bSomeone\b.*\bSomeone\b|^New Someone/.test(title)) return title;
+  return { reaction: "New reaction on your post", discussion: "New discussion message",
+    moderation: "Moderation update", system: "Ornder update" }[row.type] || "Notification";
+}
+
 export default function NotificationsPage() {
   const router = useRouter();
 
-  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-
+  const { notifications, unreadCount, loading, loadingMore, hasMore, saving, error,
+    retry, mutate, loadMore } = useUnreadNotifications(true);
   const [activeFilter, setActiveFilter] = useState<Filter>("All");
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [markingAll, setMarkingAll] = useState(false);
-  const [deletingIds, setDeletingIds] = useState<number[]>([]);
-  const [error, setError] = useState("");
   const [selectedLetter, setSelectedLetter] = useState<LetterDto | null>(null);
   const [openingLetterId, setOpeningLetterId] = useState<number | null>(null);
-
-
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-
-  const loadNotifications = useCallback(async (pageNumber = 1) => {
-    try {
-      setError("");
-
-      if (pageNumber === 1) {
-        setLoading(true);
-      } else {
-        setLoadingMore(true);
-      }
-
-      const [notificationData, unreadData] = await Promise.all([
-        getNotifications({ page: pageNumber }),
-        getUnreadCount(),
-      ]);
-
-      setNotifications((current) =>
-        pageNumber === 1
-          ? notificationData.results
-          : [
-              ...current,
-              ...notificationData.results.filter(
-                (item) =>
-                  !current.some((existing) => existing.id === item.id)
-              ),
-            ]
-      );
-
-      setUnreadCount(unreadData.count);
-      setPage(pageNumber);
-      setHasMore(Boolean(notificationData.next));
-    } catch {
-      reportFailure(setError, "We couldn't load your notifications. Please try again.");
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // Intentional async fetch on mount; state is updated after the request resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadNotifications();
-  }, [loadNotifications]);
 
   const filteredNotifications = notifications.filter((item) => {
     if (activeFilter === "Unread") {
@@ -130,91 +83,9 @@ export default function NotificationsPage() {
     return true;
   });
 
-  async function markAsRead(id: number) {
-    const notification = notifications.find((item) => item.id === id);
-
-    if (!notification || notification.is_read) return;
-
-    // Update the UI immediately.
-    setNotifications((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, is_read: true } : item
-      )
-    );
-
-    setUnreadCount((current) => Math.max(0, current - 1));
-
-    try {
-      await markNotificationRead(id);
-    } catch {
-      // Restore the unread state if the request fails.
-      setNotifications((current) =>
-        current.map((item) =>
-          item.id === id ? { ...item, is_read: false } : item
-        )
-      );
-
-      setUnreadCount((current) => current + 1);
-      toast.error("Couldn't update this notification. Please try again.");
-    }
-  }
-
-  async function markAllAsRead() {
-    if (unreadCount === 0 || markingAll) return;
-
-    setMarkingAll(true);
-
-    const previousNotifications = notifications;
-    const previousCount = unreadCount;
-
-    setNotifications((current) =>
-      current.map((item) => ({ ...item, is_read: true }))
-    );
-    setUnreadCount(0);
-
-    try {
-      await markAllNotificationsRead();
-      toast.success("All notifications marked as read.");
-    } catch {
-      setNotifications(previousNotifications);
-      setUnreadCount(previousCount);
-      toast.error("Couldn't mark all notifications as read.");
-    } finally {
-      setMarkingAll(false);
-    }
-  }
-
-
-  async function handleDeleteNotification(id: number) {
-    const notification = notifications.find((item) => item.id === id);
-    if (!notification || deletingIds.includes(id)) return;
-
-    const previousNotifications = notifications;
-    const wasUnread = !notification.is_read;
-
-    setNotifications((current) => current.filter((item) => item.id !== id));
-    if (wasUnread) {
-      setUnreadCount((current) => Math.max(0, current - 1));
-    }
-    setDeletingIds((current) => [...current, id]);
-
-    try {
-      await deleteNotification(id);
-      toast.success("Notification deleted.");
-    } catch {
-      setNotifications(previousNotifications);
-      if (wasUnread) {
-        setUnreadCount((current) => current + 1);
-      }
-      toast.error("Couldn't delete this notification. Please try again.");
-    } finally {
-      setDeletingIds((current) => current.filter((item) => item !== id));
-    }
-  }
-
   async function handleNotificationClick(notification: NotificationDto) {
     if (openingLetterId === notification.id) return;
-    await markAsRead(notification.id);
+    if (!await mutate("read", notification.id)) return;
 
     if (!notification.link) return;
     // Django uses /posts/:id/ while the frontend detail page is /post/:id.
@@ -224,7 +95,6 @@ export default function NotificationsPage() {
 
       if (letterId) {
         setOpeningLetterId(notification.id);
-
 
         try {
           const inbox = await getLetterInbox();
@@ -248,7 +118,7 @@ export default function NotificationsPage() {
             router.push(destination);
           }
         } catch {
-          reportFailure(setError, "We couldn’t open that letter. Please try again from your inbox.");
+          toast.error("We couldn’t open that letter. Please try again from your inbox.");
         } finally {
           setOpeningLetterId(null);
         }
@@ -258,12 +128,6 @@ export default function NotificationsPage() {
     }
 
     router.push(destination);
-  }
-
-  function loadMore() {
-    if (!loadingMore && hasMore) {
-      loadNotifications(page + 1);
-    }
   }
 
   return (
@@ -285,13 +149,13 @@ export default function NotificationsPage() {
           </p>
         </div>
 
-        {unreadCount > 0 && (
+        {unreadCount !== null && unreadCount > 0 && (
           <button
-            onClick={markAllAsRead}
-            disabled={markingAll}
+            onClick={() => mutate("all")}
+            disabled={saving}
             className="text-xs font-semibold text-purple-500 transition hover:text-purple-400 disabled:opacity-50"
           >
-            {markingAll ? "Updating..." : "Mark all as read"}
+            {saving ? "Updating..." : "Mark all as read"}
           </button>
         )}
       </div>
@@ -304,12 +168,12 @@ export default function NotificationsPage() {
           </p>
 
           <p className="mt-1 text-xs text-muted">
-            {unreadCount} unread notifications
+            {unreadCount === null ? "Unread count unavailable" : unreadCount + (unreadCount === 1 ? " unread notification" : " unread notifications")}
           </p>
         </div>
 
         <span className="flex h-10 min-w-10 items-center justify-center rounded-xl bg-purple-500/10 px-3 text-sm font-semibold text-purple-500">
-          {unreadCount}
+          {unreadCount ?? "\u2026"}
         </span>
       </div>
 
@@ -337,7 +201,7 @@ export default function NotificationsPage() {
       {/* Error */}
       {error && (
           <button
-            onClick={() => loadNotifications()}
+            onClick={retry}
             className="ml-2 font-semibold underline"
           >
             Retry
@@ -354,11 +218,14 @@ export default function NotificationsPage() {
               Loading notifications...
             </p>
           </div>
-        ) : filteredNotifications.length > 0 ? (
+        ) : error && !notifications.length ? null : filteredNotifications.length > 0 ? (
           filteredNotifications.map((notification) => {
             const actor = notification.actor_info;
-            const isAnonymous = notification.type === "letter" || actor.type === "anonymous";
-            const isSystem = actor.type === "system";
+            const title = displayTitle(notification);
+            // Django currently derives comment/reply masking from the post.
+            const isAnonymous = notification.type === "letter" || notification.type === "comment"
+              || notification.target_is_anonymous !== false || !actor || actor.type === "anonymous";
+            const isSystem = !isAnonymous && actor.type === "system";
 
             return (
               <div
@@ -372,8 +239,8 @@ export default function NotificationsPage() {
                 <button
                   type="button"
                   onClick={() => handleNotificationClick(notification)}
-                  disabled={openingLetterId === notification.id}
-                  aria-label={`Open notification: ${notification.masked_title}`}
+                  disabled={saving || openingLetterId !== null}
+                  aria-label={`Open notification: ${title}`}
                   className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:cursor-wait"
                 >
                   <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-lg text-purple-500">
@@ -400,9 +267,9 @@ export default function NotificationsPage() {
                     )}
                   </span>
 
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <span className="block text-sm font-semibold text-foreground">
-                      {notification.masked_title}
+                      {title}
                     </span>
 
                     {notification.body && (
@@ -439,15 +306,12 @@ export default function NotificationsPage() {
 
                 <button
                   type="button"
-                  onClick={() => handleDeleteNotification(notification.id)}
-                  disabled={deletingIds.includes(notification.id)}
+                  onClick={() => mutate("delete", notification.id)}
+                  disabled={saving}
                   aria-label="Delete notification"
                   title="Delete notification"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-red-500/10 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {deletingIds.includes(notification.id) ? (
-                    <OrnderSpinner size={16} label="Deleting notification" className="text-current" />
-                  ) : (
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
@@ -462,7 +326,6 @@ export default function NotificationsPage() {
                         d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"
                       />
                     </svg>
-                  )}
                 </button>
               </div>
             );
@@ -470,11 +333,11 @@ export default function NotificationsPage() {
         ) : (
           <div className="rounded-xl border border-theme bg-surface px-5 py-14 text-center">
             <p className="font-medium text-foreground">
-              Nothing to see here yet
+              {hasMore ? "No matches on these pages" : "Nothing to see here yet"}
             </p>
 
             <p className="mt-2 text-sm text-muted">
-              {activeFilter === "Unread"
+              {hasMore ? "Load more to check older notifications." : activeFilter === "Unread"
                 ? "You're all caught up."
                 : `You don't have any ${
                     activeFilter === "All"
@@ -489,7 +352,7 @@ export default function NotificationsPage() {
         {!loading && hasMore && (
           <button
             onClick={loadMore}
-            disabled={loadingMore}
+            disabled={loadingMore || saving}
             className="w-full rounded-xl border border-theme bg-surface py-3 text-sm font-semibold text-purple-500 transition hover:bg-surface-elevated disabled:opacity-50"
           >
             {loadingMore ? "Loading..." : "Load more"}

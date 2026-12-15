@@ -4,7 +4,7 @@ import { toast, reportFailure } from "@/lib/toast";
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -31,6 +31,7 @@ export default function LettersPage({
 }: {
   initialLetterId?: string;
 } = {}) {
+  const opened = useRef<string | null>(null);
   const [letters, setLetters] = useState<LetterDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -47,15 +48,24 @@ export default function LettersPage({
     }
 
     try {
-      const response = await getLetterInbox();
-      setLetters(response.results ?? []);
+      let response = await getLetterInbox();
+      const rows = new Map(response.results.map(letter => [letter.id, letter]));
+      let page = 1;
+      // Django has no single-letter GET. Only follow numbered pages for deep links.
+      while (initialLetterId && !rows.has(initialLetterId) && response.next && rows.size < response.count) {
+        const previous = rows.size;
+        response = await getLetterInbox(++page);
+        for (const letter of response.results) rows.set(letter.id, letter);
+        if (rows.size === previous) break;
+      }
+      setLetters([...rows.values()]);
     } catch {
       reportFailure(setError, "We couldn’t bring your letters in. Please try again.");
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [initialLetterId]);
 
   useEffect(() => {
     // Intentional data fetch on mount; request completion updates the inbox state.
@@ -85,7 +95,7 @@ export default function LettersPage({
   }, [selectedLetter]);
 
   useEffect(() => {
-    if (!initialLetterId || isLoading || error || selectedLetter) return;
+    if (!initialLetterId || opened.current === initialLetterId || isLoading || error || selectedLetter) return;
 
     const letter = letters.find((item) => item.id === initialLetterId);
     if (!letter) {
@@ -93,7 +103,10 @@ export default function LettersPage({
       return;
     }
 
-    const timer = window.setTimeout(() => void openLetter(letter), 0);
+    const timer = window.setTimeout(() => {
+      opened.current = initialLetterId;
+      void openLetter(letter);
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [initialLetterId, isLoading, error, letters, selectedLetter]);
 

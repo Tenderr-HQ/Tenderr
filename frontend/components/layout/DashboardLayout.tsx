@@ -1,6 +1,7 @@
 
 "use client";
 
+import { NotificationProvider } from "@/lib/hooks/useUnreadNotifications";
 import { toast } from "@/lib/toast";
 
 import { useCallback, useState } from "react";
@@ -50,6 +51,7 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
+      <NotificationProvider>
       {/* Desktop Sidebar */}
       <Sidebar
         collapsed={sidebarCollapsed}
@@ -101,6 +103,7 @@ export default function DashboardLayout({
           onPublished={handlePostPublished}
         />
       )}
+      </NotificationProvider>
     </div>
   );
 }

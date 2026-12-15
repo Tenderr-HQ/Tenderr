@@ -11,6 +11,7 @@
  * The UI catches it and renders `error.message` — no
  * raw DRF payload ever leaks to the user.
  */
+import { retrySeconds, rateMessage } from "./rate-limit";
 import axios, { AxiosError } from 'axios';
 
 export class ApiError extends Error {
@@ -58,6 +59,13 @@ export class ApiError extends Error {
   }
 }
 
+// No implicit retry at the transport layer. Only safe read owners opt in.
+export function transientReadDelay(error: unknown, failures: number, baseMs: number, maxRetries: number) {
+  if (!(error instanceof ApiError) || failures > maxRetries || failures < 1) return null;
+  if (error.code !== "network" && ![500, 502, 503, 504].includes(error.status)) return null;
+  return Math.min(300000, baseMs * 2 ** (failures - 1));
+}
+
 const fallback = "Something went wrong. Please try again.";
 
 // Reject technical diagnostics and sensitive values before they reach a live region.
@@ -80,11 +88,12 @@ const responses: Record<number, string> = {
   404: "This item could not be found.",
   409: "This change conflicts with an existing record.",
   422: "Check your entries and try again.",
-  429: "Too many requests. Please wait and try again.",
+  429: rateMessage,
 };
 
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
+  if (axios.isCancel(error)) return new ApiError({ status: 0, code: "cancelled", message: "Request cancelled." });
   // Network error (no response)
   if (axios.isAxiosError(error) && !error.response) {
     return new ApiError({
@@ -105,8 +114,8 @@ export function toApiError(error: unknown): ApiError {
 
     const defaultMessage = responses[status] ?? fallback;
     if (status === 429) {
-      const seconds = Number(axErr.response?.headers?.["retry-after"]);
-      return new ApiError({ status, message: defaultMessage, retryAfter: seconds > 0 ? seconds : 60 });
+      const seconds = retrySeconds(axErr.response?.headers?.["retry-after"]);
+      return new ApiError({ status, message: defaultMessage, retryAfter: seconds });
     }
     const describe = (value: string) => [400, 403, 404, 409, 422].includes(status)
       ? safeMessage(value, defaultMessage) : defaultMessage;

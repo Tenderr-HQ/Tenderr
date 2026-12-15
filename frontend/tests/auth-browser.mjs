@@ -1,14 +1,21 @@
 // Browser HTTPS origin is mapped to the local production server. Only Django is mocked.
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { measure } from "./rate-browser.mjs";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { verifyEmailFlows } from "./verification.mjs";
 import { chromium } from "playwright-core";
 
-const local="http://127.0.0.1:3497";
+const port=process.argv.includes("--measure") ? "3496" : "3497";
+const local="http://127.0.0.1:"+port;
 const origin="https://ornder.fixture.invalid";
-const server=spawn(process.execPath,["--require","./tests/auth-upstream.cjs","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3497"],{
-  env:{...process.env,FRONTEND_URL:origin,DJANGO_API_URL:"https://django.fixture.invalid",JWT_ACCESS_COOKIE:"fixture_access",JWT_REFRESH_COOKIE:"fixture_refresh"},
+const directory=mkdtempSync(join(tmpdir(),"ornder-counts-"));
+const file=join(directory,"requests");
+const server=spawn(process.execPath,["--require","./tests/auth-upstream.cjs","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",port],{
+  env:{...process.env,ORNDER_TEST_COUNTS:file,FRONTEND_URL:origin,DJANGO_API_URL:"https://django.fixture.invalid",JWT_ACCESS_COOKIE:"fixture_access",JWT_REFRESH_COOKIE:"fixture_refresh"},
   windowsHide:true,stdio:"ignore"
 });
 let browser;
@@ -32,7 +39,9 @@ try {
     });
     return context;
   }
-  if (process.argv.includes("--verification")) {
+  if (process.argv.includes("--measure")) {
+    await measure(openContext,origin,()=>readFileSync(file,"utf8").trim().split("\n"));
+  } else if (process.argv.includes("--verification")) {
     await verifyEmailFlows(openContext, origin);
   } else for(const width of [375,1280]) {
     const context=await openContext(width);
@@ -87,4 +96,5 @@ try {
 } finally {
   await browser?.close();
   server.kill();
+  rmSync(directory,{recursive:true,force:true});
 }

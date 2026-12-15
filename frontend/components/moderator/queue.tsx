@@ -30,6 +30,7 @@ export default function ModerationQueue({ mode = "all" }: { mode?: QueueMode }) 
   const [exiting, setExiting] = useState<string[]>([]);
 
   const refresh = useCallback(async (silent = false) => {
+    if (silent && document.hidden) return;
     if (!silent) setLoading(true);
     setError("");
     try {
@@ -39,11 +40,11 @@ export default function ModerationQueue({ mode = "all" }: { mode?: QueueMode }) 
       setFlagCount(flagData.count);
       setReportCount(reportData.count);
     } catch (cause) {
-      reportFailure(setError, cause instanceof Error ? cause.message : "Could not load the moderation queues.");
+      if (!silent) reportFailure(setError, cause instanceof Error ? cause.message : "Could not load the moderation queues.");
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void Promise.resolve().then(() => refresh()); const timer = window.setInterval(() => void refresh(true), 60_000); return () => window.clearInterval(timer); }, [refresh]);
+  useEffect(() => { void Promise.resolve().then(() => refresh()); const timer = window.setInterval(() => void refresh(true), 300_000); return () => window.clearInterval(timer); }, [refresh]);
 
   const shownFlags = useMemo(() => flags.filter((item) => (severity === "all" || item.severity === severity) && (contentType === "all" || item.content_type === contentType)).sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()), [flags, severity, contentType]);
   const shownReports = useMemo(() => reports.filter((item) => contentType === "all" || item.content_type === contentType).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()), [reports, contentType]);

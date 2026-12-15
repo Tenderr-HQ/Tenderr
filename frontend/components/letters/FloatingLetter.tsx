@@ -20,11 +20,13 @@ export default function FloatingLetter() {
   const [phase, setPhase] = useState<OpeningPhase>("closed");
 
   const activeLetterId = useRef<string | null>(null);
+  const lastCheck = useRef(0);
   const mounted = useRef(false);
 
   const loadUnreadLetter = useCallback(async () => {
     if (activeLetterId.current) return;
 
+    lastCheck.current = Date.now();
     try {
       const inbox = await getLetterInbox();
       if (!mounted.current || activeLetterId.current) return;
@@ -38,17 +40,22 @@ export default function FloatingLetter() {
   useEffect(() => {
     mounted.current = true;
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") void loadUnreadLetter();
+      if (mounted.current && document.visibilityState === "visible" && Date.now() - lastCheck.current >= 30000) void loadUnreadLetter();
     };
 
     refreshWhenVisible();
-    const interval = window.setInterval(refreshWhenVisible, 60_000);
+    const interval = window.setInterval(refreshWhenVisible, 300_000);
+    function stop() {
+      mounted.current = false;
+      window.clearInterval(interval);
+    }
+    window.addEventListener("ornder:session-change", stop);
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
-      mounted.current = false;
-      window.clearInterval(interval);
+      stop();
+      window.removeEventListener("ornder:session-change", stop);
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };

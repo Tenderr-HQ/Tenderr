@@ -109,6 +109,8 @@ async function checkHeader(header, expectRing, long=true) {
 
 async function select(name) {
   await open(0);
+  // The menu waits for the profile permission lookup before exposing this action.
+  await action(name).waitFor();
   assert.equal(await action(name).locator("svg").count(),1);
   await action(name).click();
   await page.getByRole("menu").waitFor({state:"hidden"});

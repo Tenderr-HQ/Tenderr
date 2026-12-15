@@ -295,10 +295,73 @@ test("unverified sessions can check status but cannot read protected data or mut
 
 test("rate limits pass through and a public verification link never creates a session", async () => {
   global.fetch = async () => Response.json({detail:"Wait"}, {status:429,headers:{"Retry-After":"125"}});
-  assert.equal((await api(request("GET",old))).headers.get("retry-after"),"125");
+  assert.equal((await api(request("GET",accessName+"=limited"))).headers.get("retry-after"),"125");
   assert.equal((await auth("email/resend",old)).headers.get("retry-after"),"125");
   global.fetch = async () => json({detail:"Email verified.", ...pair});
   const result = await auth("email/verify");
   assert.deepEqual(await result.json(), {success:true});
   assert.equal(result.cookies.getAll().length,0);
+});
+
+test("expired access refreshes before fetching an authenticated notification count",async()=>{
+  const calls:string[]=[];
+  global.fetch=async(url,init)=>{
+    const path=new URL(String(url)).pathname;
+    calls.push(path);
+    if(path==="/api/auth/refresh/")return json(pair);
+    if(new Headers(init?.headers).get("authorization")!=="Bearer "+access)return invalid();
+    if(path==="/api/accounts/me/")return json(user);
+    assert.equal(path,"/api/notifications/unread-count/");
+    return json({count:7});
+  };
+  const result=await api(request("GET",old),"notifications/unread-count");
+  assert.deepEqual(await result.json(),{count:7});
+  assert.equal(calls.filter(path=>path.endsWith("/refresh/")).length,1);
+  assert.match(result.headers.get("cache-control")!,/no-store/);
+});
+
+test("refresh, auth and non-JSON upstream throttles retain cooldown without clearing credentials", async()=>{
+  const date=new Date(Date.now()+3600000).toUTCString();
+  let calls=0;
+  global.fetch=async()=>{
+    calls++;
+    return new Response("busy",{status:429,headers:{"Retry-After":date}});
+  };
+  for(const result of [await api(request("GET",refreshName+"=limited-refresh")),await auth("login"),await api(request("GET",accessName+"=date-limit"))]){
+    assert.equal(result.status,429);
+    assert.ok(Number(result.headers.get("retry-after"))>=3599);
+    assert.equal(result.cookies.getAll().length,0);
+    assert.equal(result.headers.has("x-auth-session-expired"),false);
+  }
+  assert.equal(calls,3);
+  assert.equal((await auth("refresh", refreshName+"=limited-refresh")).status,429);
+  const blocked=await api(request("POST",accessName+"=date-limit","{}"),"notifications/read-all");
+  assert.equal(blocked.status,429);
+  assert.equal(calls,3);
+});
+
+test("server authorization batches concurrent calls by access credential and rechecks the next request",async()=>{
+  const checks:string[]=[];
+  global.fetch=async(url,init)=>{
+    if(new URL(String(url)).pathname==="/api/accounts/me/"){
+      checks.push(new Headers(init?.headers).get("authorization")!);
+      return json(user);
+    }
+    return json({});
+  };
+  const read=(id:string)=>api(request("GET",accessName+"="+id),"posts");
+  await Promise.all([read("A"),read("A"),read("B"),read("B")]);
+  assert.deepEqual(checks.sort(),["Bearer A","Bearer B"]);
+  await read("A");
+  assert.equal(checks.length,3);
+});
+
+test("Django verification denial remains a 403 for exact permission-protected endpoints",async()=>{
+  global.fetch=async()=>json({detail:"Please verify your email address to continue."},403);
+  for(const path of ["notifications/read-all","communities/garden/join","communities/garden/leave",
+    "communities/garden/discussions/create","accounts/me/username"]){
+    const result=await api(request("POST",old,"{}"),path);
+    assert.equal(result.status,403);
+    assert.equal(result.headers.get("x-ornder-verification-required"),"true");
+  }
 });

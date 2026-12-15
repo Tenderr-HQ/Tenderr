@@ -4,14 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EmailFlowButton, EmailFlowCard, EmailFlowLink } from "@/components/auth/EmailFlowCard";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
-import { clearCachedMe, getMe, rememberVerifiedViewer } from "@/lib/api/accounts";
+import { clearCachedMe, getMe, checkViewer, handOffViewer } from "@/lib/api/accounts";
 import { logout, resendVerificationEmail, verifyEmail } from "@/lib/api/auth";
-import { ApiError, toApiError } from "@/lib/api/errors";
+import { fallbackSeconds, verificationInterval, rateMessage } from "@/lib/api/rate-limit";
+import { ApiError, toApiError, transientReadDelay } from "@/lib/api/errors";
 import type { MeDto } from "@/lib/api/types";
 import { toast } from "@/lib/toast";
 
 type LinkState = "none" | "verified" | "invalid" | "unavailable";
-type View = { status: "checking" | "waiting" | "signed-out" | "retry" | "complete"; me?: MeDto };
+type View = { status: "checking" | "waiting" | "signed-out" | "retry" | "paused" | "complete"; me?: MeDto };
 const success = "Email verified successfully.";
 
 function masked(email: string) {
@@ -20,9 +21,9 @@ function masked(email: string) {
   return name[0] + "***@" + domain[0] + "***" + (domain.includes(".") ? domain.slice(domain.lastIndexOf(".")) : "");
 }
 
-async function currentUser(signal?: AbortSignal) {
+async function currentUser(signal?: AbortSignal, reuse = false) {
   try {
-    const me = await getMe(signal);
+    const me = await (signal && reuse ? checkViewer(signal) : getMe(signal));
     if (!me?.id || typeof me.is_email_verified !== "boolean") throw new Error("Invalid verification status");
     return me;
   } catch (error) {
@@ -55,6 +56,7 @@ function VerificationFlow({ token }: { token: string }) {
   const [view, setView] = useState<View>({ status: "checking" });
   const [attempt, setAttempt] = useState(0);
   const [resending, setResending] = useState(false);
+  const [limitedUntil, setLimitedUntil] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const sending = useRef(false);
@@ -69,6 +71,7 @@ function VerificationFlow({ token }: { token: string }) {
     let busy = false;
     let timer: number | undefined;
     let failures = 0;
+    let warned = false;
     let retryAt = 0;
     let checks = 0;
     let channel: BroadcastChannel | undefined;
@@ -82,12 +85,13 @@ function VerificationFlow({ token }: { token: string }) {
       channel?.close();
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("focus", wake);
+      window.removeEventListener("ornder:session-change", finish);
     }
     stop.current = finish;
 
     function schedule(ms: number) {
       window.clearTimeout(timer);
-      if (!stopped && !document.hidden) timer = window.setTimeout(check, ms);
+      if (!stopped && !document.hidden) timer = window.setTimeout(check, Math.min(ms, 2147483647));
     }
 
     function wake() {
@@ -101,7 +105,7 @@ function VerificationFlow({ token }: { token: string }) {
       if (retryAt > Date.now()) return schedule(retryAt - Date.now());
       busy = true;
       try {
-        const me = await currentUser(controller.signal);
+        const me = await currentUser(controller.signal, !checks && !token);
         if (stopped) return;
         if (!me || (expectedId.current && expectedId.current !== me.id)) {
           finish();
@@ -116,7 +120,7 @@ function VerificationFlow({ token }: { token: string }) {
           const transitioned = expectedId.current === me.id;
           if (transitioned) channel?.postMessage("check");
           finish();
-          rememberVerifiedViewer(me);
+          handOffViewer(me);
           if (transitioned || outcome === "verified") toast.success(success);
           if (!token || transitioned) {
             router.replace("/home");
@@ -129,23 +133,41 @@ function VerificationFlow({ token }: { token: string }) {
         }
         if (!checks && outcome === "verified") toast.info("Link accepted. This account is still awaiting verification.");
         failures = 0;
+        warned = false;
         expectedId.current = me.id;
         setView({ status: "waiting", me });
-        // Stay responsive initially without exhausting Django's daily user quota.
+        setLimitedUntil(0);
         checks++;
-        schedule(checks <= 75 ? 4000 : checks <= 120 ? 15000 : 120000);
+        retryAt = Date.now() + verificationInterval;
+        schedule(verificationInterval);
       } catch (error) {
         if (stopped) return;
-        failures++;
-        const delay = error instanceof ApiError && error.retryAfter
-          ? error.retryAfter * 1000 : Math.min(60000, 4000 * 2 ** Math.min(failures, 4));
+        const throttled = error instanceof ApiError && error.isRateLimited;
+        const delay = throttled
+          ? (error.retryAfter ?? fallbackSeconds) * 1000
+          : transientReadDelay(error, ++failures, verificationInterval, 4);
+        if (delay === null) {
+          finish();
+          setLimitedUntil(0);
+          setView({ status: "paused" });
+          toast.error("Unable to check your session. Please try again.");
+          return;
+        }
         retryAt = Date.now() + delay;
-        if (failures === 1) toast.warning("Unable to check verification right now. We'll retry automatically.");
+        if (throttled) {
+          if (!warned) toast.warning(rateMessage);
+          warned = true;
+          setLimitedUntil(retryAt);
+        } else {
+          setLimitedUntil(0);
+          if (failures === 1) toast.warning("Unable to check verification right now. We'll retry automatically.");
+        }
         if (!expectedId.current) setView({ status: "retry" });
         schedule(delay);
       } finally { busy = false; }
     }
 
+    window.addEventListener("ornder:session-change", finish);
     async function start() {
       if (token) {
         linkRequest.current ??= consumeLink(token);
@@ -224,6 +246,7 @@ function VerificationFlow({ token }: { token: string }) {
   const title = waiting ? "Verify your email" : verifiedLink ? "Email verified" : "Email verification";
   const description = waiting
     ? "Check the inbox for " + masked(view.me?.email ?? "") + ". Open your Ornder verification link on any device. This page will continue automatically once this account is verified."
+    : view.status === "paused" ? "Check your session again or switch accounts."
     : view.status === "retry" ? "Keep this page open while we reconnect."
     : view.status === "complete" ? "You are signed in as " + masked(view.me?.email ?? "") + "."
     : verifiedLink ? "Sign in to use Ornder on this device. If you have a verification page open elsewhere, it will continue automatically."
@@ -232,6 +255,11 @@ function VerificationFlow({ token }: { token: string }) {
   return (
     <EmailFlowCard title={title} description={description} tone={verifiedLink && !waiting ? "success" : "default"}>
       <div className="space-y-4">
+        {view.status === "paused" && <EmailFlowButton type="button" onClick={() => {
+          setView({ status: "checking" });
+          setAttempt(n => n + 1);
+        }}>Check session again</EmailFlowButton>}
+        {!!limitedUntil && <p className="text-sm text-muted">Verification checks resume at {new Date(limitedUntil).toLocaleString()}.</p>}
         {waiting && <>
           <div role="status" className="flex items-center gap-2 text-sm text-muted">
             <OrnderSpinner size="sm" label="Waiting" /> Waiting for verification

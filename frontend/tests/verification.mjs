@@ -52,7 +52,7 @@ export async function verifyEmailFlows(openContext, origin) {
   await phone.getByRole("heading",{name:"Email verified"}).waitFor();
   await phone.getByText("Go to login",{exact:true}).waitFor();
   assert(!(await mobile.cookies()).some(c=>c.name.startsWith("fixture_")));
-  await page.waitForURL(origin+"/home");
+  await page.waitForURL(origin+"/home",{timeout:40000});
   await page.getByRole("button",{name:"Account menu",exact:true}).waitFor();
   assert.equal(await success(page).count(),1);
   const after = requests;
@@ -84,7 +84,7 @@ export async function verifyEmailFlows(openContext, origin) {
   const clicker=await fourth.newPage();
   await clicker.goto(link("focus"));
   await clicker.getByRole("heading",{name:"Email verified"}).waitFor();
-  await delay(4500);
+  await delay(30500);
   assert.equal(checks,0);
   await tab.evaluate(()=>{
     delete document.hidden;
