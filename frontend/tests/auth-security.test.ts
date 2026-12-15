@@ -111,6 +111,7 @@ test("bounded retry preserves JSON and multipart bytes, query and slash",async()
     let calls=0;
     global.fetch=async(url,init)=>{
       if(String(url).endsWith("/auth/refresh/"))return json(pair);
+      if (String(url).endsWith("/accounts/me/") && (init?.method ?? "GET") === "GET") return json(user);
       calls++;
       assert.equal(String(url),"https://service.example.test/api/"+path+"/?limit=3");
       assert.equal(init?.method,method);
@@ -131,7 +132,7 @@ test("bounded retry preserves JSON and multipart bytes, query and slash",async()
 test("no replay on ambiguous failure, redirects or unrelated 401",async()=>{
   for(const [status,expected] of [[0,502],[302,502],[500,500],[401,401]]){
     let calls=0;
-    global.fetch=async()=>{calls++;if(!status)throw new Error();return json({detail:"Rejected"},status);};
+    global.fetch=async url=>{if(String(url).endsWith("/accounts/me/"))return json(user);calls++;if(!status)throw new Error();return json({detail:"Rejected"},status);};
     const result=await api(request("POST",old,"{}"),"posts/create");
     assert.equal(calls,1);
     assert.equal(result.status,expected);
@@ -181,6 +182,7 @@ test("access-only renewal preserves the original refresh deadline, and a second 
       renewals++;
       return json({access});
     }
+    if (String(url).endsWith("/accounts/me/")) return json(user);
     attempts++;
     return invalid();
   };
@@ -255,6 +257,7 @@ test("FormData retry preserves generated boundaries and binary files for avatars
     let sends = 0;
     global.fetch = async (url, init) => {
       if (String(url).endsWith("/auth/refresh/")) return json(pair);
+      if (String(url).endsWith("/accounts/me/")) return json(user);
       const headers = new Headers(init?.headers);
       assert.equal(headers.get("content-type"), boundary);
       const raw = await new Response(init?.body).arrayBuffer();
@@ -270,4 +273,32 @@ test("FormData retry preserves generated boundaries and binary files for avatars
     assert.equal((await api(incoming, path)).status, 200);
     assert.equal(sends, 2);
   }
+});
+
+test("unverified sessions can check status but cannot read protected data or mutate even their own profile", async () => {
+  const pending = { ...user, is_email_verified: false };
+  let dataRequests = 0;
+  global.fetch = async (url, init) => {
+    if (!String(url).includes("/accounts/me/") || (init?.method ?? "GET") !== "GET") dataRequests++;
+    return json(pending);
+  };
+  assert.equal((await api(request("GET", old))).status, 200);
+  for (const [method, path] of [["GET","posts"],["GET","communities/hub"],["PATCH","accounts/me"],["POST","posts/create"],["GET","notifications"],["GET","moderation/flags"]]) {
+    const result = await api(request(method, old), path);
+    assert.equal(result.status, 403);
+    assert.equal(result.headers.get("x-ornder-verification-required"), "true");
+  }
+  assert.equal(dataRequests, 0);
+  global.fetch = async () => json({id:"unknown"});
+  assert.equal((await api(request("GET", old), "posts")).status, 502);
+});
+
+test("rate limits pass through and a public verification link never creates a session", async () => {
+  global.fetch = async () => Response.json({detail:"Wait"}, {status:429,headers:{"Retry-After":"125"}});
+  assert.equal((await api(request("GET",old))).headers.get("retry-after"),"125");
+  assert.equal((await auth("email/resend",old)).headers.get("retry-after"),"125");
+  global.fetch = async () => json({detail:"Email verified.", ...pair});
+  const result = await auth("email/verify");
+  assert.deepEqual(await result.json(), {success:true});
+  assert.equal(result.cookies.getAll().length,0);
 });

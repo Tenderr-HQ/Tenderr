@@ -18,6 +18,7 @@ export class ApiError extends Error {
   code: string;
   fields: Record<string, string[]>;
   raw: unknown;
+  retryAfter?: number;
 
   constructor(opts: {
     message: string;
@@ -25,6 +26,7 @@ export class ApiError extends Error {
     code?: string;
     fields?: Record<string, string[]>;
     raw?: unknown;
+    retryAfter?: number;
   }) {
     super(opts.message);
     this.name = 'ApiError';
@@ -32,6 +34,7 @@ export class ApiError extends Error {
     this.code = opts.code ?? 'unknown';
     this.fields = opts.fields ?? {};
     this.raw = opts.raw;
+    this.retryAfter = opts.retryAfter;
   }
 
   /** True for 401 — triggers the login redirect. */
@@ -101,6 +104,10 @@ export function toApiError(error: unknown): ApiError {
     const data = axErr.response?.data ?? {};
 
     const defaultMessage = responses[status] ?? fallback;
+    if (status === 429) {
+      const seconds = Number(axErr.response?.headers?.["retry-after"]);
+      return new ApiError({ status, message: defaultMessage, retryAfter: seconds > 0 ? seconds : 60 });
+    }
     const describe = (value: string) => [400, 403, 404, 409, 422].includes(status)
       ? safeMessage(value, defaultMessage) : defaultMessage;
 

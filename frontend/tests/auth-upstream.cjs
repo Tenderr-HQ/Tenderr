@@ -3,7 +3,8 @@ const upstream = "https://django.fixture.invalid";
 if (process.env.DJANGO_API_URL !== upstream) throw Error("Missing fixture origin");
 const original = global.fetch;
 const fixture = (id, kind, ttl) => ["fixture", Buffer.from(JSON.stringify({id,kind,exp:Math.floor(Date.now()/1000)+ttl})).toString("base64url"), "fixture"].join(".");
-const user = id => ({id,username:id,display_name:id,full_name:id,email:id+"@example.test",is_email_verified:true,is_profile_private:false,is_verified_admin:false,is_staff:false});
+const pending = new Set(["waiting", "same", "different", "focus", "switcher"]);
+const user = id => ({id,username:id,display_name:id,full_name:id,email:id+"@example.test",is_email_verified:!pending.has(id),is_profile_private:false,is_verified_admin:false,is_staff:false});
 const pair = id => ({access:fixture(id,"access",1800),refresh:fixture(id,"refresh",1209600)});
 const owners = new Map();
 function issue(id) {
@@ -22,6 +23,19 @@ global.fetch = async (url,init) => {
   const data=init?.body ? JSON.parse(init.body) : {};
   const token=new Headers(init?.headers).get("authorization")?.slice(7);
   const id=owners.get(token);
+  if(path==="/api/auth/oauth/" && data.id_token==="trusted-fixture") {
+    return Response.json({user:user("trusted"),...issue("trusted")});
+  }
+  if(path==="/api/auth/register/") {
+    const name=data.email.split("@")[0];
+    pending.add(name);
+    return Response.json({user:user(name),email_verification_required:true,...issue(name)});
+  }
+  if(path==="/api/auth/email/verify/") {
+    if(!pending.delete(data.token))return Response.json({detail:"Invalid or expired token."},{status:400});
+    return Response.json({detail:"Email verified."});
+  }
+  if(path==="/api/auth/email/resend/" && id) return new Response(null,{status:204});
   if(path==="/api/auth/login/") {
     if(data.password!=="Example123!") return Response.json({detail:"Invalid email or password."},{status:400});
     const name=data.email.split("@")[0];

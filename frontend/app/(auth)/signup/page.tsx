@@ -121,7 +121,7 @@ export default function SignupPage() {
     setGoogleAuthStage("loading");
 
     try {
-      await loginWithOAuth({
+      const { user } = await loginWithOAuth({
         provider: "google",
         id_token: credential,
       });
@@ -129,7 +129,7 @@ export default function SignupPage() {
       setGoogleAuthStage("success");
       toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
-        router.replace(afterLogin());
+        router.replace(user.is_email_verified === true ? afterLogin() : "/verify-email");
         router.refresh();
       }, 1100);
     } catch (err: unknown) {
@@ -159,7 +159,7 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const { email_verification_required: needsVerification } = await register({
+      const { user, email_verification_required } = await register({
         full_name: fullName.trim(),
         username: username.trim(),
         email: email.trim(),
@@ -167,7 +167,8 @@ export default function SignupPage() {
         password_confirm: confirmPassword,
       });
 
-      toast.success(needsVerification ? "Account created. Check your inbox for a verification link." : "Account created successfully.");
+      const needsVerification = user.is_email_verified !== true || email_verification_required === true;
+      toast.success("Account created successfully.");
       router.replace(needsVerification ? "/verify-email" : afterLogin());
       router.refresh();
     } catch (err: unknown) {

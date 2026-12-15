@@ -104,7 +104,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     }
     if (!response.ok) {
       const data = await objectBody(response).catch(() => ({}));
-      return persist(rejected(action, response.status, data), updated);
+      const error = rejected(action, response.status, data);
+      const delay = response.headers.get("retry-after");
+      if (response.status === 429 && delay && /^\d+$/.test(delay)) error.headers.set("Retry-After", delay);
+      return persist(error, updated);
     }
     if (response.status === 204 && action === "email/resend") {
       return persist(new NextResponse(null, { status: 204, headers: privateHeaders }), updated);
