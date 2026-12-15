@@ -1,35 +1,34 @@
+# apps/notifications/services/create.py
 """
 Factory functions for creating notifications.
 
-WHY A SERVICE LAYER?
-  Notification creation is called from many places (posts, communities,
-  moderation, accounts). If each caller built the row directly they
-  would drift on:
-    - title format
-    - anonymity masking
-    - whether to skip self-notifications
-    - whether to set `link`
+TRANSACTION SAFETY:
+  All helpers must be called INSIDE the same transaction as the
+  interaction that triggers them. If the interaction rolls back,
+  the notification is rolled back with it. See the view-level
+  integration in Fix 2 below.
 
-  Centralizing creation here means a future change ("stop notifying
-  users of their own reactions") is a one-line edit, not a search-
-  and-replace across four apps.
+ANONYMITY CONTRACT (CRITICAL):
+  `target_is_anonymous` is set from the ACTOR'S choice on the
+  specific content, not from any parent content. Specifically:
+    - Comment notification → `comment.is_anonymous`
+    - Reply notification → `reply.is_anonymous`
+    - Letter notification → `letter.is_sender_anonymous`
+    - Reaction notification → `post.is_anonymous` (reactions
+      are always anonymous — see note below)
+    - Discussion message → `message.is_anonymous`
 
-RULES IMPLEMENTED HERE:
-  1. Users are never notified about their own actions.
-  2. Anonymous content always results in an actor-less notification.
-  3. Titles are built from templates — NEVER include actor usernames.
-  4. `link` is a relative path the frontend can navigate to.
+  This corrects a previous defect where the notification was
+  masked based on the parent post's anonymity, not the actor's.
 """
 import logging
-
-from django.utils import timezone
 
 from apps.notifications.models import Notification
 
 logger = logging.getLogger(__name__)
 
 
-# Low-level creator — used by all higher-level helpers
+# Low-level creator
 
 def create_notification(
     *,
@@ -44,21 +43,16 @@ def create_notification(
     """
     Insert a notification row.
 
-    Returns None (and skips insert) if:
+    Returns None (skips insert) if:
       - `user` is None
       - `actor` is the same user (never notify yourself)
       - `type` is not a known type
-
-    Sets `target_is_anonymous` from the caller. Callers must pass
-    this correctly — the serializer trusts it.
     """
     if user is None:
         return None
     if actor is not None and actor.id == user.id:
         return None
 
-    # Basic sanity — the DB has the enum but a bad type string
-    # would blow up the insert. Guard first.
     from apps.notifications.constants import NOTIFICATION_TYPES
     valid_types = {t[0] for t in NOTIFICATION_TYPES}
     if type not in valid_types:
@@ -76,30 +70,42 @@ def create_notification(
     )
 
 
-# Higher-level helpers — one per domain event
+# Domain-event helpers
 
 def notify_comment(*, post, comment) -> Notification | None:
     """
-    Called when a new comment is created on a post.
-    The recipient is the post's author; the actor is the commenter.
+    A new top-level comment was created on a post.
+    Recipient: post's author.
+    Actor: commenter.
+
+    ANONYMITY: Uses the COMMENT'S is_anonymous, not the post's.
+    A user who comments publicly on an anonymous post is notifying
+    as a public user — the notification shows their real name.
+    A user who comments anonymously on a public post is notifying
+    anonymously — the notification masks them.
+
+    The `post.is_anonymous` flag controls how the FEED renders the
+    post, but it does not control how the notification about a
+    comment on that post renders the commenter.
     """
     return create_notification(
         user=post.author,
         actor=comment.author,
         type='comment',
-        # Title is deliberately actor-free. The serializer masks it
-        # again if needed — defence in depth.
         title='New comment on your post',
         body=(comment.content or '')[:120],
         link=f'/posts/{post.id}/',
-        target_is_anonymous=post.is_anonymous,
+        target_is_anonymous=comment.is_anonymous,   # ← FIXED
     )
 
 
 def notify_reply(*, parent_comment, reply) -> Notification | None:
     """
-    Called when a reply is created on a top-level comment.
-    The recipient is the parent comment's author.
+    A reply was added to a comment.
+    Recipient: parent comment's author.
+    Actor: reply author.
+
+    ANONYMITY: Uses the REPLY'S is_anonymous.
     """
     return create_notification(
         user=parent_comment.author,
@@ -108,13 +114,27 @@ def notify_reply(*, parent_comment, reply) -> Notification | None:
         title='New reply to your comment',
         body=(reply.content or '')[:120],
         link=f'/posts/{parent_comment.post_id}/',
-        target_is_anonymous=parent_comment.post.is_anonymous,
+        target_is_anonymous=reply.is_anonymous,   # ← FIXED
     )
 
 
 def notify_reaction(*, post, reactor, reaction_type: str) -> Notification | None:
     """
-    Called when someone reacts to a post.
+    Someone reacted to a post (love or me_too).
+
+    Recipient: post's author.
+    Actor: reactor.
+
+    ANONYMITY NOTE:
+      Reactions have no anonymity flag of their own — they are
+      inhererently anonymous (a reaction is just a count, no identity
+      attached in the UI). For notifications, use the POST'S
+      anonymity:
+        - Anonymous post → "Someone sent love" (don't reveal reactor)
+        - Public post → the reactor's public profile can be shown
+
+      This matches user expectation: reacting to an anonymous post
+      does not make you "known" to the author.
     """
     type_label = 'love' if reaction_type == 'love' else '"me too"'
     return create_notification(
@@ -129,7 +149,12 @@ def notify_reaction(*, post, reactor, reaction_type: str) -> Notification | None
 
 def notify_letter(*, post, letter) -> Notification | None:
     """
-    Called when an anonymous letter is sent to a post's author.
+    An anonymous letter arrived.
+
+    Recipient: post's author.
+    Actor: letter sender.
+
+    ANONYMITY: Uses `letter.is_sender_anonymous`.
     """
     return create_notification(
         user=post.author,
@@ -138,15 +163,19 @@ def notify_letter(*, post, letter) -> Notification | None:
         title='You received a new letter',
         body=(letter.content or '')[:120],
         link=f'/letters/{letter.id}/',
-        target_is_anonymous=letter.is_sender_anonymous,
+        target_is_anonymous=letter.is_sender_anonymous,   # ← correct
     )
 
 
 def notify_discussion_message(*, discussion, message, participant) -> Notification | None:
     """
-    Called when a new message is posted in a discussion that
-    `participant` has previously contributed to. The participant
-    is NOT notified if they are the message author.
+    A new message was posted in a discussion.
+
+    Recipient: a previous participant (one per call — call this for
+    each participant who isn't the message author).
+    Actor: message author.
+
+    ANONYMITY: Uses `message.is_anonymous`.
     """
     return create_notification(
         user=participant,
@@ -155,19 +184,21 @@ def notify_discussion_message(*, discussion, message, participant) -> Notificati
         title=f'New message in "{discussion.title[:60]}"',
         body=(message.content or '')[:120],
         link=f'/communities/discussions/{discussion.id}/',
-        target_is_anonymous=message.is_anonymous,
+        target_is_anonymous=message.is_anonymous,   # ← FIXED
     )
 
 
 def notify_moderation_action(*, user, title: str, body: str = '', link: str = '') -> Notification | None:
     """
-    Called when a moderator takes action on the user's content
-    (approve, flag, remove). Non-optional: the user always receives
-    this in-app and via email.
+    A moderator took action on the user's content.
+    Recipient: content author.
+    Actor: system (None).
+
+    Non-optional: the user always receives this in-app and via email.
     """
     return create_notification(
         user=user,
-        actor=None,           # system-initiated
+        actor=None,
         type='moderation',
         title=title,
         body=body,
@@ -177,9 +208,7 @@ def notify_moderation_action(*, user, title: str, body: str = '', link: str = ''
 
 
 def notify_system(*, user, title: str, body: str = '', link: str = '') -> Notification | None:
-    """
-    Platform announcement. Non-optional.
-    """
+    """Platform announcement. Non-optional."""
     return create_notification(
         user=user,
         actor=None,

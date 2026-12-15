@@ -199,6 +199,7 @@ class CommentCreateView(generics.CreateAPIView):
 
     def create(self, request, post_id):
         post = get_object_or_404(Post, pk=post_id, status='approved', is_removed=False)
+
         if not post.allow_comments:
             return Response(
                 {'detail': 'Comments are disabled for this post.'},
@@ -227,12 +228,32 @@ class CommentCreateView(generics.CreateAPIView):
                     status=400,
                 )
 
-        comment = write.save(
-            author=request.user, 
-            post=post, 
-            parent=parent,
-            status='approved' if settings.MODERATION_AUTO_APPROVE else 'pending',
-        )
+        with transaction.atomic():
+            comment = write.save(
+                author=request.user, 
+                post=post, parent=parent, 
+                status='approved' if settings.MODERATION_AUTO_APPROVE else 'pending',
+            )
+
+            # Fire the appropriate notification based on whether this
+            # is a top-level comment or a reply.
+            #
+            # MODERATION NOTE: The comment is created with status
+            # 'pending' (from the model default) or 'approved' (if
+            # MODERATION_AUTO_APPROVE is on). We notify regardless —
+            # the recipient sees the notification, and the comment
+            # itself is only visible in the UI once approved. This
+            # matches the "notify on creation" pattern; the
+            # alternative (notify only when approved) requires
+            # hooking into the moderation pipeline.
+            from apps.notifications.services.create import (
+                notify_comment, notify_reply,
+            )
+            if parent is None:
+                notify_comment(post=post, comment=comment)
+            else:
+                notify_reply(parent_comment=parent, reply=comment)
+
         return Response(
             CommentSerializer(comment, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
@@ -287,10 +308,18 @@ class ReactionToggleView(APIView):
                 Reaction.objects.create(post=post, user=request.user, reaction_type=reaction_type)
                 toggled = True
 
+                # Notify the post author — but only if it's a new
+                # reaction (not a removal) and not self-reaction.
+                from apps.notifications.services.create import notify_reaction
+                notify_reaction(
+                    post=post,
+                    reactor=request.user,
+                    reaction_type=reaction_type,
+                )
+
         return Response({'toggled': toggled, 'type': reaction_type})
 
 # Anonymous Letters
-
 
 class LetterSendView(APIView):
     """
@@ -322,7 +351,12 @@ class LetterSendView(APIView):
 
         write = AnonymousLetterCreateSerializer(data=request.data)
         write.is_valid(raise_exception=True)
-        letter = write.save(post=post, sender=request.user)
+        with transaction.atomic():
+            letter = write.save(post=post, sender=request.user)
+            
+            from apps.notifications.services.create import notify_letter
+            notify_letter(post=post, letter=letter)
+
         return Response(
             AnonymousLetterInboxSerializer(letter, context={'request': request}).data,
             status=status.HTTP_201_CREATED,

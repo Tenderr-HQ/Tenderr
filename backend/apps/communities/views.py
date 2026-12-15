@@ -490,7 +490,24 @@ class CommunityPostApproveView(APIView):
         post = get_object_or_404(CommunityPost, pk=post_id)
         if not is_admin_or_moderator(request.user, post.community):
             return Response({'detail': 'Forbidden.'}, status=403)
-        approve_post(post=post, moderator=request.user)
+
+        was_pending = post.status == 'pending'
+
+        with transaction.atomic():
+            approve_post(post=post, moderator=request.user)
+
+            # Only notify on state transition — pending → approved.
+            # Repeated approvals of an already-approved post are
+            # no-ops and should not notify.
+            if was_pending:
+                from apps.notifications.services.create import notify_moderation_action
+                notify_moderation_action(
+                    user=post.author,
+                    title='Your post was approved',
+                    body='Your community post is now visible.',
+                    link=f'/communities/posts/{post.id}/',
+                )
+
         return Response(
             CommunityPostSerializer(post, context={'request': request}).data
         )
@@ -504,10 +521,25 @@ class CommunityPostRejectView(APIView):
         post = get_object_or_404(CommunityPost, pk=post_id)
         if not is_admin_or_moderator(request.user, post.community):
             return Response({'detail': 'Forbidden.'}, status=403)
+
         reason = (request.data.get('reason') or '').strip()
         if not reason:
             return Response({'detail': 'Reason is required.'}, status=400)
-        reject_post(post=post, moderator=request.user, reason=reason)
+
+        was_pending = post.status == 'pending'
+
+        with transaction.atomic():
+            reject_post(post=post, moderator=request.user, reason=reason)
+
+            if was_pending:
+                from apps.notifications.services.create import notify_moderation_action
+                notify_moderation_action(
+                    user=post.author,
+                    title='Your post was not approved',
+                    body=f'Reason: {reason}',
+                    link=f'/communities/posts/{post.id}/',
+                )
+
         return Response(
             CommunityPostSerializer(post, context={'request': request}).data
         )
@@ -630,12 +662,38 @@ class DiscussionMessageCreateView(APIView):
         serializer = DiscussionMessageCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        message = DiscussionMessage.objects.create(
-            discussion=discussion,
-            author=request.user,
-            content=serializer.validated_data['content'],
-            is_anonymous=serializer.validated_data.get('is_anonymous', True),
-        )
+        with transaction.atomic():
+            message = DiscussionMessage.objects.create(
+                discussion=discussion,
+                author=request.user,
+                content=serializer.validated_data['content'],
+                is_anonymous=serializer.validated_data.get('is_anonymous', True),
+            )
+
+            # Notify previous participants who have posted in this
+            # discussion at least once, excluding the message author.
+            #
+            # "Eligible previous participants" = users who have posted
+            # in this discussion (excluding the current author). We
+            # don't notify every community member — only those who
+            # have shown interest in this specific thread.
+            from apps.notifications.services.create import notify_discussion_message
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+
+            participant_ids = (
+                DiscussionMessage.objects.filter(discussion=discussion)
+                .exclude(author=request.user)
+                .values_list('author_id', flat=True)
+                .distinct()
+            )
+            for participant in User.objects.filter(id__in=participant_ids):
+                notify_discussion_message(
+                    discussion=discussion,
+                    message=message,
+                    participant=participant,
+                )
+
         return Response(
             DiscussionMessageSerializer(message, context={'request': request}).data,
             status=status.HTTP_201_CREATED,
