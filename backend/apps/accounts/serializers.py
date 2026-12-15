@@ -330,7 +330,7 @@ class BlockSerializer(serializers.ModelSerializer):
 class SessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserSession
-        fields = ['id', 'ip', 'user_agent', 'created_at', 'ended_at']
+        fields = ['id', 'ip', 'user_agent', 'device_type', 'location', 'is_active', 'created_at', 'ended_at']
 
 
 class AvatarHistorySerializer(serializers.ModelSerializer):

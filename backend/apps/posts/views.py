@@ -60,7 +60,7 @@ class FeedListView(generics.ListAPIView):
       ?intent=vent|advice|similar|talk
     """
     serializer_class = PostSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         viewer = self.request.user
@@ -96,7 +96,7 @@ class MyPostsView(generics.ListAPIView):
     own moderation state).
     """
     serializer_class = PostSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         return (
@@ -140,7 +140,7 @@ class PostDetailView(generics.RetrieveDestroyAPIView):
     DELETE /api/posts/<id>/   → soft-delete (author only)
     """
     serializer_class = PostSerializer
-    permission_classes = [permissions.AllowAny, IsAuthorOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified, IsAuthorOrReadOnly]
 
     def get_queryset(self):
         # Author can see their own pending/removed posts; everyone
@@ -167,7 +167,7 @@ class CommentListView(generics.ListAPIView):
     counts. Use the child endpoint to fetch replies.
     """
     serializer_class = CommentSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         post = get_object_or_404(Post, pk=self.kwargs['post_id'], status='approved', is_removed=False)
@@ -245,7 +245,7 @@ class CommentRepliesView(generics.ListAPIView):
     Returns the one-level replies to a top-level comment.
     """
     serializer_class = CommentSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         parent = get_object_or_404(Comment, pk=self.kwargs['comment_id'], status='approved', is_removed=False)
@@ -336,7 +336,7 @@ class LetterInboxView(generics.ListAPIView):
     Only visible to the author of those posts.
     """
     serializer_class = AnonymousLetterInboxSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         return (
@@ -351,7 +351,7 @@ class LetterMarkReadView(APIView):
     POST /api/posts/letters/<letter_id>/read/
     Mark a letter as read. Only the recipient (post author) can do this.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, letter_id):
         letter = AnonymousLetter.objects.filter(
@@ -385,7 +385,7 @@ class ExploreView(generics.ListAPIView):
     status — you only see approved posts from users you're not blocking.
     """
     serializer_class = PostSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         viewer = self.request.user
@@ -442,7 +442,7 @@ class SavedPostsListView(generics.ListAPIView):
     so we also exclude posts from blocked users.
     """
     serializer_class = PostSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         saved_qs = (

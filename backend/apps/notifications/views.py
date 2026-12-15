@@ -40,7 +40,7 @@ class NotificationListView(generics.ListAPIView):
     Optional ?unread=true filter.
     """
     serializer_class = NotificationSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         qs = Notification.objects.for_user(self.request.user).select_related('actor', 'user')
@@ -55,7 +55,7 @@ class UnreadCountView(APIView):
     Returns {"count": N}. The frontend polls this for the bell badge.
     Cheap query — uses the (user, is_read) index.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get(self, request):
         count = Notification.objects.for_user(request.user).unread().count()
