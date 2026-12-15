@@ -14,6 +14,7 @@ from .views import (
     CommunityPostDeleteView,
     CommunityPostPinView,
     CommunityPostListView,
+    CommunityPostDetailView,
     # Post comments
     CommunityPostCommentCreateView,
     CommunityPostCommentListView,
@@ -53,13 +54,26 @@ urlpatterns = [
     path('hub/', CommunityHubView.as_view(), name='hub'),
     # Community list & detail
     
-    path('', CommunityListView.as_view(), name='list'),
+    # path('', CommunityListView.as_view(), name='list'),
+    path('me/', MyMembershipsView.as_view(), name='my-memberships'),
+    path('posts/<uuid:post_id>/', CommunityPostDetailView.as_view(), name='post-detail'),
+    # Moderator actions
+    path('posts/<uuid:post_id>/approve/', CommunityPostApproveView.as_view(), name='post-approve'),
+    path('posts/<uuid:post_id>/reject/', CommunityPostRejectView.as_view(), name='post-reject'),
+    # Post comments
+    path('posts/<uuid:post_id>/comments/', CommunityPostCommentListView.as_view(), name='post-comments'),
+    path('posts/<uuid:post_id>/comments/create/', CommunityPostCommentCreateView.as_view(), name='post-comment-create'),
+    path('posts/comments/<uuid:comment_id>/remove/', CommunityPostCommentRemoveView.as_view(), name='post-comment-remove'),
+    path('discussions/<uuid:pk>/', DiscussionDetailView.as_view(), name='discussion-detail'),
+    path('discussions/<uuid:pk>/close/', DiscussionCloseView.as_view(), name='discussion-close'),
+    path('discussions/<uuid:pk>/messages/', DiscussionMessageListView.as_view(), name='discussion-messages'),
+    path('discussions/<uuid:pk>/messages/create/', DiscussionMessageCreateView.as_view(), name='discussion-message-create'),
+    path('discussions/<uuid:pk>/messages/create/', DiscussionMessageDeleteView.as_view(), name='discussion-message-delete'),
     path('<slug:slug>/', CommunityDetailView.as_view(), name='detail'),
 
     # Membership
     path('<slug:slug>/join/', JoinCommunityView.as_view(), name='join'),
     path('<slug:slug>/leave/', LeaveCommunityView.as_view(), name='leave'),
-    path('me/', MyMembershipsView.as_view(), name='my-memberships'),
 
     # Community posts
     path('<slug:slug>/posts/', CommunityPostListView.as_view(), name='posts'),
@@ -67,14 +81,7 @@ urlpatterns = [
     path('<slug:slug>/posts/<uuid:post_id>/delete/', CommunityPostDeleteView.as_view(), name='post-delete'),
     path('<slug:slug>/posts/<uuid:post_id>/pin/', CommunityPostPinView.as_view(), name='post-pin'),
 
-    # Post comments
-    path('posts/<uuid:post_id>/comments/', CommunityPostCommentListView.as_view(), name='post-comments'),
-    path('posts/<uuid:post_id>/comments/create/', CommunityPostCommentCreateView.as_view(), name='post-comment-create'),
-    path('posts/comments/<uuid:comment_id>/remove/', CommunityPostCommentRemoveView.as_view(), name='post-comment-remove'),
 
-    # Moderator actions
-    path('posts/<uuid:post_id>/approve/', CommunityPostApproveView.as_view(), name='post-approve'),
-    path('posts/<uuid:post_id>/reject/', CommunityPostRejectView.as_view(), name='post-reject'),
     path('<slug:slug>/members/<uuid:user_id>/warn/', CommunityWarnMemberView.as_view(), name='member-warn'),
     path('discussions/messages/<uuid:message_id>/delete/', DiscussionMessageDeleteView.as_view(), name='discussion-message-delete'),
 
@@ -94,9 +101,4 @@ urlpatterns = [
     # Discussions
     path('<slug:slug>/discussions/', DiscussionListView.as_view(), name='discussions'),
     path('<slug:slug>/discussions/create/', DiscussionCreateView.as_view(), name='discussion-create'),
-    path('discussions/<uuid:pk>/', DiscussionDetailView.as_view(), name='discussion-detail'),
-    path('discussions/<uuid:pk>/close/', DiscussionCloseView.as_view(), name='discussion-close'),
-    path('discussions/<uuid:pk>/messages/', DiscussionMessageListView.as_view(), name='discussion-messages'),
-    path('discussions/<uuid:pk>/messages/create/', DiscussionMessageCreateView.as_view(), name='discussion-message-create'),
-    path('discussions/<uuid:pk>/messages/create/', DiscussionMessageDeleteView.as_view(), name='discussion-message-delete'),
 ]
