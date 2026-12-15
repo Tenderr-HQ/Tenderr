@@ -113,10 +113,10 @@ class NotificationSerializer(serializers.ModelSerializer):
         viewer = self.context['request'].user if self.context.get('request') else None
         return build_actor_info(obj.actor, obj.target_is_anonymous, viewer)
 
-    def get_masked_title(self, obj):
-        if obj.target_is_anonymous:
-            return _mask_title(obj.title)
-        return obj.title
+    # def get_masked_title(self, obj):
+    #     if obj.target_is_anonymous:
+    #         return _mask_title(obj.title)
+    #     return obj.title
 
 
 # Preferences serializer
