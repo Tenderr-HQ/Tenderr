@@ -236,8 +236,10 @@ export default function NotificationInbox({ preview = false }: { preview?: boole
           (preview ? filteredNotifications.slice(0, 5) : filteredNotifications).map((notification) => {
             const actor = notification.actor_info;
             const title = displayTitle(notification);
-            // Django currently derives comment/reply masking from the post.
-            const isAnonymous = notification.type === "letter" || notification.type === "comment"
+            // Keep comment masking until backend anonymity is verified, including older rows.
+            const commentAnonymityVerified = false;
+            const isAnonymous = notification.type === "letter"
+              || (notification.type === "comment" && !commentAnonymityVerified)
               || notification.target_is_anonymous !== false || !actor || actor.type === "anonymous";
             const isSystem = !isAnonymous && actor.type === "system";
 
@@ -268,7 +270,7 @@ export default function NotificationInbox({ preview = false }: { preview?: boole
                       />
                     ) : isSystem ? (
                       "✦"
-                    ) : actor.avatar_url ? (
+                    ) : actor.type === "public" && actor.avatar_url ? (
                       <Image
                         src={actor.avatar_url}
                         alt={actor.display}
