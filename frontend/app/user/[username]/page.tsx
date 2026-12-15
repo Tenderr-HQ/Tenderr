@@ -256,6 +256,14 @@ export default function PublicProfilePage() {
     return (
       <div className="mx-auto max-w-4xl py-16 text-center">
         <button className="mr-4 underline" onClick={() => window.location.reload()}>Try again</button>
+
+        <Link
+          href="/home"
+          className="mt-5 inline-flex items-center gap-2 text-sm text-purple-400 hover:text-purple-300"
+        >
+          <ArrowLeft size={16} />
+          Back to Home
+        </Link>
       </div>
     );
   }
@@ -266,16 +274,6 @@ export default function PublicProfilePage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 text-foreground">
-
-      {/* Back navigation */}
-
-      <Link
-        href="/explore"
-        className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-foreground"
-      >
-        <ArrowLeft size={16} />
-        Back to Explore
-      </Link>
 
       <ProfileHeader
         name={displayName}
