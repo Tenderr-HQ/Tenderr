@@ -44,7 +44,7 @@ User = get_user_model()
 # ---------- Self ----------
 
 class MeView(generics.RetrieveUpdateAPIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_object(self):
         return self.request.user
@@ -90,7 +90,7 @@ class AvatarUploadView(APIView):
 
 
 class AvatarHistoryView(generics.ListAPIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = AvatarHistorySerializer
 
     def get_queryset(self):
@@ -162,7 +162,7 @@ class StandWithToggleView(APIView):
 
 class MyStandWithListView(generics.ListAPIView):
     """Only the authenticated user ever sees their own stand-with list."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = StandWithItemSerializer
 
     def get_queryset(self):
@@ -223,7 +223,7 @@ class CompanionRequestView(APIView):
 
 
 class CompanionRespondView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, pk, action):
         comp = Companion.objects.filter(pk=pk, recipient=request.user).first()
@@ -242,7 +242,7 @@ class CompanionRespondView(APIView):
 
 class CompanionCancelView(APIView):
     """Initiator can cancel their own pending request."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, pk):
         comp = Companion.objects.filter(pk=pk, initiator=request.user, status='pending').first()
@@ -254,7 +254,7 @@ class CompanionCancelView(APIView):
 
 class MyCompanionsView(generics.ListAPIView):
     """Accepted companions only — private to the user."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = CompanionControlSerializer
 
     def get_queryset(self):
@@ -267,7 +267,7 @@ class MyCompanionsView(generics.ListAPIView):
 
 class MyPendingCompanionRequestsView(generics.ListAPIView):
     """Incoming requests (recipient = me, status pending)."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = CompanionControlSerializer
 
     def get_queryset(self):
@@ -296,7 +296,7 @@ class BlockToggleView(APIView):
 
 
 class BlockedListView(generics.ListAPIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = BlockSerializer
 
     def get_queryset(self):
@@ -306,7 +306,7 @@ class BlockedListView(generics.ListAPIView):
 # ---------- Sessions ----------
 
 class SessionsListView(generics.ListAPIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = SessionSerializer
 
     def get_queryset(self):

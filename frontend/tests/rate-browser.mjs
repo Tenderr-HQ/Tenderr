@@ -20,7 +20,7 @@ export async function measure(openContext,origin,trace){
   await delay(1000);
   const start=stats();
   console.log("bootstrap",start);
-  for(const path of ["/saved","/my-posts","/notifications","/settings","/home"]){
+  for(const path of ["/saved","/my-posts","/notifications","/letters","/home"]){
     await page.locator('aside a[href="'+path+'"]:visible').first().click();
     await page.waitForURL(origin+path);
     await delay(600);

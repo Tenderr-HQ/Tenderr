@@ -207,6 +207,7 @@ class StandWith(models.Model):
         # One stander can stand with a given target only once.
         # Toggling means delete + recreate, handled in the view.
         unique_together = ('stander', 'target')
+        ordering = ['-created_at']
         indexes = [
             # "My stand-with list, newest first" — the only list query.
             models.Index(fields=['stander', '-created_at'], name='acc_sw_stander_idx'),
@@ -368,6 +369,9 @@ class UserSession(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sessions_audit')
     ip = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=255, blank=True)
+    device_type = models.CharField(max_length=20, blank=True)
+    location = models.CharField(max_length=255, blank=True)
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
 

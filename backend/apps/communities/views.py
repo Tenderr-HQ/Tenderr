@@ -20,6 +20,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView
 
 from apps.communities.constants import (
@@ -103,7 +104,7 @@ class CommunityHubView(APIView):
     Anonymous viewers get the same sections with no joined/not-joined
     filtering.
     """
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get(self, request):
         random_posts = hub_service.get_hub_random_posts(viewer=request.user, limit=5)
@@ -133,7 +134,7 @@ class CommunityListView(generics.ListAPIView):
     Annotated via `with_counts()` so the response is a single query.
     """
     serializer_class = CommunityListSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         return Community.objects.official().with_counts()
@@ -149,14 +150,13 @@ class CommunityListView(generics.ListAPIView):
         return ctx
 
 
-
 class CommunityDetailView(generics.RetrieveAPIView):
     """
     GET /api/communities/<slug>/
     Detail view with admin roster.
     """
     serializer_class = CommunityDetailSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     lookup_field = 'slug'
     queryset = Community.objects.prefetch_related('admins', 'moderators')
 
@@ -195,7 +195,7 @@ class MyMembershipsView(generics.ListAPIView):
     List all communities the current user has joined.
     """
     serializer_class = MembershipSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         return (
@@ -216,7 +216,7 @@ class CommunityPostListView(generics.ListAPIView):
     everything (pending, approved, rejected) for review.
     """
     serializer_class = CommunityPostSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
 
     def get_queryset(self):
@@ -233,9 +233,52 @@ class CommunityPostListView(generics.ListAPIView):
             qs = qs.filter(status='approved')
 
         return qs.order_by('-is_pinned', '-created_at')
+ 
 
-    
+class CommunityPostDetailView(generics.RetrieveAPIView):
+    """
+    GET /api/communities/posts/<post_id>/
 
+    Single community post detail. Used by the frontend's
+    /communities/posts/[id] page.
+
+    Visibility:
+      - Approved posts: visible to everyone.
+      - Pending / rejected posts: visible ONLY to the author and
+        community moderators/admins. Everyone else gets 404 (not
+        403 — avoid leaking the existence of moderated content).
+      - Archived posts (is_archived=True): visible only to the author
+        and admins/moderators.
+    """
+    serializer_class = CommunityPostSerializer
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+
+    def get_queryset(self):
+        return CommunityPost.objects.select_related(
+            'author', 'community',
+        ).prefetch_related('comments')
+
+    def get_object(self):
+        post = super().get_object()
+        viewer = self.request.user if self.request.user.is_authenticated else None
+
+        # Author and moderators/admins can always see the post —
+        # even when pending, rejected, or archived.
+        can_see_any_state = (
+            viewer
+            and viewer.is_authenticated
+            and (
+                post.author_id == viewer.id
+                or is_admin_or_moderator(viewer, post.community)
+            )
+        )
+        if can_see_any_state:
+            return post
+
+        # Everyone else — only approved, non-archived posts
+        if post.is_archived or post.status != 'approved':
+            raise Http404('Post not found.')
+        return post
 
 class CommunityPostCreateView(APIView):
     """
@@ -251,6 +294,7 @@ class CommunityPostCreateView(APIView):
     (status='pending'). Admins and moderators are auto-approved.
     """
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+    parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -320,7 +364,7 @@ class DiscussionListView(generics.ListAPIView):
     Optional ?status=open|closed filter.
     """
     serializer_class = DiscussionSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         community = get_object_or_404(Community, slug=self.kwargs['slug'])
@@ -340,7 +384,7 @@ class CommunityPostPinView(APIView):
 
     Toggle the pinned state. Admin-only.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug, post_id):
         community = get_object_or_404(Community, slug=slug)
@@ -360,7 +404,7 @@ class CommunityPostPinView(APIView):
 # Post comments
 class CommunityPostCommentListView(generics.ListAPIView):
     serializer_class = CommunityPostCommentSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         post = get_object_or_404(
@@ -416,7 +460,7 @@ class CommunityPostCommentRemoveView(APIView):
     Remove a comment. Authors can remove their own; moderators and
     admins can remove any.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, comment_id):
         comment = get_object_or_404(CommunityPostComment, pk=comment_id)
@@ -440,7 +484,7 @@ class CommunityPostCommentRemoveView(APIView):
 # 6. Moderator actions
 class CommunityPostApproveView(APIView):
     """POST /api/communities/posts/<post_id>/approve/ — moderator only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, post_id):
         post = get_object_or_404(CommunityPost, pk=post_id)
@@ -454,7 +498,7 @@ class CommunityPostApproveView(APIView):
 
 class CommunityPostRejectView(APIView):
     """POST /api/communities/posts/<post_id>/reject/ — moderator only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, post_id):
         post = get_object_or_404(CommunityPost, pk=post_id)
@@ -511,7 +555,7 @@ class DiscussionDetailView(generics.RetrieveAPIView):
     the frontend is responsible for the blur/click gate.
     """
     serializer_class = DiscussionSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     queryset = Discussion.objects.visible().select_related('admin', 'community')
 
 
@@ -546,7 +590,7 @@ class DiscussionMessageListView(generics.ListAPIView):
     users can always read history.
     """
     serializer_class = DiscussionMessageSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         discussion = get_object_or_404(Discussion, pk=self.kwargs['pk'])
@@ -604,7 +648,7 @@ class DiscussionMessageDeleteView(APIView):
 
     Moderator-only removal of an inappropriate discussion message.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, message_id):
         message = get_object_or_404(DiscussionMessage, pk=message_id)
@@ -626,7 +670,7 @@ class CommunityWarnMemberView(APIView):
     Issue a warning. Applies the 3-in-7-days auto-suspension rule.
     Moderator and admin only.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug, user_id):
         community = get_object_or_404(Community, slug=slug)
@@ -657,7 +701,7 @@ class CommunityWarnMemberView(APIView):
 # Admin actions
 class CommunitySuspendMemberView(APIView):
     """POST /api/communities/<slug>/members/<user_id>/suspend/ — admin only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug, user_id):
         community = get_object_or_404(Community, slug=slug)
@@ -682,7 +726,7 @@ class CommunitySuspendMemberView(APIView):
 
 class CommunityUnsuspendMemberView(APIView):
     """POST /api/communities/<slug>/members/<user_id>/unsuspend/ — admin only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug, user_id):
         community = get_object_or_404(Community, slug=slug)
@@ -698,7 +742,7 @@ class CommunityUnsuspendMemberView(APIView):
 
 class CommunityRemoveMemberView(APIView):
     """POST /api/communities/<slug>/members/<user_id>/remove/ — admin only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug, user_id):
         community = get_object_or_404(Community, slug=slug)
@@ -714,7 +758,7 @@ class CommunityRemoveMemberView(APIView):
 
 class CommunityAssignModeratorView(APIView):
     """POST /api/communities/<slug>/moderators/assign/ — admin only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -735,7 +779,7 @@ class CommunityAssignModeratorView(APIView):
 
 class CommunityRemoveModeratorView(APIView):
     """POST /api/communities/<slug>/moderators/remove/ — admin only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -752,7 +796,7 @@ class CommunityRemoveModeratorView(APIView):
 
 class CommunityAssignAdminView(APIView):
     """POST /api/communities/<slug>/admins/assign/ — admin only."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
@@ -771,7 +815,7 @@ class CommunityAssignAdminView(APIView):
         return Response(MembershipSerializer(membership).data)
 
 
-# 8. Manage dashboard
+# Manage dashboard
 class CommunityManageRosterView(generics.ListAPIView):
     """
     GET /api/communities/<slug>/manage/members/
@@ -780,7 +824,7 @@ class CommunityManageRosterView(generics.ListAPIView):
     counts. Admin-only.
     """
     serializer_class = MembershipSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         community = get_object_or_404(Community, slug=self.kwargs['slug'])
@@ -799,7 +843,7 @@ class CommunityManageWarningsView(generics.ListAPIView):
     GET /api/communities/<slug>/manage/members/<user_id>/warnings/
     """
     serializer_class = WarningSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get_queryset(self):
         community = get_object_or_404(Community, slug=self.kwargs['slug'])
@@ -819,7 +863,7 @@ class CommunityManageAnalyticsView(APIView):
 
     High-level counts for the manage dashboard. Admin-only.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get(self, request, slug):
         community = get_object_or_404(Community, slug=slug)

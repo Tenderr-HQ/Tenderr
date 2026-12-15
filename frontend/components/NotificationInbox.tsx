@@ -66,6 +66,7 @@ export default function NotificationInbox({ preview = false }: { preview?: boole
   const [openingLetterId, setOpeningLetterId] = useState<number | null>(null);
 
   const filteredNotifications = notifications.filter((item) => {
+    if (preview) return item.type !== "letter";
     if (activeFilter === "Unread") {
       return !item.is_read;
     }
@@ -343,6 +344,8 @@ export default function NotificationInbox({ preview = false }: { preview?: boole
               </div>
             );
           })
+        ) : preview ? (
+          <p className="py-4 text-center text-sm text-muted">No recent notifications to preview.</p>
         ) : (
           <div className="rounded-xl border border-theme bg-surface px-5 py-14 text-center">
             <p className="font-medium text-foreground">
