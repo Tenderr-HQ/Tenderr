@@ -102,8 +102,7 @@ export default function CommunitiesHub({ directory }: { directory: React.ReactNo
     onTouchCancel={() => { touch.current = null; }}>
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">Communities</h1>
-      <div className="flex flex-wrap gap-2">
-        <button className={button} onClick={refresh}>Refresh</button>
+      <div className="flex flex-wrap gap-2">  
         <button className={button} aria-expanded={showDirectory || Boolean(error)} onClick={() => setShowDirectory(value => !value)} disabled={Boolean(error)}>My communities & directory</button>
       </div>
     </header>
