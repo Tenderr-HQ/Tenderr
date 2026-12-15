@@ -250,6 +250,7 @@ class CommunityPostCreateView(APIView):
     (status='pending'). Admins and moderators are auto-approved.
     """
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+    parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug)
