@@ -1,6 +1,7 @@
 
 "use client";
 
+import { subscribeToSessionChanges } from "@/lib/api/session-client";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import {
@@ -50,6 +51,18 @@ export default function Providers({
   const [showSplash, setShowSplash] = useState(true);
   const [exiting, setExiting] = useState(false);
   const [splashChecked, setSplashChecked] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToSessionChanges();
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      unsubscribe?.();
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
 
   // Check whether the initial splash has already completed.
   useLayoutEffect(() => {

@@ -4,7 +4,7 @@ import { toast } from "@/lib/toast";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import {
   Bell,
   Settings,
@@ -23,7 +23,7 @@ import { useUnreadNotifications } from "@/lib/hooks/useUnreadNotifications";
 type CurrentUser = Awaited<ReturnType<typeof getCachedMe>>;
 
 export default function Header() {
-  const router = useRouter();
+
 
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -101,12 +101,7 @@ export default function Header() {
 
     try {
       await logout();
-      setMenuOpen(false);
-      toast.success("You have signed out.");
-      router.replace("/login");
-      router.refresh();
-    } catch (error) {
-      console.error("Logout failed:", error);
+    } catch {
       toast.error("Unable to log out. Please try again.");
       setLoggingOut(false);
     }

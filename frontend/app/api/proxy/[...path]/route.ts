@@ -1,553 +1,94 @@
-
 import { NextRequest, NextResponse } from "next/server";
-
-// =====================================================
-// CONFIGURATION
-// =====================================================
-
-const DJANGO_API_URL = process.env.DJANGO_API_URL;
-
-const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE || "Ornder_access";
-
-const REFRESH_COOKIE =
-  process.env.JWT_REFRESH_COOKIE || "Ornder_refresh";
-
-const ACCESS_MAX_AGE = 30 * 60;
-const REFRESH_MAX_AGE = 14 * 24 * 60 * 60;
-
-const isProduction = process.env.NODE_ENV === "production";
-
-type TokenResponse = {
-  access?: string;
-  refresh?: string;
-};
-
-type RefreshResult =
-  | { status: "success"; tokens: TokenResponse }
-  | { status: "invalid" }
-  | { status: "unavailable" };
-
-// =====================================================
-// COOKIE HELPERS
-// =====================================================
-
-const accessCookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: "lax" as const,
-  path: "/",
-};
-
-const refreshCookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: "strict" as const,
-  path: "/api/",
-};
-
-function setAuthCookies(
-  response: NextResponse,
-  tokens: TokenResponse
-) {
-  if (tokens.access) {
-    response.cookies.set(ACCESS_COOKIE, tokens.access, {
-      ...accessCookieOptions,
-      maxAge: ACCESS_MAX_AGE,
-    });
-  }
-
-  if (tokens.refresh) {
-    response.cookies.set(REFRESH_COOKIE, tokens.refresh, {
-      ...refreshCookieOptions,
-      maxAge: REFRESH_MAX_AGE,
-    });
-  }
-}
-
-function clearAuthCookies(response: NextResponse) {
-  response.cookies.set(ACCESS_COOKIE, "", {
-    ...accessCookieOptions,
-    maxAge: 0,
-    expires: new Date(0),
-  });
-
-  response.cookies.set(REFRESH_COOKIE, "", {
-    ...refreshCookieOptions,
-    maxAge: 0,
-    expires: new Date(0),
-  });
-}
-
-// =====================================================
-// SECURITY HELPERS
-// =====================================================
-
-function isSameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-
-  if (origin) {
-    try {
-      return new URL(origin).origin === request.nextUrl.origin;
-    } catch {
-      return false;
-    }
-  }
-
-  const referer = request.headers.get("referer");
-
-  if (referer) {
-    try {
-      return new URL(referer).origin === request.nextUrl.origin;
-    } catch {
-      return false;
-    }
-  }
-
-  return false;
-}
-
-// =====================================================
-// RESPONSE HELPERS
-// =====================================================
-
-function errorResponse(
-  message: string,
-  status: number,
-  tokens?: TokenResponse | null
-): NextResponse {
-  const response = NextResponse.json(
-    { detail: message },
-    {
-      status,
-      headers: {
-        "Cache-Control": "no-store",
-        ...(status >= 500 ? { "X-Ornder-Error-Origin": "proxy" } : {}),
-      },
-    }
-  );
-
-  if (tokens) {
-    setAuthCookies(response, tokens);
-  }
-
-  return response;
-}
-
-function sessionExpiredResponse(): NextResponse {
-  const response = NextResponse.json(
-    { detail: "Session expired. Please log in again." },
-    {
-      status: 401,
-      headers: {
-        "Cache-Control": "no-store",
-        "X-Auth-Session-Expired": "true",
-      },
-    }
-  );
-
-  clearAuthCookies(response);
-
-  return response;
-}
-
-function copyResponseHeaders(djangoResponse: Response): Headers {
-  const headers = new Headers();
-
-  const allowedHeaders = [
-    "content-type",
-    "content-disposition",
-    "etag",
-    "last-modified",
-  ];
-
-  for (const name of allowedHeaders) {
-    const value = djangoResponse.headers.get(name);
-
-    if (value) {
-      headers.set(name, value);
-    }
-  }
-
-  headers.set("Cache-Control", "no-store");
-
-  return headers;
-}
-
-// =====================================================
-// TOKEN REFRESH
-// =====================================================
-
-async function refreshAccessToken(
-  refreshToken: string
-): Promise<RefreshResult> {
-  if (!DJANGO_API_URL) {
-    console.error(
-      "[Ornder Proxy] DJANGO_API_URL is missing."
-    );
-
-    return { status: "unavailable" };
-  }
-
-  const refreshUrl =
-    `${DJANGO_API_URL.replace(/\/+$/, "")}/api/auth/refresh/`;
-
-  try {
-    const response = await fetch(refreshUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        refresh: refreshToken,
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(30000),
-    });
-
-    const responseText = await response.text();
-
-    let responseData: unknown = null;
-
-    try {
-      responseData = responseText
-        ? JSON.parse(responseText)
-        : null;
-    } catch {
-      responseData = responseText;
-    }
-
-    if (!response.ok) {
-      console.error(
-        "[Ornder Proxy] Refresh request rejected:",
-        {
-          status: response.status,
-          statusText: response.statusText,
-        }
-      );
-
-      if (
-        response.status === 400 ||
-        response.status === 401
-      ) {
-        return { status: "invalid" };
-      }
-
-      return { status: "unavailable" };
-    }
-
-    if (
-      !responseData ||
-      typeof responseData !== "object"
-    ) {
-      console.error(
-        "[Ornder Proxy] Invalid refresh response."
-      );
-
-      return { status: "unavailable" };
-    }
-
-    const tokens = responseData as TokenResponse;
-
-    if (
-      typeof tokens.access !== "string" ||
-      !tokens.access
-    ) {
-      console.error(
-        "[Ornder Proxy] Refresh response has no access token."
-      );
-
-      return { status: "unavailable" };
-    }
-
-    console.info(
-      "[Ornder Proxy] Token refreshed successfully."
-    );
-
-    return {
-      status: "success",
-      tokens,
-    };
-  } catch {
-    console.error("[Ornder Proxy] Token refresh request failed.");
-
-    return { status: "unavailable" };
-  }
-}
-
-// =====================================================
-// REQUEST HELPERS
-// =====================================================
-
-function getForwardHeaders(request: NextRequest): Headers {
-  const headers = new Headers();
-
-  const allowedHeaders = [
-    "accept",
-    "content-type",
-    "x-csrftoken",
-    "x-requested-with",
-  ];
-
-  for (const name of allowedHeaders) {
-    const value = request.headers.get(name);
-
-    if (value) {
-      headers.set(name, value);
-    }
-  }
-
-  headers.set(
-    "Accept",
-    headers.get("Accept") || "application/json"
-  );
-
-  return headers;
-}
-
-// =====================================================
-// MAIN PROXY HANDLER
-// =====================================================
-
-async function handleProxy(
-  request: NextRequest,
-  context: {
-    params: Promise<{ path: string[] }>;
-  }
-) {
-  // ---------- Backend configuration ----------
-
-  if (!DJANGO_API_URL) {
-    console.error(
-      "[Ornder Proxy] DJANGO_API_URL is missing."
-    );
-
-    return errorResponse(
-      "API server is not configured.",
-      500
-    );
-  }
-
-  const method = request.method.toUpperCase();
-  const isReadOnly = ["GET", "HEAD"].includes(method);
-
-  // ---------- Origin validation ----------
-
-  if (!isReadOnly && !isSameOrigin(request)) {
-    return errorResponse(
-      "Invalid request origin.",
-      403
-    );
-  }
-
-  // ---------- Resolve API path ----------
-
+import {
+  accessName, accessSeconds, bounded, djangoUrl, expired, failure, persist, privateHeaders,
+  refreshName, rejectedAccess, renew, renewalFailure, sameOrigin, TooLarge, type Tokens,
+} from "@/lib/server/session";
+
+const namespaces = new Set(["accounts", "posts", "communities", "moderation", "notifications", "settings"]);
+const uploadLimit = 51 * 1024 * 1024; // 50 MiB community media plus multipart framing
+
+async function handleProxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const { method } = request;
+  const read = method === "GET" || method === "HEAD";
+  if (!read && !sameOrigin(request)) return failure(403, "Invalid request origin.");
   const { path } = await context.params;
-
-  const apiPath = path
-    .map((segment) => encodeURIComponent(segment))
-    .join("/");
-
-  if (!apiPath || apiPath.split("/")[0] === "auth") {
-    return errorResponse(
-      "API endpoint not found.",
-      404
-    );
+  if (!namespaces.has(path[0]) || path.some(part =>
+    !part || part === "." || part === ".." || /[%/\\?#\u0000-\u001f\u007f]/.test(part))) {
+    return failure(404, "API endpoint not found.");
   }
 
-  const normalizedApiPath = apiPath.replace(/\/+$/, "");
-
-  const djangoUrl =
-    `${DJANGO_API_URL.replace(/\/+$/, "")}/api/${normalizedApiPath}/` +
-    request.nextUrl.search;
-
-  // ---------- Read cookies ----------
-
-  let accessToken =
-    request.cookies.get(ACCESS_COOKIE)?.value;
-
-  let currentRefreshToken =
-    request.cookies.get(REFRESH_COOKIE)?.value;
-
-  let updatedTokens: TokenResponse | null = null;
-
-  // ---------- Refresh if access token is missing ----------
-
-  if (!accessToken && currentRefreshToken) {
-    const result = await refreshAccessToken(
-      currentRefreshToken
-    );
-
-    if (result.status === "invalid") {
-      return sessionExpiredResponse();
-    }
-
-    if (result.status === "unavailable") {
-      return errorResponse(
-        "Unable to refresh your session. Please try again.",
-        503
-      );
-    }
-
-    updatedTokens = result.tokens;
-    accessToken = result.tokens.access;
-
-    currentRefreshToken =
-      result.tokens.refresh || currentRefreshToken;
-  }
-
-  // ---------- Prepare request ----------
-
-  const headers = getForwardHeaders(request);
-
-  let body: ArrayBuffer | undefined;
-
-  if (!isReadOnly) {
-    body = await request.arrayBuffer();
-  }
-
-  const sendRequest = (token?: string) => {
-    const requestHeaders = new Headers(headers);
-
-    if (token) {
-      requestHeaders.set(
-        "Authorization",
-        `Bearer ${token}`
-      );
-    } else {
-      requestHeaders.delete("Authorization");
-    }
-
-    return fetch(djangoUrl, {
-      method,
-      headers: requestHeaders,
-      body: isReadOnly ? undefined : body,
-      cache: "no-store",
-      redirect: "manual",
-    });
-  };
-
-  // ---------- Send original request ----------
-
-  let djangoResponse: Response;
-
+  let url: URL;
   try {
-    djangoResponse = await sendRequest(accessToken);
-  } catch {
-    console.error("[Ornder Proxy] API request failed.", { method });
+    url = djangoUrl(path.map(encodeURIComponent).join("/"), request.nextUrl.search);
+  } catch { return failure(500, "API server is not configured."); }
 
-    return errorResponse(
-      "Unable to reach the API server.",
-      502,
-      updatedTokens
-    );
+  const type = request.headers.get("content-type");
+  let body: Uint8Array<ArrayBuffer> | undefined;
+  try {
+    if (!read) body = await bounded(request, type?.startsWith("multipart/form-data") ? uploadLimit : 2 * 1024 * 1024);
+  } catch (error) {
+    return error instanceof TooLarge ? failure(413, "Upload too large.") : failure(400, "Unable to read request.");
   }
 
-  // =====================================================
-  // AUTOMATIC TOKEN REFRESH AND RETRY
-  // =====================================================
-
-  if (
-    djangoResponse.status === 401 &&
-    currentRefreshToken
-  ) {
-    const result = await refreshAccessToken(
-      currentRefreshToken
-    );
-
-    if (result.status === "invalid") {
-      return sessionExpiredResponse();
-    }
-
-    if (result.status === "unavailable") {
-      return errorResponse(
-        "Unable to refresh your session. Please try again.",
-        503,
-        updatedTokens
-      );
-    }
-
-    updatedTokens = result.tokens;
-
-    currentRefreshToken =
-      result.tokens.refresh || currentRefreshToken;
-
-    try {
-      djangoResponse = await sendRequest(
-        result.tokens.access
-      );
-    } catch {
-      console.error("[Ornder Proxy] API request retry failed.", { method });
-
-      return errorResponse(
-        "Unable to reach the API server.",
-        502,
-        updatedTokens
-      );
-    }
+  const access = request.cookies.get(accessName)?.value;
+  const refresh = request.cookies.get(refreshName)?.value;
+  const sessionCheck = path.join("/") === "accounts/me";
+  if (!access && !refresh && (sessionCheck || !read)) {
+    const response = expired();
+    response.headers.set("X-Ornder-Session-Missing", "true");
+    return response;
   }
 
-  // =====================================================
-  // RETURN DJANGO RESPONSE
-  // =====================================================
-
-  const responseHeaders =
-    copyResponseHeaders(djangoResponse);
-
-  const hasNoBody =
-    method === "HEAD" ||
-    djangoResponse.status === 204 ||
-    djangoResponse.status === 304;
-
-  let responseBody: ArrayBuffer | null = null;
-  if (!hasNoBody) {
-    try {
-      responseBody = await djangoResponse.arrayBuffer();
-    } catch {
-      console.error("[Ornder Proxy] Unable to read upstream response.", {
-        method,
-        status: djangoResponse.status,
-      });
-      return errorResponse("Unable to read the API server response.", 502, updatedTokens);
-    }
-  }
-
-  if (djangoResponse.status >= 500) {
-    responseHeaders.set("X-Ornder-Error-Origin", "upstream");
-    console.error("[Ornder Proxy] Upstream returned a server error.", {
-      method,
-      status: djangoResponse.status,
+  function send(token?: string) {
+    const headers = new Headers({ Accept: "application/json" });
+    if (type && body) headers.set("Content-Type", type);
+    if (token) headers.set("Authorization", "Bearer " + token);
+    return fetch(url, {
+      method, body, headers, cache: "no-store", redirect: "manual",
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(60000)]),
     });
   }
 
-  const response = new NextResponse(responseBody, {
-    status: djangoResponse.status,
-    headers: responseHeaders,
-  });
+  let updated: Tokens | undefined;
+  try {
+    if (!access && refresh) {
+      const result = await renew(refresh);
+      if (result.status !== "success") return renewalFailure(result.status);
+      updated = result.tokens;
+    }
+    let upstream = await send(updated?.access ?? access);
+    if (access && await rejectedAccess(upstream)) {
+      if (!refresh) return expired();
+      const result = await renew(refresh);
+      if (result.status !== "success") return renewalFailure(result.status);
+      updated = result.tokens;
+      await upstream.body?.cancel();
+      upstream = await send(updated.access);
+    }
+    const { status } = upstream;
+    if (status === 401 && (sessionCheck || !access && !updated || await rejectedAccess(upstream))) return expired();
+    if (status >= 500) return persist(failure(status, "The API server could not complete this request.", "upstream"), updated);
+    if (status >= 300 && status < 400) return persist(failure(502, "Unexpected API redirect."), updated);
 
-  // Save new access and rotated refresh tokens.
-
-  if (updatedTokens) {
-    setAuthCookies(response, {
-      access: updatedTokens.access,
-      refresh:
-        updatedTokens.refresh || currentRefreshToken,
-    });
+    const headers = new Headers(privateHeaders);
+    const seconds = accessSeconds(updated?.access ?? access);
+    if (seconds) headers.set("X-Ornder-Access-For", String(seconds));
+    const empty = method === "HEAD" || status === 204 || status === 205;
+    if (!empty) {
+      const contentType = upstream.headers.get("content-type") || "";
+      if (!/^application\/(?:[\w.+-]+\+)?json(?:;|$)/i.test(contentType)) {
+        return persist(failure(502, "Unexpected API response."), updated);
+      }
+      headers.set("Content-Type", "application/json");
+    }
+    return persist(new NextResponse(empty ? null : upstream.body, { status, headers }), updated);
+  } catch (error) {
+    const timeout = error instanceof Error && error.name === "TimeoutError";
+    return persist(failure(timeout ? 504 : 502, "Unable to reach the API server."), updated);
   }
-
-  return response;
 }
-
-// =====================================================
-// HTTP METHODS
-// =====================================================
 
 export {
-  handleProxy as GET,
-  handleProxy as HEAD,
-  handleProxy as POST,
-  handleProxy as PUT,
-  handleProxy as PATCH,
-  handleProxy as DELETE,
+  handleProxy as GET, handleProxy as HEAD, handleProxy as POST,
+  handleProxy as PUT, handleProxy as PATCH, handleProxy as DELETE,
 };

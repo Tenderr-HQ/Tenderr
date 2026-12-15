@@ -1,496 +1,126 @@
-
 import { NextRequest, NextResponse } from "next/server";
+import {
+  accessName, authPost, clearSession, failure, issued, json, objectBody, persist,
+  privateHeaders, refreshName, rejectedAccess, renew, renewalFailure, sameOrigin, TooLarge, type Tokens,
+} from "@/lib/server/session";
 
-// =====================================================
-// CONFIGURATION
-// =====================================================
+const inputs = new Map<string, string[]>([
+  ["login", ["email", "password"]],
+  ["register", ["full_name", "username", "email", "password", "password_confirm"]],
+  ["oauth", ["provider", "id_token"]],
+  ["email/verify", ["token"]],
+  ["password/reset", ["email"]],
+  ["password/reset/confirm", ["token", "new_password", "new_password_confirm"]],
+  ["email/resend", []], ["logout", []], ["refresh", []], ["token/verify", []],
+]);
 
-const DJANGO_API_URL = process.env.DJANGO_API_URL;
-
-const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE || "Ornder_access";
-
-const REFRESH_COOKIE =
-  process.env.JWT_REFRESH_COOKIE || "Ornder_refresh";
-
-const ACCESS_MAX_AGE = 30 * 60;
-const REFRESH_MAX_AGE = 14 * 24 * 60 * 60;
-
-const isProduction = process.env.NODE_ENV === "production";
-
-const accessCookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: "lax" as const,
-  path: "/",
-};
-
-const refreshCookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: "strict" as const,
-  path: "/api/",
-};
-
-// =====================================================
-// AUTH ENDPOINT MAPPINGS
-// =====================================================
-
-const AUTH_ENDPOINTS: Record<string, string> = {
-  register: "register/",
-  login: "login/",
-  oauth: "oauth/",
-  logout: "logout/",
-  refresh: "refresh/",
-  "refresh/": "refresh/",
-  "token/verify": "token/verify/",
-  "email/verify": "email/verify/",
-  "email/resend": "email/resend/",
-  "password/reset": "password/reset/",
-  "password/reset/confirm": "password/reset/confirm/",
-};
-
-// =====================================================
-// HELPERS
-// =====================================================
-
-function isSameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-
-  if (origin) {
-    try {
-      return new URL(origin).origin === request.nextUrl.origin;
-    } catch {
-      return false;
-    }
-  }
-
-  const referer = request.headers.get("referer");
-
-  if (referer) {
-    try {
-      return new URL(referer).origin === request.nextUrl.origin;
-    } catch {
-      return false;
-    }
-  }
-
-  return false;
+function publicUser(value: unknown) {
+  if (!value || typeof value !== "object") return;
+  const user = value as Record<string, unknown>;
+  const { id, email, username, display_name, full_name, is_verified_admin, is_profile_private, is_email_verified } = user;
+  if (![id, email, username, display_name, full_name].every(field => typeof field === "string") ||
+      !id || !username || ![is_verified_admin, is_profile_private, is_email_verified].every(field => typeof field === "boolean")) return;
+  return { id, email, username, display_name, full_name, is_verified_admin, is_profile_private, is_email_verified };
 }
 
-function jsonResponse(
-  body: unknown,
-  status = 200
-): NextResponse {
-  return NextResponse.json(body, {
-    status,
-    headers: {
-      "Cache-Control": "no-store",
-    },
-  });
-}
-
-function setAuthCookies(
-  response: NextResponse,
-  access?: string,
-  refresh?: string
-) {
-  if (access) {
-    response.cookies.set(ACCESS_COOKIE, access, {
-      ...accessCookieOptions,
-      maxAge: ACCESS_MAX_AGE,
-    });
+// Preserve field names for focus and recovery, never echo credentials or upstream diagnostics.
+function rejected(action: string, status: number, data: Record<string, unknown>) {
+  if (status === 429) return failure(429, "Too many requests. Please try again later.", "upstream");
+  if (status >= 500) return failure(status, "Authentication service unavailable.", "upstream");
+  if (action === "login") return failure(status, "Invalid email or password.", "upstream");
+  if (action === "password/reset/confirm" && (data.token || data.detail === "Invalid or expired token.")) {
+    return json({ detail: "Invalid or expired token." }, 400);
   }
-
-  if (refresh) {
-    response.cookies.set(REFRESH_COOKIE, refresh, {
-      ...refreshCookieOptions,
-      maxAge: REFRESH_MAX_AGE,
-    });
+  const messages: Record<string, string> = {
+    username: "Check your username.", full_name: "Enter a valid name.", email: "Enter a valid email address.",
+    password: "Check the password requirements.", password_confirm: "Passwords do not match.",
+    new_password: "Check the password requirements.", new_password_confirm: "Passwords do not match.",
+  };
+  if (action === "register") {
+    if (Array.isArray(data.username) && data.username.includes("This username is already taken.")) messages.username = "This username is already taken.";
+    if (Array.isArray(data.email) && data.email.includes("This email is already registered.")) messages.email = "This email is already registered.";
   }
+  const fields = Object.entries(messages).filter(([key]) => Object.hasOwn(data, key));
+  return fields.length ? json(Object.fromEntries(fields.map(([key, value]) => [key, [value]])), status)
+    : failure(status, "The request could not be completed.", "upstream");
 }
 
-function clearAuthCookies(response: NextResponse) {
-  response.cookies.set(ACCESS_COOKIE, "", {
-    ...accessCookieOptions,
-    maxAge: 0,
-    expires: new Date(0),
-  });
-
-  response.cookies.set(REFRESH_COOKIE, "", {
-    ...refreshCookieOptions,
-    maxAge: 0,
-    expires: new Date(0),
-  });
-}
-
-async function readJson(
-  response: Response
-): Promise<Record<string, unknown>> {
+async function signOut(access?: string, refresh?: string) {
+  let accepted = false;
   try {
-    const data: unknown = await response.json();
-    return typeof data === "object" && data !== null && !Array.isArray(data)
-      ? (data as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function getDjangoUrl(endpoint: string): string {
-  if (!DJANGO_API_URL) {
-    throw new Error("DJANGO_API_URL is not configured.");
-  }
-
-  return `${DJANGO_API_URL.replace(/\/+$/, "")}/api/auth/${endpoint}`;
-}
-
-// =====================================================
-// DJANGO REQUEST
-// =====================================================
-
-async function callDjango(
-  endpoint: string,
-  body: Record<string, unknown>,
-  accessToken?: string
-): Promise<Response> {
-  const headers = new Headers({
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  });
-
-  if (accessToken) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
-  }
-
-  const url = getDjangoUrl(endpoint);
-
-  return fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    cache: "no-store",
-    signal: AbortSignal.timeout(60000),
-  });
-}
-
-// =====================================================
-// TOKEN REFRESH
-// =====================================================
-
-async function refreshDjangoTokens(
-  refreshToken: string
-): Promise<{
-  access: string;
-  refresh?: string;
-} | null> {
-  try {
-    const response = await callDjango(
-      AUTH_ENDPOINTS.refresh,
-      { refresh: refreshToken }
-    );
-
-    const data = await readJson(response);
-
-    if (
-      !response.ok ||
-      typeof data?.access !== "string" ||
-      !data.access
-    ) {
-      console.error(
-        "[Ornder Auth] Token refresh failed:",
-        response.status,
-        data?.detail || data?.code || "Invalid refresh response"
-      );
-
-      return null;
-    }
-
-    return {
-      access: data.access,
-      refresh:
-        typeof data.refresh === "string"
-          ? data.refresh
-          : undefined,
-    };
-  } catch (error) {
-    console.error(
-      "[Ornder Auth] Refresh connection error:",
-      error
-    );
-
-    return null;
-  }
-}
-
-// =====================================================
-// MAIN AUTH HANDLER
-// =====================================================
-
-async function handleAuthRequest(
-  request: NextRequest,
-  context: {
-    params: Promise<{ action: string[] }>;
-  }
-) {
-  if (!isSameOrigin(request)) {
-    return jsonResponse(
-      { detail: "Invalid request origin." },
-      403
-    );
-  }
-
-  if (!DJANGO_API_URL) {
-    console.error(
-      "[Ornder Auth] DJANGO_API_URL is missing."
-    );
-
-    return jsonResponse(
-      { detail: "Authentication server is not configured." },
-      500
-    );
-  }
-
-  const { action } = await context.params;
-  const actionPath = action.join("/");
-  const djangoEndpoint = AUTH_ENDPOINTS[actionPath];
-
-  if (!djangoEndpoint) {
-    return jsonResponse(
-      { detail: "Authentication endpoint not found." },
-      404
-    );
-  }
-
-  const accessCookie =
-    request.cookies.get(ACCESS_COOKIE)?.value;
-
-  const refreshCookie =
-    request.cookies.get(REFRESH_COOKIE)?.value;
-
-  let body: Record<string, unknown> = {};
-
-  try {
-    const incoming = await request.json();
-
-    if (
-      incoming &&
-      typeof incoming === "object" &&
-      !Array.isArray(incoming)
-    ) {
-      body = incoming;
-    }
-  } catch {
-    body = {};
-  }
-
-  // ---------- Token Verification ----------
-
-  if (actionPath === "token/verify") {
-    if (!accessCookie) {
-      return jsonResponse(
-        { detail: "Authentication required." },
-        401
-      );
-    }
-
-    body = { token: accessCookie };
-  }
-
-  // ---------- Token Refresh ----------
-
-  if (
-    actionPath === "refresh" ||
-    actionPath === "refresh"
-  ) {
-    if (!refreshCookie) {
-      const response = jsonResponse(
-        { detail: "Refresh token not found." },
-        401
-      );
-
-      clearAuthCookies(response);
-      return response;
-    }
-
-    const tokens = await refreshDjangoTokens(refreshCookie);
-
-    if (!tokens) {
-      const response = jsonResponse(
-        { detail: "Session expired. Please log in again." },
-        401
-      );
-
-      clearAuthCookies(response);
-      return response;
-    }
-
-    const response = jsonResponse({ success: true });
-
-    setAuthCookies(
-      response,
-      tokens.access,
-      tokens.refresh || refreshCookie
-    );
-
-    return response;
-  }
-
-  // ---------- Logout ----------
-
-  if (actionPath === "logout") {
-    if (!accessCookie || !refreshCookie) {
-      const response = jsonResponse({ success: true });
-      clearAuthCookies(response);
-      return response;
-    }
-
-    body = { refresh: refreshCookie };
-
-    try {
-      let logoutResponse = await callDjango(
-        djangoEndpoint,
-        body,
-        accessCookie
-      );
-
-      if (logoutResponse.status === 401) {
-        const tokens = await refreshDjangoTokens(refreshCookie);
-
-        if (tokens) {
-          logoutResponse = await callDjango(
-            djangoEndpoint,
-            body,
-            tokens.access
-          );
+    if (refresh) {
+      const result = access ? await authPost("logout", { refresh }, access) : undefined;
+      accepted = result?.ok ?? false;
+      if (!result || await rejectedAccess(result)) {
+        const renewed = await renew(refresh);
+        if (renewed.status === "success") {
+          accepted = (await authPost("logout", { refresh: renewed.tokens.refresh ?? refresh }, renewed.tokens.access)).ok;
         }
       }
-
-      const responseData = await readJson(logoutResponse);
-
-      const response = logoutResponse.ok
-        ? jsonResponse({ success: true })
-        : jsonResponse(
-            responseData,
-            logoutResponse.status
-          );
-
-      clearAuthCookies(response);
-      return response;
-    } catch (error) {
-      console.error("[Ornder Auth] Logout error:", error);
-
-      const response = jsonResponse(
-        { detail: "Unable to complete logout." },
-        502
-      );
-
-      clearAuthCookies(response);
-      return response;
     }
-  }
-
-  // ---------- Login, Registration and OAuth ----------
-
-  const isLoginAction =
-    actionPath === "login" ||
-    actionPath === "register" ||
-    actionPath === "oauth";
-  const isPublicEmailAction =
-    actionPath === "email/verify" ||
-    actionPath === "password/reset" ||
-    actionPath === "password/reset/confirm";
-  const isEmailAction = isPublicEmailAction || actionPath === "email/resend";
-
-  try {
-    const djangoResponse = await callDjango(
-      djangoEndpoint,
-      body,
-      isPublicEmailAction ? undefined : accessCookie
-    );
-
-    const data = await readJson(djangoResponse);
-
-    if (!djangoResponse.ok) {
-      console.error(
-        "[Ornder Auth] Django rejected the request:",
-        djangoResponse.status,
-        isEmailAction ? "Email authentication request" : data
-      );
-
-      return jsonResponse(data, djangoResponse.status);
-    }
-
-    if (isLoginAction) {
-      if (
-        typeof data?.access !== "string" ||
-        !data.access ||
-        typeof data?.refresh !== "string" ||
-        !data.refresh
-      ) {
-        console.error(
-          "[Ornder Auth] Missing authentication tokens."
-        );
-
-        return jsonResponse(
-          {
-            detail:
-              "The authentication server returned an invalid token response.",
-          },
-          502
-        );
-      }
-
-      const {
-        access,
-        refresh,
-        ...safeData
-      } = data;
-
-      const response = jsonResponse(safeData);
-
-      setAuthCookies(response, access, refresh);
-
-      return response;
-    }
-
-    if (djangoResponse.status === 204) {
-      return new NextResponse(null, {
-        status: 204,
-        headers: { "Cache-Control": "no-store" },
-      });
-    }
-
-    const response = jsonResponse(data, djangoResponse.status);
-    if (actionPath === "password/reset/confirm") {
-      clearAuthCookies(response);
-    }
-    return response;
-  } catch (error) {
-    console.error(
-      "[Ornder Auth] Authentication request failed:",
-      isEmailAction ? "Email authentication request" : error
-    );
-
-    return jsonResponse(
-      {
-        detail:
-          "Unable to communicate with the authentication server.",
-      },
-      502
-    );
-  }
+  } catch { /* Local sign-out is independent of upstream availability. */ }
+  return clearSession(json({ localLogout: true, upstreamAccepted: accepted }));
 }
 
-// =====================================================
-// HTTP METHODS
-// =====================================================
+export async function POST(request: NextRequest, context: { params: Promise<{ action: string[] }> }) {
+  if (!sameOrigin(request)) return failure(403, "Invalid request origin.");
+  const { action: segments } = await context.params;
+  const action = segments.join("/");
+  const allowed = inputs.get(action);
+  if (!allowed || segments.some(part => part.includes("/"))) return failure(404, "Authentication endpoint not found.");
 
-export async function POST(
-  request: NextRequest,
-  context: {
-    params: Promise<{ action: string[] }>;
+  const access = request.cookies.get(accessName)?.value;
+  const refresh = request.cookies.get(refreshName)?.value;
+  if (action === "logout") return signOut(access, refresh);
+  if (action === "refresh") {
+    if (!refresh) return failure(401, "Sign in again.");
+    const result = await renew(refresh);
+    return result.status === "success" ? persist(json({ success: true }), result.tokens) : renewalFailure(result.status);
   }
-) {
-  return handleAuthRequest(request, context);
+
+  let body: Record<string, unknown> = {};
+  if (allowed.length) {
+    if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") || "")) return failure(415, "Expected JSON.");
+    try {
+      const incoming = await objectBody(request);
+      body = Object.fromEntries(allowed.filter(key => typeof incoming[key] === "string").map(key => [key, incoming[key]]));
+    } catch (error) {
+      return failure(error instanceof TooLarge ? 413 : 400, "Invalid authentication request.");
+    }
+  }
+
+  const verify = action === "token/verify";
+  const authenticated = verify || action === "email/resend";
+  let updated: Tokens | undefined;
+  try {
+    const send = (token?: string) => authPost(action, verify ? { token } : body, authenticated && !verify ? token : undefined);
+    let response = authenticated && !access ? undefined : await send(access);
+    if (!response || (authenticated && await rejectedAccess(response))) {
+      if (!refresh) return failure(401, "Authentication required.");
+      const result = await renew(refresh);
+      if (result.status !== "success") return renewalFailure(result.status);
+      updated = result.tokens;
+      response = await send(updated.access);
+    }
+    if (!response.ok) {
+      const data = await objectBody(response).catch(() => ({}));
+      return persist(rejected(action, response.status, data), updated);
+    }
+    if (response.status === 204 && action === "email/resend") {
+      return persist(new NextResponse(null, { status: 204, headers: privateHeaders }), updated);
+    }
+    if (response.status === 204 || !response.headers.get("content-type")?.includes("application/json")) throw new Error();
+    const data = await objectBody(response);
+    if (["login", "register", "oauth"].includes(action)) {
+      const tokens = issued(data, true);
+      const user = publicUser(data.user);
+      if (!tokens || !user) throw new Error();
+      return persist(json({ user, email_verification_required: data.email_verification_required === true }), tokens);
+    }
+    if (!verify && typeof data.detail !== "string") throw new Error();
+    const result = persist(json({ success: true }), updated);
+    return action === "password/reset/confirm" ? clearSession(result) : result;
+  } catch {
+    return persist(failure(502, "Unable to communicate with the authentication server."), updated);
+  }
 }

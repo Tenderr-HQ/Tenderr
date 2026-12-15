@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Flag, LayoutDashboard, LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import { getMe } from "@/lib/api/accounts";
 import { getFlagQueue, getReportQueue } from "@/lib/api/moderation";
+import { toast } from "@/lib/toast";
 import { logout } from "@/lib/api/auth";
 import type { MeDto } from "@/lib/api/types";
 
@@ -13,6 +14,7 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<MeDto | null>(null);
+  const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [counts, setCounts] = useState({ flags: 0, reports: 0 });
@@ -21,13 +23,17 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
     let active = true;
     getMe().then((me) => {
       if (!active) return;
-      if (!me.is_staff) router.replace("/feed");
+      if (!me.is_staff) router.replace("/home");
       else if (!me.is_email_verified) router.replace("/verify-email");
       else { setUser(me); setChecking(false); }
     }).catch((error: { status?: number; response?: { status?: number } }) => {
       if (!active) return;
       const status = error.status ?? error.response?.status;
-      router.replace(status === 403 ? "/feed" : "/login?next=/moderator/queue");
+      if (status === 403) router.replace("/home");
+      else if (status !== 401) {
+        toast.error("Unable to check moderator access. Please try again.");
+        setFailed(true);
+      }
     });
     return () => { active = false; };
   }, [router]);
@@ -48,9 +54,10 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
   }, [user]);
 
   async function handleLogout() {
-    try { await logout(); } finally { router.replace("/login"); }
+    try { await logout(); } catch { toast.error("Unable to log out. Please try again."); }
   }
 
+  if (failed) return <button onClick={() => location.reload()}>Try again</button>;
   if (checking || !user) return <div className="grid min-h-screen place-items-center bg-[#f5f6fa] text-sm text-slate-500 dark:bg-[#0c1018] dark:text-slate-400">Checking moderator access…</div>;
 
   const nav = <>
@@ -58,7 +65,7 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
     <Link onClick={() => setMobileOpen(false)} href="/moderator/queue/flags/" className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${pathname.includes("flags") ? "bg-violet-500/10 text-violet-600 dark:text-violet-300" : "text-slate-600 hover:bg-slate-500/10 dark:text-slate-300"}`}><Flag size={18}/> Flags <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{counts.flags}</span></Link>
     <Link onClick={() => setMobileOpen(false)} href="/moderator/queue/reports/" className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${pathname.includes("reports") ? "bg-violet-500/10 text-violet-600 dark:text-violet-300" : "text-slate-600 hover:bg-slate-500/10 dark:text-slate-300"}`}><ShieldCheck size={18}/> Reports <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{counts.reports}</span></Link>
     <div className="my-2 border-t border-slate-200 dark:border-slate-800"/>
-    <Link href="/feed" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-500/10 dark:text-slate-300"><ArrowLeft size={18}/> Back to app</Link>
+    <Link href="/home" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-500/10 dark:text-slate-300"><ArrowLeft size={18}/> Back to app</Link>
   </>;
 
   return <div className="min-h-screen bg-[#f5f6fa] text-slate-900 dark:bg-[#0c1018] dark:text-slate-100">

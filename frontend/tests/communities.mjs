@@ -31,9 +31,10 @@ await page.route("**/api/**", async route => {
   const request = route.request();
   const url = new URL(request.url());
   const reply = (json, status = 200) => route.fulfill({ status, json });
+  url.pathname = url.pathname.replace(/\/?$/, "/");
   const path = url.pathname.split("/api/proxy/communities/")[1];
   if (url.pathname.endsWith("/accounts/profile/river/")) return reply(user);
-  if (path === undefined) return reply(url.pathname.endsWith("/accounts/me/") ? { ...user, id: "viewer" } : list([]));
+  if (path === undefined) return reply(url.pathname.endsWith("/accounts/me/") ? { ...user, id: "viewer", is_email_verified: true } : list([]));
   const community = { id: "c", slug: "garden", name: "Garden", is_member: joined || !!role, viewer_role: role, viewer_is_suspended: suspended, member_count: 25, post_count: 4, admins: [], website_url: "https://example.org" };
   const pending = { ...post, status: "pending", id: "pending", content: "Private review", can_moderate: true };
   if (request.method() !== "GET") {
@@ -100,7 +101,7 @@ try {
   await fits();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   assert.equal(hubCalls, 1);
-  const refreshed = page.waitForResponse(res => res.url().endsWith("/communities/hub/"));
+  const refreshed = page.waitForResponse(res => res.url().endsWith("/communities/hub"));
   await page.locator("main").last().evaluate(node => {
     const touch = y => new Touch({ identifier: 1, target: node, clientX: 90, clientY: y });
     node.dispatchEvent(new TouchEvent("touchstart", { bubbles:true, touches:[touch(10)] }));
@@ -113,7 +114,7 @@ try {
   await see("You don't have permission.");
   assert(await button("Join").isEnabled());
   fail = 0;
-  const afterJoin = page.waitForResponse(res => res.url().endsWith("/communities/hub/"));
+  const afterJoin = page.waitForResponse(res => res.url().endsWith("/communities/hub"));
   await button("Join").click();
   await see("Joined");
   await (await afterJoin).finished();

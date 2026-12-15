@@ -1,11 +1,14 @@
 
 import axios, { AxiosError } from "axios";
+import { requireLogin, sessionAdapter } from "./session-client";
 import { toApiError } from "./errors";
 
 export const API_BASE = "/api/proxy";
 
 export const apiClient = axios.create({
   baseURL: API_BASE,
+  adapter: sessionAdapter,
+  allowAbsoluteUrls: false,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
@@ -14,19 +17,21 @@ export const apiClient = axios.create({
   withCredentials: true,
 });
 
+// Next canonicalizes without a trailing slash. Django receives its slash at the server boundary.
+apiClient.interceptors.request.use(config => {
+  if (config.url) config.url = config.url.replace(/\/+([?]|$)/, "$1");
+  return config;
+});
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     const sessionExpired =
       error.response?.headers?.["x-auth-session-expired"] === "true";
 
-    if (
-      sessionExpired &&
-      typeof window !== "undefined" &&
-      window.location.pathname !== "/login"
-    ) {
-      try { sessionStorage.setItem("ornder:auth-feedback", "expired"); } catch { /* Storage disabled */ }
-      window.location.replace("/login");
+    if (axios.isCancel(error)) return Promise.reject(error);
+    if (sessionExpired && typeof window !== "undefined") {
+      requireLogin(error.response?.headers?.["x-ornder-session-missing"] !== "true");
     }
 
     return Promise.reject(toApiError(error));

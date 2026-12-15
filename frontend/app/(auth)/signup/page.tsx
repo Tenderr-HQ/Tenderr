@@ -5,6 +5,7 @@ import { toast, focusInvalid } from "@/lib/toast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { afterLogin } from "@/lib/api/session-client";
 import { useRouter } from "next/navigation";
 import {
   Eye,
@@ -128,7 +129,7 @@ export default function SignupPage() {
       setGoogleAuthStage("success");
       toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
-        router.replace("/home");
+        router.replace(afterLogin());
         router.refresh();
       }, 1100);
     } catch (err: unknown) {
@@ -167,7 +168,7 @@ export default function SignupPage() {
       });
 
       toast.success(needsVerification ? "Account created. Check your inbox for a verification link." : "Account created successfully.");
-      router.replace(needsVerification ? "/verify-email" : "/home");
+      router.replace(needsVerification ? "/verify-email" : afterLogin());
       router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);

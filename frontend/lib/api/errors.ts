@@ -90,7 +90,7 @@ export function toApiError(error: unknown): ApiError {
         : "Cannot reach the server. Check your connection.",
       status: 0,
       code: 'network',
-      raw: error,
+
     });
   }
 
@@ -143,6 +143,6 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError({
     message: fallback,
     status: 500,
-    raw: error,
+
   });
 }

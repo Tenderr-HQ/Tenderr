@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, CircleHelp, LogOut, Settings, UserRound } from "lucide-react";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
-import { clearCachedMe, getCachedMe } from "@/lib/api/accounts";
+import { getCachedMe } from "@/lib/api/accounts";
 import { logout } from "@/lib/api/auth";
 
 
@@ -64,9 +64,6 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
 
     try {
       await logout();
-      clearCachedMe();
-      try { sessionStorage.setItem("ornder:auth-feedback", "logout"); } catch { /* Storage disabled */ }
-      window.location.replace("/login");
     } catch {
       toast.error("Unable to log out. Please try again.");
       setLoggingOut(false);
