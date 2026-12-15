@@ -112,7 +112,7 @@ export default function LoginPage() {
       });
 
       toast.success("Signed in successfully.");
-      router.replace(user.is_email_verified === false ? "/verify-email" : afterLogin());
+      router.replace(user.is_email_verified === true ? afterLogin() : "/verify-email");
       router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);
@@ -136,7 +136,7 @@ export default function LoginPage() {
     setGoogleAuthStage("loading");
 
     try {
-      await loginWithOAuth({
+      const { user } = await loginWithOAuth({
         provider: "google",
         id_token: credential,
       });
@@ -144,7 +144,7 @@ export default function LoginPage() {
       setGoogleAuthStage("success");
       toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
-        router.replace(afterLogin());
+        router.replace(user.is_email_verified === true ? afterLogin() : "/verify-email");
         router.refresh();
       }, 1100);
     } catch (err: unknown) {

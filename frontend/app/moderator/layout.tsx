@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Flag, LayoutDashboard, LogOut, Menu, ShieldCheck, X } from "lucide-react";
-import { getMe } from "@/lib/api/accounts";
+import { getCachedMe } from "@/lib/api/accounts";
 import { getFlagQueue, getReportQueue } from "@/lib/api/moderation";
 import { toast } from "@/lib/toast";
 import { logout } from "@/lib/api/auth";
@@ -21,7 +21,7 @@ export default function ModeratorLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     let active = true;
-    getMe().then((me) => {
+    getCachedMe().then((me) => {
       if (!active) return;
       if (!me.is_staff) router.replace("/home");
       else if (!me.is_email_verified) router.replace("/verify-email");

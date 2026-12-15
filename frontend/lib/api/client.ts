@@ -30,6 +30,10 @@ apiClient.interceptors.response.use(
       error.response?.headers?.["x-auth-session-expired"] === "true";
 
     if (axios.isCancel(error)) return Promise.reject(error);
+    if (error.response?.headers?.["x-ornder-verification-required"] === "true" &&
+        typeof window !== "undefined" && location.pathname !== "/verify-email") {
+      window.location.replace("/verify-email");
+    }
     if (sessionExpired && typeof window !== "undefined") {
       requireLogin(error.response?.headers?.["x-ornder-session-missing"] !== "true");
     }

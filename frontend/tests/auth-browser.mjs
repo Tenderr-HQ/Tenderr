@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
+import { verifyEmailFlows } from "./verification.mjs";
 import { chromium } from "playwright-core";
 
 const local="http://127.0.0.1:3497";
@@ -18,7 +19,7 @@ try {
     await delay(200);
   }
   browser=await chromium.launch({channel:"chrome"});
-  for(const width of [375,1280]) {
+  async function openContext(width) {
     const context=await browser.newContext({viewport:{width,height:850}});
     context.setDefaultTimeout(12000);
     await context.addInitScript(()=>sessionStorage.setItem("ornder-initial-splash-completed","true"));
@@ -29,6 +30,12 @@ try {
       const response=await route.fetch({url:local+url.pathname+url.search,headers,maxRedirects:0});
       await route.fulfill({response});
     });
+    return context;
+  }
+  if (process.argv.includes("--verification")) {
+    await verifyEmailFlows(openContext, origin);
+  } else for(const width of [375,1280]) {
+    const context=await openContext(width);
     const page=await context.newPage();
     const errors=[];
     page.on("pageerror",error=>errors.push(error.name));
@@ -73,6 +80,7 @@ try {
     await page.getByText("@sky",{exact:true}).filter({visible:true}).first().waitFor();
     assert.equal(await page.getByText("@river",{exact:true}).count(),0);
     assert.deepEqual(errors,[]);
+    await context.unrouteAll({behavior:"wait"});
     await context.close();
     console.log("PASS protected navigation, login, cookie scope, restoration, cross-tab logout and account switch",width);
   }

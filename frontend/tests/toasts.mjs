@@ -31,7 +31,7 @@ await page.route("**/api/**", async route => {
   if (path.endsWith("/token/verify")) return reply({},401);
   if (path.endsWith("/email/verify")) return reply({},fail ? 400 : 200);
   if (path.includes("/password/reset")) return reply({});
-  if (path.endsWith("/accounts/me")) return reply(user);
+  if (path.endsWith("/accounts/me")) return reply(page.url().endsWith("/verify-email") ? {...user,is_email_verified:false} : user);
   if (path.endsWith("/settings/language")) {
     if (req.method()==="GET") return reply({language:"en"});
     await delay(650);

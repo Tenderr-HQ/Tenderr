@@ -218,7 +218,11 @@ try {
   await button("Reject").waitFor({state:"hidden"});
   assert.equal(JSON.parse(writes.at(-1).body).reason,"Reason");
   await go("/garden");
-  await button("Approve").click();
+  // Optimistic removal can precede receipt of the moderation request.
+  await Promise.all([
+    page.waitForResponse(response => response.url().split("?")[0].replace(/\/$/, "").endsWith("/posts/pending/approve") && response.ok()),
+    button("Approve").click(),
+  ]);
   await button("Approve").waitFor({state:"hidden"});
   assert.match(writes.at(-1).path,/approve\/$/);
   await go("/garden/create?kind=article");

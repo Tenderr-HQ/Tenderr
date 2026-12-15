@@ -1,3 +1,4 @@
+import VerificationGate from "@/components/auth/VerificationGate";
 import Notifications from "@/components/Notifications";
 
 import type { Metadata } from "next";
@@ -83,7 +84,9 @@ export default function RootLayout({
             <AppearanceController />
           </Suspense>
 
-          {children}
+          <Suspense fallback={null}>
+            <VerificationGate>{children}</VerificationGate>
+          </Suspense>
           <Notifications />
         </Providers>
       </body>

@@ -39,8 +39,8 @@ let meThrottleError: ApiError | null = null;
  *
  * Fetch the current user's full profile.
  */
-export async function getMe(): Promise<MeDto> {
-  const { data } = await apiClient.get<MeDto>('accounts/me/');
+export async function getMe(signal?: AbortSignal): Promise<MeDto> {
+  const { data } = await apiClient.get<MeDto>('accounts/me/', { signal });
   return data;
 }
 
@@ -103,6 +103,12 @@ export function clearCachedMe(): void {
   meRequest = null;
   meThrottleUntil = 0;
   meThrottleError = null;
+}
+
+// Only call with a fresh /accounts/me/ response for this browser session.
+export function rememberVerifiedViewer(me: MeDto) {
+  clearCachedMe();
+  if (me.id && me.is_email_verified === true) cachedMe = me;
 }
 
 /**

@@ -1,11 +1,39 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
-  accessName, accessSeconds, bounded, djangoUrl, expired, failure, persist, privateHeaders,
+  accessName, accessSeconds, bounded, djangoUrl, expired, failure, objectBody, persist, privateHeaders,
   refreshName, rejectedAccess, renew, renewalFailure, sameOrigin, TooLarge, type Tokens,
 } from "@/lib/server/session";
 
 const namespaces = new Set(["accounts", "posts", "communities", "moderation", "notifications", "settings"]);
 const uploadLimit = 51 * 1024 * 1024; // 50 MiB community media plus multipart framing
+
+// Collapse only simultaneous checks. Never reuse an old verification decision.
+const checks = new Map<string, Promise<Response | null>>();
+
+async function checkViewer(token: string) {
+  const result = await fetch(djangoUrl("accounts/me"), {
+    headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
+  });
+  if (!result.ok) return result;
+  const me = await objectBody(result);
+  if (!me.id || typeof me.is_email_verified !== "boolean") throw new Error("Invalid session response");
+  if (me.is_email_verified) return null;
+  return Response.json({ detail: "Verify your email to continue.", code: "verification_required" }, {
+    status: 403, headers: { "X-Ornder-Verification-Required": "true" },
+  });
+}
+
+async function verificationBlock(token: string) {
+  const key = createHash("sha256").update(token).digest("hex");
+  let check = checks.get(key);
+  if (!check) {
+    check = checkViewer(token).finally(() => checks.delete(key));
+    checks.set(key, check);
+  }
+  return (await check)?.clone();
+}
 
 async function handleProxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { method } = request;
@@ -32,14 +60,19 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
 
   const access = request.cookies.get(accessName)?.value;
   const refresh = request.cookies.get(refreshName)?.value;
-  const sessionCheck = path.join("/") === "accounts/me";
-  if (!access && !refresh && (sessionCheck || !read)) {
+  const sessionCheck = method === "GET" && path.join("/") === "accounts/me";
+  if (!access && !refresh) {
     const response = expired();
     response.headers.set("X-Ornder-Session-Missing", "true");
     return response;
   }
 
-  function send(token?: string) {
+  async function send(token?: string) {
+    if (!token) return expired();
+    if (!sessionCheck) {
+      const block = await verificationBlock(token);
+      if (block) return block;
+    }
     const headers = new Headers({ Accept: "application/json" });
     if (type && body) headers.set("Content-Type", type);
     if (token) headers.set("Authorization", "Bearer " + token);
@@ -71,6 +104,11 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
     if (status >= 300 && status < 400) return persist(failure(502, "Unexpected API redirect."), updated);
 
     const headers = new Headers(privateHeaders);
+    const retryAfter = upstream.headers.get("retry-after");
+    if (status === 429 && retryAfter && /^\d+$/.test(retryAfter)) headers.set("Retry-After", retryAfter);
+    if (status === 403 && upstream.headers.get("X-Ornder-Verification-Required") === "true") {
+      headers.set("X-Ornder-Verification-Required", "true");
+    }
     const seconds = accessSeconds(updated?.access ?? access);
     if (seconds) headers.set("X-Ornder-Access-For", String(seconds));
     const empty = method === "HEAD" || status === 204 || status === 205;
