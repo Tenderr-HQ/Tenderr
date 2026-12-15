@@ -1,6 +1,8 @@
 
 "use client";
 
+import { safeDestination } from "@/lib/api/session-client";
+
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { toast, reportFailure } from "@/lib/toast";
@@ -214,8 +216,11 @@ export default function NotificationsPage() {
     if (openingLetterId === notification.id) return;
     await markAsRead(notification.id);
 
-    if (notification.type === "letter" && notification.link) {
-      const letterId = notification.link.match(/\/letters\/([^/?#]+)\/?$/)?.[1];
+    if (!notification.link) return;
+    // Django uses /posts/:id/ while the frontend detail page is /post/:id.
+    const destination = safeDestination(notification.link.replace(/^\/posts\//, "/post/"));
+    if (notification.type === "letter") {
+      const letterId = destination.match(/\/letters\/([^/?#]+)\/?$/)?.[1];
 
       if (letterId) {
         setOpeningLetterId(notification.id);
@@ -240,7 +245,7 @@ export default function NotificationsPage() {
           } else {
             // The inbox endpoint is paginated and has no by-ID endpoint.
             // Keep the existing deep link as a fallback for older letters.
-            router.push(notification.link);
+            router.push(destination);
           }
         } catch {
           reportFailure(setError, "We couldn’t open that letter. Please try again from your inbox.");
@@ -252,9 +257,7 @@ export default function NotificationsPage() {
       }
     }
 
-    if (notification.link) {
-      router.push(notification.link);
-    }
+    router.push(destination);
   }
 
   function loadMore() {

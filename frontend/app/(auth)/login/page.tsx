@@ -5,6 +5,7 @@ import { toast } from "@/lib/toast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { afterLogin } from "@/lib/api/session-client";
 import { useRouter } from "next/navigation";
 import {
   Eye,
@@ -111,7 +112,7 @@ export default function LoginPage() {
       });
 
       toast.success("Signed in successfully.");
-      router.replace(user.is_email_verified === false ? "/verify-email" : "/home");
+      router.replace(user.is_email_verified === false ? "/verify-email" : afterLogin());
       router.refresh();
     } catch (err: unknown) {
       const apiError = toApiError(err);
@@ -143,7 +144,7 @@ export default function LoginPage() {
       setGoogleAuthStage("success");
       toast.success("Signed in successfully.");
       googleRedirectTimerRef.current = setTimeout(() => {
-        router.replace("/home");
+        router.replace(afterLogin());
         router.refresh();
       }, 1100);
     } catch (err: unknown) {

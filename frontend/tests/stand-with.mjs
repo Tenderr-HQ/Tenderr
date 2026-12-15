@@ -30,8 +30,8 @@ const article = {...post,community:"c",kind:"article",title:"Test article",statu
 let supported = false, fail = false, toggles = 0, release;
 const writes = [];
 await page.route("**/api/**", async route => {
-  const req=route.request(), url=new URL(req.url()), path=url.pathname.replace("/api/proxy/","");
-  const reply = (json,status=200) => route.fulfill({json,status});
+  const req=route.request(), url=new URL(req.url()), path=url.pathname.replace("/api/proxy/","").replace(/\/?$/, "/");
+  const reply = (json,status=200) => route.fulfill({json,status,headers:{"x-ornder-access-for":"1800"}});
   if (req.method() !== "GET") writes.push(path);
   if (path==="accounts/me/") return reply(viewer);
   if (path==="accounts/me/stand-with/") {
@@ -117,7 +117,7 @@ async function select(name) {
 }
 
 async function finish() {
-  const response=page.waitForResponse(res=>res.url().endsWith("accounts/river/stand-with/"));
+  const response=page.waitForResponse(res=>res.url().endsWith("accounts/river/stand-with"));
   release();
   release=undefined;
   await (await response).finished();

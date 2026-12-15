@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "email:dev": "email dev --dir emails --port 3001",
+    "test:auth": "tsx --test tests/auth-security.test.ts",
+    "test:auth-browser": "node tests/auth-browser.mjs",
     "test:toasts": "tsx --test tests/toast-errors.test.ts && node tests/toasts.mjs",
     "test:stand-with": "node tests/stand-with.mjs",
     "test:timestamps": "tsx --test tests/relative-time.test.ts",

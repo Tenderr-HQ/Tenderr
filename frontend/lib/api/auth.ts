@@ -21,11 +21,20 @@
  */
 
 import axios from "axios";
+import { clearCachedMe } from "./accounts";
+import { accountChanged, sessionAdapter } from "./session-client";
+
+function resetViewer() {
+  clearCachedMe();
+  accountChanged();
+}
 
 // ---------- Axios Client ----------
 
 const authClient = axios.create({
   baseURL: "/api/auth/",
+  adapter: sessionAdapter,
+  allowAbsoluteUrls: false,
   headers: {
     "Content-Type": "application/json",
   },
@@ -90,6 +99,7 @@ export async function register(
     payload
   );
 
+  resetViewer();
   return data;
 }
 
@@ -114,6 +124,7 @@ export async function login(
     payload
   );
 
+  resetViewer();
   return data;
 }
 
@@ -144,6 +155,7 @@ export async function loginWithOAuth(
     payload
   );
 
+  resetViewer();
   return data;
 }
 
@@ -160,7 +172,11 @@ export async function loginWithOAuth(
  * The caller should navigate to /login after success.
  */
 export async function logout(): Promise<void> {
-  await authClient.post("logout");
+  const { data } = await authClient.post("logout");
+  if (!data?.localLogout) throw new Error("Local sign-out was not confirmed.");
+  resetViewer();
+  try { sessionStorage.setItem("ornder:auth-feedback", "logout"); } catch { /* Storage disabled */ }
+  window.location.replace("/login");
 }
 
 // ---------- Refresh ----------
@@ -257,4 +273,5 @@ export async function confirmPasswordReset(payload: {
   new_password_confirm: string;
 }): Promise<void> {
   await authClient.post("password/reset/confirm", payload);
+  resetViewer();
 }

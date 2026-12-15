@@ -28,6 +28,7 @@ import type {
  * Prevents multiple components (e.g. Sidebar and PostCard)
  * from sending separate GET /accounts/me/ requests.
  */
+let viewerGeneration = 0;
 let cachedMe: MeDto | null = null;
 let meRequest: Promise<MeDto> | null = null;
 let meThrottleUntil = 0;
@@ -66,13 +67,15 @@ export async function getCachedMe(): Promise<MeDto> {
   }
 
   if (!meRequest) {
+    const generation = viewerGeneration;
     meRequest = getMe()
       .then((user) => {
+        if (generation !== viewerGeneration) throw new Error("Session changed.");
         cachedMe = user;
         return user;
       })
       .catch((error: unknown) => {
-        if (error instanceof ApiError && error.isRateLimited) {
+        if (generation === viewerGeneration && error instanceof ApiError && error.isRateLimited) {
           const retrySeconds = error.message.match(/available in (\d+) seconds?/i);
           if (retrySeconds) {
             meThrottleUntil = Date.now() + Number(retrySeconds[1]) * 1000;
@@ -82,7 +85,7 @@ export async function getCachedMe(): Promise<MeDto> {
         throw error;
       })
       .finally(() => {
-        meRequest = null;
+        if (generation === viewerGeneration) meRequest = null;
       });
   }
 
@@ -95,6 +98,7 @@ export async function getCachedMe(): Promise<MeDto> {
  * Call this after logout or when the authenticated account changes.
  */
 export function clearCachedMe(): void {
+  viewerGeneration++;
   cachedMe = null;
   meRequest = null;
   meThrottleUntil = 0;

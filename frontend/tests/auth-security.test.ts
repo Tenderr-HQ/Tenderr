@@ -1,0 +1,273 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { NextRequest } from "next/server";
+import { POST } from "../app/api/auth/[...action]/route";
+import { GET as proxy } from "../app/api/proxy/[...path]/route";
+import { safeDestination } from "../lib/api/session-client";
+import { accessName, refreshName, djangoUrl } from "../lib/server/session";
+
+const origin = "https://web.example.test";
+process.env.FRONTEND_URL = origin;
+process.env.DJANGO_API_URL = "https://service.example.test/api/";
+const original = global.fetch;
+afterEach(() => { global.fetch = original; });
+
+const fixture = (tag: string, seconds: number) =>
+  ["fixture", Buffer.from(JSON.stringify({ exp: Math.floor(Date.now()/1000)+seconds, tag })).toString("base64url"),"fixture"].join(".");
+const access = fixture("access", 1800);
+const refresh = fixture("refresh", 1209600);
+const pair = { access, refresh };
+const user = { id:"1", email:"reader@example.test", username:"reader", display_name:"Reader", full_name:"Reader", is_verified_admin:false, is_profile_private:false, is_email_verified:true };
+const old = accessName + "=previous; " + refreshName + "=existing";
+const refreshOnly = refreshName + "=existing";
+const json = (body: unknown,status=200) => Response.json(body,{status});
+const invalid = () => json({code:"token_not_valid"},401);
+const request = (method:string, cookie:string, body?:BodyInit, extra:Record<string,string>={}) =>
+  new NextRequest(origin+"/api/mock?limit=3", {method, headers:{origin,cookie,"content-type":"application/json", ...extra},body});
+const auth = (action:string, cookie="", headers={}) =>
+  POST(request("POST",cookie,"{}",headers),{params:Promise.resolve({action:action.split("/")})});
+const api = (req:NextRequest, path="accounts/me") => proxy(req,{params:Promise.resolve({path:path.split("/")})});
+
+test("auth responses expose only approved user fields and HttpOnly cookies", async () => {
+  for (const name of ["login","register","oauth"]) {
+    global.fetch=async (url,init) => {
+      assert.equal(new URL(String(url)).pathname,"/api/auth/"+name+"/");
+      assert.equal(init?.redirect,"error");
+      assert.equal(new Headers(init?.headers).has("authorization"),false);
+      return json({...pair,user:{...user,extra:refresh},debug:pair},201);
+    };
+    const result=await auth(name,old);
+    assert.deepEqual(await result.json(),{user,email_verification_required:false});
+    assert.match(result.headers.get("cache-control")!,/no-store/);
+    for (const [name,path,ttl] of [[accessName,"/",1800],[refreshName,"/api/",1209600]] as const) {
+      const cookie=result.cookies.get(name)!;
+      assert(cookie.httpOnly && cookie.path===path && !cookie.domain);
+      assert(cookie.maxAge && cookie.maxAge<=ttl && cookie.maxAge>=ttl-3);
+      assert.equal(cookie.sameSite,name===accessName?"lax":"strict");
+      assert.equal(cookie.secure,process.env.NODE_ENV==="production");
+    }
+  }
+});
+
+test("credential rejection, recovery, verification and malformed successes never echo upstream fields",async()=>{
+  let calls=0;
+  global.fetch=async()=>{calls++;return json({...pair,detail:access},401);};
+  const response=await auth("login",old);
+  assert.equal(response.status,401);
+  assert.equal(calls,1);
+  assert.deepEqual(await response.json(),{detail:"Invalid email or password."});
+  global.fetch=async()=>json({...pair,detail:"ok"});
+  for(const action of ["email/verify","password/reset","password/reset/confirm","token/verify","email/resend"]) {
+    assert.deepEqual(await (await auth(action,old)).json(),{success:true});
+  }
+  assert.equal((await auth("login")).status,502);
+  global.fetch=async()=>new Response(null,{status:204});
+  assert.equal((await auth("email/resend",old)).status,204);
+});
+
+test("missing access, rotation and concurrent restoration use one in-flight exchange",async()=>{
+  let renewals=0;
+  global.fetch=async(url,init)=>{
+    if(String(url).endsWith("/auth/refresh/")){
+      renewals++;
+      assert.deepEqual(JSON.parse(String(init?.body)),{refresh:"existing"});
+      await new Promise(resolve=>setTimeout(resolve,10));
+      return json(pair);
+    }
+    assert.equal(new Headers(init?.headers).get("authorization"),"Bearer "+access);
+    return json(user);
+  };
+  const results=await Promise.all(Array.from({length:5},()=>api(request("GET",refreshOnly))));
+  assert.equal(renewals,1);
+  for(const result of results){
+    assert.equal(result.status,200);
+    assert.equal(result.cookies.get(refreshName)?.value,refresh);
+    assert.deepEqual(await result.json(),user);
+  }
+});
+
+test("missing, invalid, revoked or expired credentials and temporary failures are distinct",async()=>{
+  const missing=await api(request("GET",""));
+  assert.equal(missing.headers.get("x-auth-session-expired"),"true");
+  global.fetch=async()=>invalid();
+  assert.equal((await api(request("GET",accessName+"=expired"))).status,401);
+  for(const [index,make] of [
+    ()=>json({detail:"Invalid or expired refresh token."},401),invalid,
+    ()=>json({detail:"Unavailable"},503),()=>json({access:"malformed"}),
+    ()=>{throw new DOMException("Timed out","TimeoutError");},
+  ].entries()){
+    global.fetch=async()=>make();
+    const response=await api(request("GET",refreshOnly));
+    assert.equal(response.status,index < 2 ? 401 : 503);
+    assert.equal(response.cookies.getAll().length,0);
+  }
+});
+
+test("bounded retry preserves JSON and multipart bytes, query and slash",async()=>{
+  for(const [method,path] of [["PATCH","accounts/me"],["POST","posts/create"],["PUT","settings/privacy"],["DELETE","posts/1"],["POST","posts/1/comments/create"],["POST","communities/garden/posts/create"],["POST","accounts/me/avatar"]]){
+    const multipart = path.includes("communities") || path.includes("avatar");
+    const type=multipart?"multipart/form-data; boundary=fixture":"application/json";
+    const body=multipart?"--fixture\r\nContent-Disposition: form-data; name=\"media\"; filename=\"demo.mp4\"\r\n\r\nsample\r\n--fixture--\r\n":'{"content":"sample"}';
+    let calls=0;
+    global.fetch=async(url,init)=>{
+      if(String(url).endsWith("/auth/refresh/"))return json(pair);
+      calls++;
+      assert.equal(String(url),"https://service.example.test/api/"+path+"/?limit=3");
+      assert.equal(init?.method,method);
+      assert.equal(init?.redirect,"manual");
+      const headers=new Headers(init?.headers);
+      assert.equal(headers.has("cookie"),false);
+      assert.equal(headers.get("content-type"),type);
+      assert.equal(headers.get("authorization"),calls===1?"Bearer previous":"Bearer "+access);
+      assert.equal(await new Response(init?.body).text(),body);
+      return calls===1?invalid():json({ok:true});
+    };
+    const result=await api(request(method,old,body,{"content-type":type,authorization:"ignored"}),path);
+    assert.equal(result.status,200);
+    assert.equal(calls,2);
+  }
+});
+
+test("no replay on ambiguous failure, redirects or unrelated 401",async()=>{
+  for(const [status,expected] of [[0,502],[302,502],[500,500],[401,401]]){
+    let calls=0;
+    global.fetch=async()=>{calls++;if(!status)throw new Error();return json({detail:"Rejected"},status);};
+    const result=await api(request("POST",old,"{}"),"posts/create");
+    assert.equal(calls,1);
+    assert.equal(result.status,expected);
+    assert(!result.headers.has("x-auth-session-expired"));
+  }
+  global.fetch=async()=>new Response("invalid",{headers:{"content-type":"text/html"}});
+  assert.equal((await api(request("GET",old))).status,502);
+});
+
+test("logout uses the rotated pair, reports upstream failure and deletes both paths",async()=>{
+  global.fetch=async(url,init)=>{
+    if(String(url).endsWith("/auth/refresh/")) return json(pair);
+    if(new Headers(init?.headers).get("authorization")==="Bearer previous")return invalid();
+    assert.deepEqual(JSON.parse(String(init?.body)),{refresh});
+    return json({detail:"ok"});
+  };
+  for(const accepted of [true,false]){
+    if(!accepted) global.fetch=async()=>{throw new Error();};
+    const result=await auth("logout",old);
+    assert.deepEqual(await result.json(),{localLogout:true,upstreamAccepted:accepted});
+    assert.equal(result.cookies.get(accessName)?.path,"/");
+    assert.equal(result.cookies.get(refreshName)?.path,"/api/");
+    assert(result.cookies.getAll().every(c=>c.maxAge===0));
+  }
+});
+
+test("same-origin policy, namespace, redirect destinations and limits",async()=>{
+  global.fetch=async()=>{throw new Error("unreachable");};
+  for(const headers of [{origin:"https://other.example.test"},{"sec-fetch-site":"cross-site"}] as Record<string,string>[]){
+    assert.equal((await auth("login","",headers)).status,403);
+    assert.equal((await api(request("PATCH",old,"{}",headers))).status,403);
+  }
+  for(const path of ["auth/login","api/accounts","posts/..","posts/%2f","unknown"]) {
+    assert.equal((await api(request("GET",old),path)).status,404);
+  }
+  assert.equal((await api(request("POST",old,"x".repeat(2100000)))).status,413);
+  for(const value of ["//outside.test","https://outside.test","/%2Foutside.test","/home/..","/api/proxy"]) assert.equal(safeDestination(value),"/home");
+  assert.equal(safeDestination("/communities/posts/1?community=garden&kind=post&next=other"),"/communities/posts/1?community=garden&kind=post");
+  assert.equal(safeDestination("/moderator/queue"),"/moderator/queue");
+  assert.equal(djangoUrl("accounts/me").pathname,"/api/accounts/me/");
+});
+
+test("access-only renewal preserves the original refresh deadline, and a second rejection ends the request",async()=>{
+  let attempts=0, renewals=0;
+  global.fetch=async url=>{
+    if(String(url).endsWith("/auth/refresh/")) {
+      renewals++;
+      return json({access});
+    }
+    attempts++;
+    return invalid();
+  };
+  const result=await api(request("POST",old,"{}"),"communities/garden/join");
+  assert.equal(result.status,401);
+  assert.equal(attempts,2);
+  assert.equal(renewals,1);
+  const explicit=await auth("refresh",refreshOnly);
+  assert(explicit.cookies.get(accessName));
+  assert.equal(explicit.cookies.get(refreshName),undefined);
+  assert.deepEqual(await explicit.json(),{success:true});
+});
+
+test("valid access forwards once, strips upstream cookies and controls caching",async()=>{
+  let calls=0;
+  global.fetch=async()=>{
+    calls++;
+    return Response.json(user,{headers:{"set-cookie":"discard=fixture","content-encoding":"gzip","cache-control":"public","x-private":"hidden"}});
+  };
+  const result=await api(request("GET",old));
+  assert.equal(calls,1);
+  assert.match(result.headers.get("cache-control")!,/no-store/);
+  for(const field of ["set-cookie","content-encoding","content-length","x-private"])assert.equal(result.headers.has(field),false);
+  assert.deepEqual(await result.json(),user);
+});
+
+test("session verification and resend recover without an access cookie",async()=>{
+  global.fetch=async(url,init)=>{
+    if(String(url).endsWith("/auth/refresh/"))return json(pair);
+    if(String(url).endsWith("/auth/token/verify/")){
+      assert.deepEqual(JSON.parse(String(init?.body)),{token:access});
+      return json({});
+    }
+    assert.equal(new Headers(init?.headers).get("authorization"),"Bearer "+access);
+    return new Response(null,{status:204});
+  };
+  const checked=await auth("token/verify",refreshOnly);
+  assert.equal(checked.status,200);
+  assert.equal(checked.cookies.get(refreshName)?.value,refresh);
+  assert.equal((await auth("email/resend",refreshOnly)).status,204);
+});
+
+test("invalid or absent server configuration fails closed",()=>{
+  const originalUrl=process.env.DJANGO_API_URL;
+  try {
+    delete process.env.DJANGO_API_URL;
+    assert.throws(()=>djangoUrl("accounts/me"));
+    for(const value of ["not a URL","https://service.example.test/api/api","https://service.example.test/path?bad=true"]){
+      process.env.DJANGO_API_URL=value;
+      assert.throws(()=>djangoUrl("accounts/me"));
+    }
+  } finally { process.env.DJANGO_API_URL=originalUrl; }
+});
+
+test("FormData retry preserves generated boundaries and binary files for avatars, posts and articles", async () => {
+  for (const [path, field, kind, type] of [
+    ["accounts/me/avatar", "avatar", "", "image/png"],
+    ["communities/garden/posts/create", "media", "post", "video/mp4"],
+    ["communities/garden/posts/create", "media", "article", "image/png"],
+  ]) {
+    const form = new FormData();
+    if (kind) form.set("kind", kind);
+    if (kind === "article") form.set("title", "Sample");
+    const bytes = new Uint8Array([0, 255, 13, 10, 128, 1]);
+    form.set(field, new Blob([bytes], { type }), type === "image/png" ? "image.png" : "video.mp4");
+    const incoming = new NextRequest(origin + "/api/mock", {
+      method: "POST", headers: { origin, cookie: old }, body: form,
+    });
+    const boundary = incoming.headers.get("content-type");
+    assert.match(boundary!, /^multipart\/form-data; boundary=/);
+    const expected = await incoming.clone().arrayBuffer();
+    let sends = 0;
+    global.fetch = async (url, init) => {
+      if (String(url).endsWith("/auth/refresh/")) return json(pair);
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get("content-type"), boundary);
+      const raw = await new Response(init?.body).arrayBuffer();
+      assert.deepEqual(raw, expected);
+      const parsed = await new Response(raw, { headers }).formData();
+      const file = parsed.get(field);
+      assert(file instanceof Blob);
+      assert.equal(file.type, type);
+      assert.deepEqual(new Uint8Array(await file.arrayBuffer()), bytes);
+      if (kind) assert.equal(parsed.get("kind"), kind);
+      return ++sends === 1 ? invalid() : json({ ok: true });
+    };
+    assert.equal((await api(incoming, path)).status, 200);
+    assert.equal(sends, 2);
+  }
+});

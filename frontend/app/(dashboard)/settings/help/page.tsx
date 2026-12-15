@@ -21,6 +21,10 @@ import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import { getHelpSupport } from "@/lib/api/settings";
 import type { HelpSupportDto } from "@/lib/api/types";
 
+function resourceUrl(value?: string | null) {
+  if (value && /^(?:https?:\/\/|\/(?![\\/]))/i.test(value) && !/[\u0000-\u001f]/.test(value)) return value;
+}
+
 export default function HelpSupportPage() {
   const [data, setData] = useState<HelpSupportDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,7 +154,7 @@ export default function HelpSupportPage() {
 
             <div className="space-y-3">
               <a
-                href={data.faq_url}
+                href={resourceUrl(data.faq_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-4 rounded-2xl border border-theme bg-surface p-5 transition hover:border-purple-500/40"
@@ -172,7 +176,7 @@ export default function HelpSupportPage() {
               </a>
 
               <a
-                href={data.terms_url}
+                href={resourceUrl(data.terms_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-4 rounded-2xl border border-theme bg-surface p-5 transition hover:border-purple-500/40"
@@ -194,7 +198,7 @@ export default function HelpSupportPage() {
               </a>
 
               <a
-                href={data.privacy_url}
+                href={resourceUrl(data.privacy_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-4 rounded-2xl border border-theme bg-surface p-5 transition hover:border-purple-500/40"
@@ -273,7 +277,7 @@ export default function HelpSupportPage() {
 
                           {resource.url && (
                             <a
-                              href={resource.url}
+                              href={resourceUrl(resource.url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="mt-2 flex items-center gap-1 text-xs text-muted transition hover:text-purple-400"

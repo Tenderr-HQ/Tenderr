@@ -1,74 +1,30 @@
-
 import { NextRequest, NextResponse } from "next/server";
+import { accessName, authPost, privateHeaders } from "@/lib/server/session";
 
-// ---------- Configuration ----------
-
-const ACCESS_COOKIE =
-  process.env.JWT_ACCESS_COOKIE || "Ornder_access";
-
-const PROTECTED_ROUTES = [
-  "/feed",
-  "/home",
-  "/profile",
-  "/settings",
-  "/notifications",
-  "/messages",
-  "/moderator",
-];
-
-const AUTH_ROUTES = ["/login", "/signup"];
-
-// ---------- Route Protection ----------
-
-export function proxy(request: NextRequest) {
+// A page request cannot see the /api/ refresh cookie. Leave session restoration
+// to the gated layout and enforce permissions at Django on each API request.
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-
-  const hasAccessToken = Boolean(
-    request.cookies.get(ACCESS_COOKIE)?.value
-  );
-
-  const isProtectedRoute = PROTECTED_ROUTES.some(
-    (route) =>
-      pathname === route || pathname.startsWith(`${route}/`)
-  );
-
-  const isAuthRoute = AUTH_ROUTES.some(
-    (route) =>
-      pathname === route || pathname.startsWith(`${route}/`)
-  );
-
-  // Redirect unauthenticated users to login.
-  if (isProtectedRoute && !hasAccessToken) {
-    const loginUrl = new URL("/login", request.url);
-    if (pathname === "/moderator" || pathname.startsWith("/moderator/")) {
-      loginUrl.searchParams.set("next", "/moderator/queue");
-    }
-    return NextResponse.redirect(
-      loginUrl
-    );
+  const access = request.cookies.get(accessName)?.value;
+  if (access && !request.nextUrl.searchParams.has("next") && (pathname === "/login" || pathname === "/signup")) {
+    try {
+      const result = await authPost("token/verify", { token: access });
+      if (result.ok && result.headers.get("content-type")?.includes("application/json")) {
+        const redirect = NextResponse.redirect(new URL("/home", request.url));
+        redirect.headers.set("Cache-Control", privateHeaders["Cache-Control"]);
+        return redirect;
+      }
+    } catch { /* Keep login available during an upstream outage. */ }
   }
-
-  // Redirect authenticated users away from login/signup.
-  if (isAuthRoute && hasAccessToken) {
-    return NextResponse.redirect(
-      new URL("/home", request.url)
-    );
-  }
-
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set("Cache-Control", privateHeaders["Cache-Control"]);
+  return response;
 }
-
-// ---------- Middleware Matcher ----------
 
 export const config = {
   matcher: [
-    "/home/:path*",
-    "/profile/:path*",
-    "/settings/:path*",
-    "/notifications/:path*",
-    "/messages/:path*",
-    "/moderator/:path*",
-    "/login",
-    "/signup",
+    "/home/:path*", "/profile/:path*", "/settings/:path*", "/notifications/:path*",
+    "/moderator/:path*", "/communities/:path*", "/letters/:path*", "/saved/:path*",
+    "/explore/:path*", "/create-post/:path*", "/my-posts/:path*", "/login", "/signup",
   ],
 };
