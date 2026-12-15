@@ -104,7 +104,10 @@ try {
   const preview=page.getByRole("region",{name:"Recent notifications"});
   const refreshed=page.waitForResponse(r=>r.url().includes("/api/proxy/notifications?"));
   await page.getByRole("button",{name:"Preview notifications"}).click();
-  await cards(preview).nth(2).waitFor();
+  await cards(preview).nth(1).waitFor();
+  assert.equal(await preview.getByText("You received a new letter").count(),0);
+  assert.equal(await page.locator('aside nav a[href="/letters"]').count(),1);
+  assert.equal(await page.locator('aside nav a[href="/settings"]').count(),0);
   await refreshed;
   assert.equal(counts,1);
   assert.equal(lists,2);
@@ -128,6 +131,7 @@ try {
   await mobile.getByRole("button",{name:"Notifications, 4 unread"}).click();
   const dropdown=mobile.getByRole("region",{name:"Recent notifications"});
   await cards(dropdown).first().waitFor();
+  assert.equal(await dropdown.getByText("You received a new letter").count(),0);
   assert.equal(await dropdown.evaluate(node=>node.scrollWidth<=node.clientWidth),true);
   await mobile.keyboard.press("Escape");
   await dropdown.waitFor({state:"hidden"});

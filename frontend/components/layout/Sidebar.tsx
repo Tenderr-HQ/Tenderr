@@ -4,7 +4,7 @@ import { useUnreadNotifications } from "@/lib/hooks/useUnreadNotifications";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bell, ChevronDown, Bookmark, FileText, Home, Mail, PanelLeftClose, PanelLeftOpen, Plus, Settings, Users,
+  Bell, ChevronDown, Bookmark, FileText, Home, Mail, PanelLeftClose, PanelLeftOpen, Plus, Users,
 } from "lucide-react";
 import NotificationPreview from "./NotificationPreview";
 import Logo from "../ui/Logo";
@@ -19,9 +19,8 @@ const mainLinks = [
 const personalLinks = [
   { label: "My posts", href: "/my-posts", icon: FileText },
   { label: "Saved posts", href: "/saved", icon: Bookmark },
-  { label: "Letters", href: "/letters", icon: Mail },
   { label: "Notifications", href: "/notifications", icon: Bell },
-  { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Letters", href: "/letters", icon: Mail },
 ];
 
 interface SidebarProps {
