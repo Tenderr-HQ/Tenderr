@@ -1,4 +1,3 @@
-
 "use client";
 
 import { reportFailure } from "@/lib/toast";
@@ -14,6 +13,9 @@ import {
   Clock,
   X,
   Trash2,
+  Heart,
+  TrendingUp,
+  ArrowUpRight,
 } from "lucide-react";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
@@ -25,7 +27,11 @@ import {
   type SearchResults,
 } from "@/lib/api/explore";
 
-type SearchTab = "users" | "posts" | "communities";
+import { getCommunityHub } from "@/lib/api/communities-v2";
+import type { HubResponse } from "@/lib/api/communities-v2";
+
+type SearchTab = "all" | "users" | "posts" | "communities";
+type DiscoveryTab = "for-you" | "trending" | "communities";
 
 const HISTORY_KEY = "Ornder_explore_search_history";
 const MAX_HISTORY = 15;
@@ -33,11 +39,28 @@ const MAX_HISTORY = 15;
 export default function ExplorePanel() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResults | null>(null);
-  const [activeTab, setActiveTab] = useState<SearchTab>("users");
+  const [activeTab, setActiveTab] = useState<SearchTab>("all");
   const [isLoading, setIsLoading] = useState(false);
   const [searchAttempt, setSearchAttempt] = useState(0);
   const [error, setError] = useState("");
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
+
+  const [discoveryTab, setDiscoveryTab] = useState<DiscoveryTab>("for-you");
+  const [hub, setHub] = useState<HubResponse | null>(null);
+  const [hubError, setHubError] = useState(false);
+  const [hubAttempt, setHubAttempt] = useState(0);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [resolvedQuery, setResolvedQuery] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getCommunityHub().then(data => {
+      if (active) setHub(data);
+    }).catch(() => {
+      if (active) setHubError(true);
+    });
+    return () => { active = false; };
+  }, [hubAttempt]);
 
   // Load search history from localStorage.
   useEffect(() => {
@@ -59,17 +82,16 @@ export default function ExplorePanel() {
         }
       }
     } catch {
-      localStorage.removeItem(HISTORY_KEY);
+      // Storage may be unavailable.
     }
+    setHistoryReady(true);
   }, []);
 
   // Save history whenever it changes.
   useEffect(() => {
-    localStorage.setItem(
-      HISTORY_KEY,
-      JSON.stringify(searchHistory)
-    );
-  }, [searchHistory]);
+    if (!historyReady) return;
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(searchHistory)); } catch { /* Storage unavailable. */ }
+  }, [searchHistory, historyReady]);
 
   // Add a successful search to history.
   const saveSearch = (value: string) => {
@@ -126,11 +148,13 @@ export default function ExplorePanel() {
 
         if (isActive) {
           setResults(data);
+          setResolvedQuery(trimmedQuery);
           saveSearch(trimmedQuery);
         }
       } catch {
         if (isActive) {
           setResults(null);
+          setResolvedQuery(trimmedQuery);
           reportFailure(setError, "Something went wrong. Please try again.");
         }
       } finally {
@@ -152,9 +176,10 @@ export default function ExplorePanel() {
     count: number;
     icon: typeof Users;
   }[] = [
+    { id: "all", label: "All", count: (results?.users.count ?? 0) + (results?.posts.count ?? 0) + (results?.communities.count ?? 0), icon: Search },
     {
       id: "users",
-      label: "Users",
+      label: "People",
       count: results?.users.count ?? 0,
       icon: Users,
     },
@@ -178,9 +203,9 @@ export default function ExplorePanel() {
     (results?.communities.count ?? 0) > 0;
 
   return (
-    <div className="flex min-h-full flex-col bg-background px-5 py-7 text-foreground transition-colors duration-200">
-      <div className="mb-7">
-        <h2 className="text-lg font-semibold text-foreground">
+    <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col bg-background px-3 py-4 sm:px-6 text-foreground transition-colors duration-200">
+      <div className="mb-4">
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">
           Explore
         </h2>
         <p className="mt-1 text-sm text-muted">
@@ -198,9 +223,10 @@ export default function ExplorePanel() {
         <input
           type="text"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search Ornder..."
-          className="w-full rounded-xl border border-theme bg-surface-elevated py-3 pl-11 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500/60"
+          onChange={(event) => { setQuery(event.target.value); setActiveTab("all"); }}
+          aria-label="Search Ornder"
+          placeholder="Search Ornder"
+          className="w-full rounded-full border border-theme bg-surface-elevated py-3 pl-11 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500/60"
         />
 
         {isLoading ? (
@@ -275,17 +301,31 @@ export default function ExplorePanel() {
                 ))}
               </div>
             </>
-          ) : (
-            <div className="rounded-xl border border-dashed border-theme bg-surface px-4 py-8 text-center">
-              <Compass size={26} className="mx-auto text-muted" />
-              <p className="mt-3 text-sm font-medium text-foreground">
-                Explore Ornder
-              </p>
-              <p className="mt-1 text-xs leading-5 text-muted">
-                Find people, discover conversations and join communities.
-              </p>
-            </div>
-          )}
+          ) : null}
+        </div>
+      )}
+
+      {!query.trim() && (
+        <div className="mt-5">
+          <nav aria-label="Explore sections" className="flex overflow-x-auto border-b border-theme">
+            {([{id: "for-you", label: "Discover"}, {id: "trending", label: "Trending"}, {id: "communities", label: "Communities"}] as const).map(tab => (
+              <button key={tab.id} type="button" aria-pressed={discoveryTab === tab.id} onClick={() => setDiscoveryTab(tab.id)} className={`min-h-12 flex-1 whitespace-nowrap border-b-2 px-3 text-sm font-semibold ${discoveryTab === tab.id ? "border-purple-500 text-purple-500" : "border-transparent text-muted"}`}>{tab.label}</button>
+            ))}
+          </nav>
+          {hubError ? <div className="py-8 text-center text-sm text-muted">Discovery is temporarily unavailable. <button type="button" className="text-purple-500 underline" onClick={() => { setHubError(false); setHubAttempt(n => n + 1); }}>Try again</button></div> : !hub ? <div className="flex justify-center py-10"><OrnderSpinner size={28} label="Loading discovery" /></div> : <>
+            {discoveryTab === "for-you" && <section className="py-4"><h3 className="mb-3 text-lg font-bold">Discover conversations</h3>
+              {hub.random_posts.filter(post => post.status === "approved" && !post.is_archived).slice(0, 5).map(post => <div key={post.id} className="border-b border-theme py-4"><p className="text-xs font-semibold text-purple-500 capitalize">{post.kind}</p><p className="mt-2 line-clamp-3 break-words text-sm">{post.title || post.content}</p><Link href="/communities" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-purple-500">Explore communities <ArrowUpRight size={14} /></Link></div>)}
+              {!hub.random_posts.some(post => post.status === "approved" && !post.is_archived) && <p className="text-sm text-muted">No recent conversations.</p>}
+            </section>}
+            {discoveryTab !== "communities" && <section className="py-4"><h3 className="mb-3 flex items-center gap-2 text-lg font-bold"><TrendingUp size={20} className="text-purple-500" />Trending articles</h3>
+              {hub.trending_articles.filter(post => post.status === "approved" && !post.is_archived).slice(0, 5).map(post => <div key={post.id} className="border-b border-theme py-4"><p className="text-xs text-muted">Community article</p><p className="mt-1 break-words font-semibold">{post.title}</p><Link href="/communities" className="mt-2 inline-block text-xs font-semibold text-purple-500">Explore communities</Link></div>)}
+              {!hub.trending_articles.some(post => post.status === "approved" && !post.is_archived) && <p className="text-sm text-muted">No trending articles right now.</p>}
+            </section>}
+            {discoveryTab !== "trending" && <section className="py-4"><h3 className="mb-3 text-lg font-bold">Suggested communities</h3>
+              {hub.suggested_communities.filter(c => !c.is_member).slice(0, 5).map(c => <Link key={c.id} href={`/communities/${encodeURIComponent(c.slug)}`} className="flex items-center gap-3 border-b border-theme py-4"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-purple-500/10 text-purple-500"><Users size={20} /></span><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="text-xs text-muted">{c.member_count} members</span></span><span className="rounded-full border border-theme px-3 py-2 text-xs font-semibold">View</span></Link>)}
+              {!hub.suggested_communities.some(c => !c.is_member) && <p className="text-sm text-muted">No suggested communities right now.</p>}
+            </section>}
+          </>}
         </div>
       )}
 
@@ -309,20 +349,22 @@ export default function ExplorePanel() {
       )}
 
       {/* Search results */}
-      {results && !isLoading && !error && (
+      {results && resolvedQuery === query.trim() && query.trim().length >= 2 && !isLoading && !error && (
         <div className="mt-6">
-          <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl bg-surface-elevated p-1">
+          <div className="mb-4 flex overflow-x-auto border-b border-theme">
             {tabs.map((tab) => {
               const Icon = tab.icon;
 
               return (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-pressed={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs transition ${
+                  className={`flex min-h-12 flex-1 items-center justify-center gap-1 whitespace-nowrap border-b-2 px-2 text-xs font-semibold transition ${
                     activeTab === tab.id
-                      ? "bg-purple-500/15 text-purple-500"
-                      : "text-muted hover:text-foreground"
+                      ? "border-purple-500 text-purple-500"
+                      : "border-transparent text-muted hover:text-foreground"
                   }`}
                 >
                   <Icon size={15} />
@@ -345,8 +387,10 @@ export default function ExplorePanel() {
           ) : (
             <div className="space-y-3">
               {/* Users */}
-              {activeTab === "users" &&
-                results.users.results.map((user) => (
+              {(activeTab === "all" || activeTab === "users") && <div className="flex items-center justify-between pt-3"><h3 className="font-bold">People</h3>{activeTab === "all" && <button type="button" className="text-xs font-semibold text-purple-500" onClick={() => setActiveTab("users")}>See all</button>}</div>}
+              {(activeTab === "all" || activeTab === "users") && !results.users.results.length && <p className="py-3 text-sm text-muted">No people found.</p>}
+              {(activeTab === "all" || activeTab === "users") &&
+                results.users.results.slice(0, activeTab === "all" ? 3 : undefined).map((user) => (
                   <Link
                     key={user.id}
                     href={`/user/${encodeURIComponent(user.username)}`}
@@ -383,11 +427,13 @@ export default function ExplorePanel() {
                 ))}
 
               {/* Posts */}
-              {activeTab === "posts" &&
-                results.posts.results.map((post) => (
+              {(activeTab === "all" || activeTab === "posts") && <div className="flex items-center justify-between pt-3"><h3 className="font-bold">Posts</h3>{activeTab === "all" && <button type="button" className="text-xs font-semibold text-purple-500" onClick={() => setActiveTab("posts")}>See all</button>}</div>}
+              {(activeTab === "all" || activeTab === "posts") && !results.posts.results.length && <p className="py-3 text-sm text-muted">No posts found.</p>}
+              {(activeTab === "all" || activeTab === "posts") &&
+                results.posts.results.slice(0, activeTab === "all" ? 3 : undefined).map((post) => (
                   <article
                     key={post.id}
-                    className="rounded-xl border border-theme bg-surface p-3 transition hover:border-purple-500/30 hover:bg-surface-elevated"
+                    className="border-b border-theme py-4 transition hover:bg-surface-elevated"
                   >
                     <span className="text-xs font-medium capitalize text-purple-500">
                       {post.category.replace("_", " ")}
@@ -419,7 +465,7 @@ export default function ExplorePanel() {
                     </p>
 
                     <div className="mt-3 flex items-center gap-3 text-xs text-muted">
-                      <span>{post.reactions.love} reactions</span>
+                      <span className="inline-flex items-center gap-1"><Heart size={15} />{post.reactions.love} Love</span>
                       <span>{post.comments_count ?? 0} comments</span>
                     </div>
                     </Link>
@@ -427,8 +473,10 @@ export default function ExplorePanel() {
                 ))}
 
               {/* Communities */}
-              {activeTab === "communities" &&
-                results.communities.results.map((community) => (
+              {(activeTab === "all" || activeTab === "communities") && <div className="flex items-center justify-between pt-3"><h3 className="font-bold">Communities</h3>{activeTab === "all" && <button type="button" className="text-xs font-semibold text-purple-500" onClick={() => setActiveTab("communities")}>See all</button>}</div>}
+              {(activeTab === "all" || activeTab === "communities") && !results.communities.results.length && <p className="py-3 text-sm text-muted">No communities found.</p>}
+              {(activeTab === "all" || activeTab === "communities") &&
+                results.communities.results.slice(0, activeTab === "all" ? 3 : undefined).map((community) => (
                   <Link
                     key={community.id}
                     href={`/communities/${community.slug}`}
