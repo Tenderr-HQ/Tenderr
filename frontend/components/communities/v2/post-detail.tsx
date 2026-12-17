@@ -1,5 +1,6 @@
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { toast } from "@/lib/toast";
 
 import { useCallback, useRef, useState } from "react";
@@ -162,7 +163,7 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
       } catch (error) { toast.error(communityError(error, "Commenting is currently unavailable.")); }
       finally { lock.current = false; setBusy(false); }
     }}>
-      {reply && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>Replying to {reply.is_anonymous || reply.author_info.type === "anonymous" ? "Anonymous" : reply.author_info.display}</span><button type="button" className={button} disabled={busy} onClick={() => setReply(undefined)}>Cancel reply</button></div>}
+      {reply && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>Replying to {reply.is_anonymous || reply.author_info.type === "anonymous" ? "Anonymous" : reply.author_info.display} {!reply.is_anonymous && <RelationshipBadge author={reply.author_info} size={14} />}</span><button type="button" className={button} disabled={busy} onClick={() => setReply(undefined)}>Cancel reply</button></div>}
       <label className="block text-sm font-semibold">{reply ? "Your reply" : "Add a comment"}<textarea ref={field} className={`${input} mt-2`} rows={3} required maxLength={1000} disabled={busy} value={text} onChange={event => setText(event.target.value)} /></label>
       {!staff && <label className="flex items-center gap-2 text-sm"><input className="accent-purple-600" type="checkbox" checked={anonymous} disabled={busy} onChange={event => setAnonymous(event.target.checked)} /> Comment anonymously</label>}
       <button className={primary} disabled={busy || !text.trim()}>{busy ? "Sending…" : reply ? "Send reply" : "Post comment"}</button>

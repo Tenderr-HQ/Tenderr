@@ -1,6 +1,7 @@
 
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import Link from "next/link";
 import {
   ShieldCheck,
@@ -13,12 +14,15 @@ import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 interface AuthorChipProps {
   author: AuthorInfo;
   className?: string;
+  unitySize?: 14 | 16;
+  hideUnity?: boolean;
   showAvatar?: boolean;
 }
 
 export default function AuthorChip({
   author,
   className = "",
+  unitySize = 14, hideUnity,
   showAvatar = true,
 }: AuthorChipProps) {
   // Anonymous identity
@@ -74,6 +78,7 @@ export default function AuthorChip({
         </span>
 
         {author.is_verified_admin && <VerifiedAdminBadge size={16} />}
+        {!hideUnity && <RelationshipBadge author={author} size={unitySize} />}
       </span>
     </>
   );

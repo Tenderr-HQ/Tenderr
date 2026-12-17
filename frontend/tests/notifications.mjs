@@ -10,7 +10,7 @@ const row = (id,type,masked_title,link="") => ({
   actor_info:{type:"system",display:"Ornder"}
 });
 const social = (id,type,title) => ({
-  ...row(id,type,title,"/posts/example/"),actor_info:{type:"public",username:"forest",display:"Forest"},
+  ...row(id,type,title,"/posts/example/"),actor_info:{type:"public",username:"forest",display:"Forest",clickable:true},
 });
 let rows = [
   {...row(5,"letter","You Someone a Someone Someone","/letters/l/"),target_is_anonymous:true},
@@ -42,6 +42,8 @@ await context.route("**/*",async route=>{
   if(!url.pathname.startsWith("/api/")) return route.continue();
   const path=url.pathname.slice("/api/proxy/".length);
   const reply=(json,status=200)=>route.fulfill({json,status,headers:{"x-ornder-access-for":"1800","retry-after":"30"}});
+  if(path==="communities/hub")return reply({random_posts:[],trending_articles:[],suggested_communities:[]});
+  if(path==="accounts/me/stand-with")return reply({results:[{target:{username:"forest"}}],next:null});
   if(path==="accounts/me")return reply({id:"a",username:"river",display_name:"River",is_email_verified:true});
   if(path==="notifications/preferences"){
     if(req.method()==="PATCH")Object.assign(prefs,req.postDataJSON());
@@ -95,15 +97,16 @@ try {
     await delay(200);
   }
   const page=await open(1280);
-  await summary(page,5);
+  await summary(page,5).catch(async error=>{ console.log(page.url(),errors,(await page.locator("body").innerText()).slice(0,400)); throw error; });
   await cards(page).nth(2).waitFor();
   assert.equal(counts,1);
   assert.equal(lists,1);
   assert.equal(await page.locator('[aria-label="Notifications, 5 unread"]').count(),2);
   assert.doesNotMatch(await page.locator("body").innerText(),/forest|Someone a Someone/i);
+  await page.setViewportSize({width:390,height:850});
   const preview=page.getByRole("region",{name:"Recent notifications"});
   const refreshed=page.waitForResponse(r=>r.url().includes("/api/proxy/notifications?"));
-  await page.getByRole("button",{name:"Preview notifications"}).click();
+  await page.getByRole("button",{name:"Notifications, 5 unread"}).click();
   await cards(preview).nth(1).waitFor();
   assert.equal(await preview.getByText("You received a new letter").count(),0);
   assert.equal(await page.locator('aside nav a[href="/letters"]').count(),1);
@@ -114,6 +117,7 @@ try {
   assert(rows.every(row=>!row.is_read));
   await page.keyboard.press("Escape");
   await preview.waitFor({state:"hidden"});
+  await page.setViewportSize({width:1280,height:850});
   console.log("PASS preview refresh shares badge and does not mark items read");
   await cards(page).first().click();
   await page.getByText("Letter fixture").waitFor();
@@ -122,6 +126,11 @@ try {
   await page.getByText("Load more",{exact:true}).click();
   await cards(page).nth(4).waitFor();
   assert.equal(await cards(page).count(),5);
+  if (!process.argv.includes("--django")) {
+    await cards(page).locator("[data-unity-badge]").nth(1).waitFor();
+    assert.equal(await cards(page).locator("[data-unity-badge]").count(),2);
+    assert.equal(await cards(page).nth(1).locator("[data-unity-badge]").count(),0);
+  }
   assert.match(await page.locator("body").innerText(),/sent love/);
   assert.match(await page.locator("body").innerText(),/me too/);
   console.log("PASS shared count, private actors, letter dialog, read and overlapping pagination");

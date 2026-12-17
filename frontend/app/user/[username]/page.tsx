@@ -19,6 +19,7 @@ import { getCachedMe, getPublicProfile } from "@/lib/api/accounts";
 import { getUserPosts } from "@/lib/api/posts";
 
 import PostCard from "@/components/posts/PostCard";
+import ProfileStandWith from "@/components/profile/ProfileStandWith";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
 import type { PostCardData } from "@/components/posts/PostCard";
@@ -282,7 +283,10 @@ export default function PublicProfilePage() {
         bio={user.bio}
         verified={user.is_verified_admin}
         actions={viewerId && viewerId !== user.id && !user.has_blocked_me && !user.blocked_by_me ? (
-          <CompanionControls key={user.id} username={user.username} relationship={user.companion_status} />
+          <div key={user.id} className="flex flex-wrap items-center gap-2">
+            {!user.is_private && <ProfileStandWith person={user} />}
+            <CompanionControls username={user.username} relationship={user.companion_status} />
+          </div>
         ) : undefined}
         details={user.is_private ? (
           <span className="inline-flex items-center gap-1.5">

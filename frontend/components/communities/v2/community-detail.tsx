@@ -1,5 +1,6 @@
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { toast } from "@/lib/toast";
 
 import { useCallback, useRef, useState } from "react";
@@ -127,7 +128,7 @@ function CommunityHeader({ community, refresh }: { community: CommunityDetailV2;
       {community.admins?.length > 0 && <details className="text-sm">
         <summary className="cursor-pointer font-semibold">Community administrators</summary>
         <ul className="mt-2 space-y-2">{community.admins.map(admin => <li key={admin.id}>
-          <Link className="hover:underline" href={"/user/" + encodeURIComponent(admin.username)}>{admin.display_name} @{admin.username}</Link>
+          <Link className="break-words hover:underline" href={"/user/" + encodeURIComponent(admin.username)}>{admin.display_name} <RelationshipBadge username={admin.username} /> @{admin.username}</Link>
         </li>)}</ul>
       </details>}
       {confirmLeave && <ConfirmAction title="Leave community" description="Leaving a community doesn’t hide its posts. You can rejoin anytime." run={updateMembership} close={() => setConfirmLeave(false)} />}

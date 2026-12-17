@@ -1,5 +1,0 @@
-/* Outline leaves the avatar dimensions and the transparent gap intact. */
-[data-post-header][data-stand-with] [data-post-avatar] {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}

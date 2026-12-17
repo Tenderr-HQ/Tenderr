@@ -1,6 +1,7 @@
 
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { toast, reportFailure } from "@/lib/toast";
@@ -516,6 +517,7 @@ export default function PostCard({
                 <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
               )}
               {author?.is_verified_admin && !comment.is_anonymous && <VerifiedAdminBadge size={15} />}
+              {!comment.is_anonymous && <RelationshipBadge author={author} size={14} />}
               <RelativeTimestamp value={comment.created_at} separator className="text-[10px] text-muted" />
             </div>
 
@@ -586,6 +588,7 @@ export default function PostCard({
         <div className="mb-2 flex items-center justify-between rounded-lg bg-purple-500/10 px-3 py-2">
           <p className="text-xs text-purple-500">
             Replying to {replyTo.is_anonymous ? "Anonymous" : replyTo.author_info?.display || "User"}
+            {!replyTo.is_anonymous && <RelationshipBadge author={replyTo.author_info} size={14} />}
           </p>
           <button
             type="button"
@@ -916,6 +919,7 @@ export default function PostCard({
           {showVerifiedBadge && (
             <VerifiedAdminBadge size={16} />
           )}
+          {!post.anonymous && !isOwnPost && <RelationshipBadge username={post.username} />}
         </div>
       </PostHeader>
 

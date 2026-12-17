@@ -341,7 +341,7 @@ export default function PostDetailsPage() {
               <article key={comment.id} className="flex gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <AuthorChip author={comment.author_info} showAvatar={false} />
+                    {comment.is_anonymous ? "Anonymous" : <AuthorChip author={comment.author_info} showAvatar={false} />}
 
                     {comment.is_op && (
                       <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-[10px] text-purple-400">

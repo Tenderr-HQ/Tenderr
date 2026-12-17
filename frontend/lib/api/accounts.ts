@@ -36,7 +36,25 @@ let meRequest: Promise<MeDto> | null = null;
 let controller: AbortController | undefined;
 let handoff = 0;
 
+// Only retain the session identity needed by viewer-scoped subscriptions.
+type ViewerIdentity = Pick<MeDto, "id" | "username">;
+let identity: ViewerIdentity | undefined;
+const viewerListeners = new Set<() => void>();
+export const verifiedViewer = () => identity;
+export function subscribeViewer(listener: () => void) {
+  viewerListeners.add(listener);
+  return () => { viewerListeners.delete(listener); };
+}
+
+function setIdentity(me?: MeDto) {
+  const next = me?.is_email_verified ? { id: me.id, username: me.username } : undefined;
+  if (identity?.id === next?.id && identity?.username === next?.username) return;
+  identity = next;
+  viewerListeners.forEach(listener => listener());
+}
+
 function storeViewer(me: MeDto) {
+  setIdentity(me);
   cachedMe = me;
   freshUntil = Date.now() + 5 * 60_000;
   clearTimeout(eviction);
@@ -91,6 +109,7 @@ export function getCachedMe() {
 
 export function clearCachedMe() {
   viewerGeneration++;
+  setIdentity();
   clearTimeout(eviction);
   controller?.abort();
   controller = undefined;

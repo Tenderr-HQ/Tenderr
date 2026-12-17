@@ -74,7 +74,7 @@ export function usePaged<T extends { id: number | string }>(load: () => Promise<
 
 export function ConfirmAction({ title, description, reason, reasonLabel = "Reason", duration, run, close, notFound }: {
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   reason?: boolean;
   reasonLabel?: string;
   duration?: boolean;
