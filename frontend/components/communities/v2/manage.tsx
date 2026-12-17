@@ -1,5 +1,6 @@
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { toast } from "@/lib/toast";
@@ -146,7 +147,7 @@ export function ManageMembers({ slug, moderators = false }: { slug: string; mode
     {selected && <MemberDetails key={selected.id} slug={slug} member={selected} close={() => setSelected(undefined)} onAction={onAction} />}
     </Capacity.Provider>
     {action && <ConfirmAction title={action.title} reason={action.title === "Issue warning" || action.title === "Suspend"} duration={action.title === "Suspend"}
-      description={action.title === "Issue warning" ? warningRule : `Apply this change to @${action.member.user.username}?`}
+      description={action.title === "Issue warning" ? warningRule : <>Apply this change to @{action.member.user.username} <RelationshipBadge username={action.member.user.username} size={14} />?</>}
       notFound="Member not found." close={() => setAction(undefined)}
       run={async (reason, days) => {
         const id = action.member.user.id;
@@ -211,7 +212,7 @@ function ModeratorRoster({ slug, select, onAction }: RosterCallbacks & { slug: s
     {searching && <div className={`${panel} space-y-2`}>
       <label className="block text-sm font-medium">Search community members<input autoFocus className={`${input} mt-2`} value={query} onChange={event => setQuery(event.target.value)} /></label>
       <ul className="max-h-60 space-y-2 overflow-y-auto">{results.map(member => <li key={member.id}>
-        <button className={button} onClick={() => onAction("Assign moderator", member)}>{member.user.display_name} (@{member.user.username})</button>
+        <button className={button} onClick={() => onAction("Assign moderator", member)}>{member.user.display_name} <RelationshipBadge username={member.user.username} /> (@{member.user.username})</button>
       </li>)}</ul>
       {results.length === 0 && <p className="text-sm text-muted">No matching members.</p>}
     </div>}
@@ -238,7 +239,7 @@ function Roster({ rows, select, onAction }: RosterCallbacks & { rows: CommunityM
     {rows.map(member => {
       const actions = memberActions(member);
       return <li key={member.id} className={`${panel} grid gap-3 2xl:grid-cols-[minmax(0,1.5fr)_1fr_auto]`}>
-        <button className="flex min-w-0 items-center gap-3 text-left hover:text-purple-500" onClick={() => select(member)}><MemberAvatar member={member} /><span className="min-w-0 break-words"><span className="block font-semibold">{member.user.display_name}</span><span className="text-sm text-muted">@{member.user.username}</span></span></button>
+        <button className="flex min-w-0 items-center gap-3 text-left hover:text-purple-500" onClick={() => select(member)}><MemberAvatar member={member} /><span className="min-w-0 break-words"><span className="block font-semibold">{member.user.display_name} <RelationshipBadge username={member.user.username} /></span><span className="text-sm text-muted">@{member.user.username}</span></span></button>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="rounded-full bg-purple-500/10 px-2 py-1 capitalize text-purple-500">{member.role}</span>
           <span className="text-muted">Joined <RelativeTimestamp value={member.joined_at} /></span>
@@ -266,7 +267,7 @@ function MemberDetails({ slug, member, close, onAction }: RosterCallbacksWithout
   const [openedAt] = useState(Date.now);
   const remaining = member.suspended_until ? Math.max(0, Math.ceil((Date.parse(member.suspended_until) - openedAt) / 86_400_000)) : null;
   return <dialog ref={dialog} onCancel={close} className={panel + " m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg space-y-4 overflow-auto break-words text-foreground backdrop:bg-black/60"} aria-label="Member details">
-    <header className="flex flex-wrap items-center gap-3"><MemberAvatar member={member} /><div><h3 className="text-lg font-bold">{member.user.display_name}</h3><p className="text-sm text-muted">@{member.user.username}</p></div><button className={`${button} ml-auto`} onClick={close}>Close details</button></header>
+    <header className="flex flex-wrap items-center gap-3"><MemberAvatar member={member} /><div className="min-w-0 break-words"><h3 className="break-words text-lg font-bold">{member.user.display_name} <RelationshipBadge username={member.user.username} /></h3><p className="text-sm text-muted">@{member.user.username}</p></div><button className={`${button} ml-auto`} onClick={close}>Close details</button></header>
     <p className="text-sm capitalize">{member.role} · {member.is_suspended ? "Suspended" : "Active"}</p>
     <p className="text-sm text-muted">Joined {new Date(member.joined_at).toLocaleDateString()} | {member.warning_count} {member.warning_count === 1 ? "warning" : "warnings"}</p>
     <Link className="inline-block text-sm font-semibold underline" href={"/user/" + encodeURIComponent(member.user.username)}>View profile</Link>

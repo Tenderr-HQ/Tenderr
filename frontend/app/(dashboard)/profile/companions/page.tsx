@@ -1,5 +1,6 @@
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { toast } from "@/lib/toast";
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
@@ -135,7 +136,7 @@ function Peer({ user, note }: { user: PublicUserDto; note?: React.ReactNode }) {
       ) : <UserRound size={20} aria-hidden />}
     </span>
     <span className="min-w-0 break-words">
-      <span className="block font-semibold">{user.display_name || user.username}</span>
+      <span className="flex min-w-0 items-center gap-1 font-semibold"><span className="truncate">{user.display_name || user.username}</span><RelationshipBadge person={user} /></span>
       <span className="block text-sm text-muted">@{user.username}</span>
       {note && <span className="block text-xs text-muted">{note}</span>}
     </span>

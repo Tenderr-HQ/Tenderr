@@ -1,6 +1,7 @@
 
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { safeDestination } from "@/lib/api/session-client";
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
@@ -298,6 +299,9 @@ export default function NotificationInbox({ preview = false }: { preview?: boole
                       {!isSystem && (
                         <span>
                           {isAnonymous ? "Anonymous" : actor.display}
+                          {!isAnonymous && actor.type === "public" && notification.type !== "moderation" && notification.type !== "system" && (
+                            <RelationshipBadge author={actor} size={14} />
+                          )}
                           {!isAnonymous && actor.type === "public" && actor.username
                             ? ` · @${actor.username}`
                             : ""}

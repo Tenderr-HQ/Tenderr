@@ -1,5 +1,6 @@
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { reportFailure } from "@/lib/toast";
 
 
@@ -418,6 +419,7 @@ export default function ExplorePanel() {
                         {user.is_verified_admin && (
                           <VerifiedAdminBadge size={14} />
                         )}
+                        <RelationshipBadge person={user} />
                       </div>
                       <p className="truncate text-xs text-muted">
                         @{user.username}

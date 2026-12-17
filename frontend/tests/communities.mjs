@@ -34,7 +34,8 @@ await page.route("**/api/**", async route => {
   url.pathname = url.pathname.replace(/\/?$/, "/");
   const path = url.pathname.split("/api/proxy/communities/")[1];
   if (url.pathname.endsWith("/accounts/profile/river/")) return reply(user);
-  if (path === undefined) return reply(url.pathname.endsWith("/accounts/me/") ? { ...user, id: "viewer", is_email_verified: true } : list([]));
+  if (url.pathname.endsWith("/accounts/me/stand-with/")) return reply(list([{target:user}]));
+  if (path === undefined) return reply(url.pathname.endsWith("/accounts/me/") ? { ...user, id: "viewer", username:"viewer", is_email_verified: true } : list([]));
   const community = { id: "c", slug: "garden", name: "Garden", is_member: joined || !!role, viewer_role: role, viewer_is_suspended: suspended, member_count: 25, post_count: 4, admins: [], website_url: "https://example.org" };
   const pending = { ...post, status: "pending", id: "pending", content: "Private review", can_moderate: true };
   if (request.method() !== "GET") {
@@ -70,7 +71,9 @@ await page.route("**/api/**", async route => {
   if (path.endsWith("/manage/members/")) return reply(url.search ? list([{ ...member, id: 2, role: "moderator", user: { ...user, username: "sky", id: "m" } }]) : list([member], "/api/communities/" + path + "?page=2"));
   if (path.endsWith("/warnings/")) return reply(list([{ id: "w", reason: "Warning history entry", issued_by_name: "Moderator", created_at: now }]));
   if (path === "discussions/thread/") return reply(discussion);
-  if (path === "discussions/thread/messages/") return reply(list([comment]));
+  if (path === "discussions/thread/messages/") return reply(list(role === "admin" ? [
+    {...comment,is_anonymous:false,author_info:{...author,username:"river",display:"River"}}
+  ] : [comment]));
   return reply({},404);
 });
 const go = async path => page.goto(origin + "/communities" + path, { waitUntil: "domcontentloaded" });
@@ -99,8 +102,12 @@ try {
   assert.deepEqual(await page.locator("section[aria-labelledby] h2").allTextContents(), ["Discover", "Suggested communities", "Trending articles"]);
   await absent("Private review");
   await fits();
+  // Both ExplorePanel and the community page can load the hub on mount.
+  const initialHubCalls = hubCalls;
+  assert(initialHubCalls >= 1 && initialHubCalls <= 2);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  assert.equal(hubCalls, 1);
+  await delay(100);
+  assert.equal(hubCalls, initialHubCalls);
   const refreshed = page.waitForResponse(res => res.url().endsWith("/communities/hub"));
   await page.locator("main").last().evaluate(node => {
     const touch = y => new Touch({ identifier: 1, target: node, clientX: 90, clientY: y });
@@ -122,7 +129,7 @@ try {
   await see("No suggested communities right now.");
   console.log("PASS hub, mobile, optimistic join, rollback and empty state");
   hubFailure = true;
-  await button("Refresh").click();
+  await page.evaluate(() => window.dispatchEvent(new Event("community-membership")));
   await see("Unable to complete this request. Please try again.");
   hubFailure = false;
   await button("Try again").first().click();
@@ -196,6 +203,7 @@ try {
   suspended = false;
   role = "moderator";
   await go("/posts/public?community=garden");
+  await page.locator("[data-post-header] [data-unity-badge]").first().waitFor();
   await button("Warn author").click();
   await see("3 warnings within 7 days results in automatic suspension.");
   await dialog.locator("textarea").fill("Rule violation");
@@ -269,6 +277,7 @@ try {
   await page.waitForURL(origin + "/communities/discussions/thread");
   assert(Date.parse(JSON.parse(writes.at(-1).body).close_at) > Date.now());
   console.log("PASS admin pin, delete and timed discussion creation");
+  await page.locator("article [data-unity-badge] svg[width='14']").first().waitFor();
   await page.getByLabel("Add to the conversation").fill("Message");
   await button("Send message").click();
   await page.waitForFunction(() => document.querySelector("#discussion-message")?.value === "");
@@ -285,6 +294,7 @@ try {
   await see("@sky");
   await page.locator("li button").getByText("@river",{exact:true}).last().click();
   await see("Warning history entry");
+  await page.locator("h3 [data-unity-badge]").first().waitFor();
   await button("Issue warning").click();
   await see("3 warnings within 7 days results in automatic suspension.");
   const warning = page.getByRole("dialog",{name:"Issue warning"});
@@ -324,7 +334,7 @@ try {
   await see("@sky");
   await button("Assign moderator").first().click();
   await page.getByLabel("Search community members").fill("river");
-  await button("River (@river)").click();
+  await button("River You stand with this person (@river)").click();
   await confirm("Assign moderator");
   await dialog.waitFor({state:"hidden"});
   assert.equal(writes.at(-1).path,"garden/moderators/assign/");
@@ -342,7 +352,16 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll("article time[title]")].every(el => el.textContent.endsWith("1m")));
   assert.equal(await stamps.count(), 3);
   await fits();
-  console.log("PASS shared clock, timestamp tooltip and live minute rollover");
+  for (const [days, label] of [[6,"6d"],[7,"1w"],[13,"1w"],[14,"2w"],[29,"4w"],[30,"1mo"],[364,"12mo"],[365,"1y"]]) {
+    await page.clock.setFixedTime(new Date(Date.parse(now) + days * 86400000));
+    await page.waitForFunction(expected => {
+      const times = document.querySelectorAll("article time[title]");
+      return times.length === 3 && [...times].every(el => el.textContent.endsWith(expected));
+    }, label);
+    assert.equal(await stamps.first().getAttribute("title"), now);
+    assert.match(await stamps.first().innerText(), /\u00b7 /);
+  }
+  console.log("PASS shared clock, tooltip, separator and live minute through year rollovers");
   assert.deepEqual(errors,[]);
   console.log("PASS analytics, roster, warnings, errors, search, promotion and cap");
 } catch (error) {

@@ -1,6 +1,7 @@
 
 "use client";
 
+import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { reportFailure } from "@/lib/toast";
 
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
@@ -245,6 +246,7 @@ function CommunityDiscussionsContent() {
                           className="text-purple-500"
                         />
                         {discussion.admin_info.display}
+                        <RelationshipBadge author={discussion.admin_info} size={14} />
                       </span>
 
                       <RelativeTimestamp value={discussion.created_at} separator />
