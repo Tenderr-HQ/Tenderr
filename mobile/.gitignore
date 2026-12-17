@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+coverage/
+android/
+ios/
+*.log
+.env*
+!.env.example
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.tsbuildinfo
+expo-env.d.ts
+google-services.json
+GoogleService-Info.plist
