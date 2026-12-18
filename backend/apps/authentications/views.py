@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
+from rest_framework import generics, permissions, status
+from apps.authentications.permissions import IsEmailVerified
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -310,7 +312,7 @@ class LogoutView(APIView):
     Blacklist the current refresh token and clear both cookies.
     Idempotent — logging out twice is a no-op the second time.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
         refresh_token = request.COOKIES.get('unheard_refresh') or request.data.get('refresh')
