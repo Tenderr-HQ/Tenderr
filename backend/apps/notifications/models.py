@@ -175,3 +175,45 @@ class NotificationPreference(models.Model):
 
     def __str__(self):
         return f'Prefs for {self.user_id}'
+
+
+class PushToken(models.Model):
+    """
+    A single device's Expo push token for one user.
+    One user can have many push tokens (one per device).
+
+    Token lifecycle:
+      - Created on device registration (login or explicit register)
+      - Updated when Expo rotates the token
+      - Deleted on logout
+      - Deleted automatically when Expo reports the token invalid
+        (e.g. app uninstalled) — this is handled by a periodic cleanup task
+    """
+    PROVIDERS = [('expo', 'Expo'), ('fcm', 'FCM'), ('apns', 'APNs')]
+
+    id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(
+        'accounts.User', on_delete=models.CASCADE, related_name='push_tokens',
+    )
+    provider = models.CharField(max_length=10, choices=PROVIDERS, default='expo')
+    token = models.CharField(max_length=255, unique=True)
+    device_id = models.CharField(
+        max_length=255, blank=True,
+        help_text='Stable device identifier from expo-application or React Native.',
+    )
+    device_name = models.CharField(max_length=100, blank=True)
+    os = models.CharField(max_length=20, blank=True)   # ios / android
+    app_version = models.CharField(max_length=20, blank=True)
+    is_active = models.BooleanField(default=True)
+    last_used_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'notifications_push_token'
+        indexes = [
+            models.Index(fields=['user', 'is_active']),
+            models.Index(fields=['token']),
+        ]
+
+    def __str__(self):
+        return f'{self.provider}:{self.token[:16]}… ({self.user_id})'

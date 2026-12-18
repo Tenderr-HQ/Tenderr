@@ -78,6 +78,7 @@ class LoginSerializer(serializers.Serializer):
 class OAuthSerializer(serializers.Serializer):
     provider = serializers.ChoiceField(choices=['google', 'apple'])
     id_token = serializers.CharField()
+    client_id = serializers.CharField(required=False, allow_blank=True)
 
 
 class TokenPairSerializer(serializers.Serializer):

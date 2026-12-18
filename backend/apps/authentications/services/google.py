@@ -5,11 +5,12 @@ from rest_framework.exceptions import ValidationError
 
 
 def verify_google_token(id_token_str: str) -> dict:
+    expected_audience = audience or settings.GOOGLE_CLIENT_ID
     try:
         info = google_id_token.verify_oauth2_token(
             id_token_str,
             google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID,
+            expected_audience,
         )
     except ValueError as exc:
         raise ValidationError({'id_token': f'Invalid Google token: {exc}'})

@@ -69,6 +69,10 @@ def create_notification(
         target_is_anonymous=target_is_anonymous,
     )
 
+    # Send push asynchronously — never block the request
+    _send_push_for_notification(notification)
+    return notification
+
 
 # Domain-event helpers
 
@@ -218,3 +222,18 @@ def notify_system(*, user, title: str, body: str = '', link: str = '') -> Notifi
         link=link,
         target_is_anonymous=False,
     )
+
+
+def _send_push_for_notification(notification):
+    """
+    Push delivery for a notification.
+
+    - Skips if the user has push disabled for this type
+    - Skips if the content is not visible yet (moderation pending)
+    - Uses a Celery task so the API request doesn't block
+    """
+    from apps.notifications.tasks import send_push_task
+    try:
+        send_push_task.delay(notification.id)
+    except Exception:
+        logger.exception('Failed to enqueue push task for notification %s', notification.id)
