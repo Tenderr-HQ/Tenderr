@@ -214,6 +214,20 @@ REST_FRAMEWORK = {
         'letter_send': '20/hour',
         'community_post_create': '30/hour',
         'discussion_message_create': '200/hour',
+        # ── Mobile-optimized scopes
+        # Session restoration, token refresh, /me/ — called on every
+        # app launch and every 25 minutes. Needs to be generous.
+        'auth_refresh': '500/hour',
+        'auth_me': '2000/day',
+
+        # Notification retrieval — polled on foreground and periodically
+        'notification_poll': '500/hour',
+
+        # Reads — feed, comments, profiles, communities
+        'read': '5000/day',
+
+        # Standalone health check (if needed)
+        'health': 'unlimited',
     },
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
@@ -265,6 +279,10 @@ CELERY_BEAT_SCHEDULE = {
     'expire-community-warnings': {
     'task': 'apps.communities.tasks.expire_community_warnings_task',
     'schedule': 60.0 * 60 * 24,  # daily
+    },
+    'cleanup-stale-push-tokens': {
+    'task': 'apps.notifications.tasks.cleanup_stale_push_tokens',
+    'schedule': 60.0 * 60 * 24 * 7,  # weekly
     },
 }
 
@@ -340,6 +358,11 @@ OPENAI_API_KEY = _get_env('OPENAI_API_KEY', required=False, default='')
 CORS_ALLOWED_ORIGINS = _get_list('CORS_ALLOWED_ORIGINS')
 CORS_ALLOW_CREDENTIALS = True
 
+APPLE_CLIENT_IDS = [
+    _get_env('APPLE_CLIENT_ID_WEB', default='com.ornder.web'),
+    _get_env('APPLE_CLIENT_ID_IOS', default='com.ornder.app'),
+    _get_env('APPLE_CLIENT_ID_ANDROID', default='com.ornder.android'),
+]
 
 # EMAIL
 

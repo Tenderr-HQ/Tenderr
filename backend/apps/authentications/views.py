@@ -169,10 +169,11 @@ class OAuthLoginView(APIView):
         serializer.is_valid(raise_exception=True)
         provider = serializer.validated_data['provider']
         raw_token = serializer.validated_data['id_token']
+        client_id = serializer.validated_data.get('client_id') or None
 
         # Step 1: verify the id_token against the provider's public keys.
         if provider == 'google':
-            data = verify_google_token(raw_token)
+            data = verify_google_token(raw_token, audience=client_id)
         elif provider == 'apple':
             data = verify_apple_token(raw_token)
         else:
@@ -234,7 +235,10 @@ class OAuthLoginView(APIView):
         # who signed up via email/password and are now logging in
         # with OAuth for the first time. That's intentional — if the
         # provider says the email is verified, it's verified.
-        if user.email_verified_at is None:
+        # if user.email_verified_at is None:
+        #     user.email_verified_at = timezone.now()
+        #     user.save(update_fields=['email_verified_at'])
+        if data.get('email_verified') is True and user.email_verified_at is None:
             user.email_verified_at = timezone.now()
             user.save(update_fields=['email_verified_at'])
 
@@ -319,6 +323,16 @@ class LogoutView(APIView):
         response = Response({'detail': 'Logged out.'})
         _clear_jwt_cookies(response)
         return response
+
+
+class LogoutAllView(APIView):
+    """POST /api/auth/logout-all/ — invalidate all refresh tokens for the current user."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+        OutstandingToken.objects.filter(user=request.user).delete()
+        return Response({'detail': 'All sessions logged out.'})
 
 
 # ---------- Email verification ----------

@@ -9,6 +9,7 @@ from .views import (
     CompanionCancelView,
     CompanionRequestView,
     CompanionRespondView,
+    ChangePasswordView,
     DeactivateAccountView,
     MeView,
     MyCompanionsView,
@@ -26,6 +27,7 @@ urlpatterns = [
     # Self
     path('me/', MeView.as_view(), name='me'),
     path('me/username/', ChangeUsernameView.as_view(), name='change-username'),
+    path('me/password/', ChangePasswordView.as_view(), name='change-password'),
     path('me/avatar/', AvatarUploadView.as_view(), name='avatar-upload'),
     path('me/avatar/history/', AvatarHistoryView.as_view(), name='avatar-history'),
     path('me/deactivate/', DeactivateAccountView.as_view(), name='deactivate'),

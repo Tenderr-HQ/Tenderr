@@ -41,8 +41,7 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
-# ---------- Self ----------
-
+#  Self 
 class MeView(generics.RetrieveUpdateAPIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
@@ -72,8 +71,8 @@ class ChangeUsernameView(APIView):
         request.user.save(update_fields=['username'])
         return Response(MeSerializer(request.user, context={'request': request}).data)
 
-# ---------- Avatar ----------
 
+#  Avatar 
 class AvatarUploadView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     parser_classes = [MultiPartParser, FormParser]
@@ -96,8 +95,7 @@ class AvatarHistoryView(generics.ListAPIView):
     def get_queryset(self):
         return AvatarUpload.objects.filter(user=self.request.user)
 
-# ---------- Public profile ----------
-
+#  Public profile 
 class PublicProfileView(generics.RetrieveAPIView):
     """
     GET /api/accounts/profile/<username>/
@@ -137,8 +135,7 @@ class UserSearchView(generics.ListAPIView):
         return search_users(self.request.query_params.get('q', ''))
 
 
-# ---------- Stand With ----------
-
+#  Stand With 
 class StandWithToggleView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
@@ -169,7 +166,7 @@ class MyStandWithListView(generics.ListAPIView):
         return StandWith.objects.filter(stander=self.request.user).select_related('target')
 
 
-# ---------- Companion ----------
+#  Companion 
 class CompanionRequestView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
@@ -276,8 +273,7 @@ class MyPendingCompanionRequestsView(generics.ListAPIView):
         ).select_related('initiator')
 
 
-# ---------- Block ----------
-
+#  Block 
 class BlockToggleView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
@@ -303,8 +299,7 @@ class BlockedListView(generics.ListAPIView):
         return Block.objects.filter(blocker=self.request.user).select_related('blocked')
 
 
-# ---------- Sessions ----------
-
+#  Sessions 
 class SessionsListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = SessionSerializer
@@ -313,8 +308,46 @@ class SessionsListView(generics.ListAPIView):
         return UserSession.objects.filter(user=self.request.user)
 
 
-# ---------- Deactivation ----------
+class ChangePasswordView(APIView):
+    """
+    POST /api/accounts/me/password/
 
+    Change password for the currently authenticated user.
+    Requires the current password for verification.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+
+    def post(self, request):
+        current_password = request.data.get('current_password', '')
+        new_password = request.data.get('new_password', '')
+        new_password_confirm = request.data.get('new_password_confirm', '')
+
+        if not request.user.check_password(current_password):
+            return Response(
+                {'current_password': ['Incorrect password.']},
+                status=400,
+            )
+        if new_password != new_password_confirm:
+            return Response(
+                {'new_password_confirm': ['Passwords do not match.']},
+                status=400,
+            )
+        from apps.authentications.validators import validate_strong_password
+        try:
+            validate_strong_password(new_password)
+        except Exception as e:
+            return Response({'new_password': [str(e)]}, status=400)
+
+        request.user.set_password(new_password)
+        request.user.save(update_fields=['password'])
+
+        # Invalidate all other sessions
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+        OutstandingToken.objects.filter(user=request.user).delete()
+
+        return Response({'detail': 'Password changed. Please log in again.'})
+
+#  Deactivation 
 class DeactivateAccountView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 

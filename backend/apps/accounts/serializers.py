@@ -204,7 +204,7 @@ class MeSerializer(AvatarURLMixin, serializers.ModelSerializer):
     def get_pending_companion_requests_count(self, obj):
         return Companion.objects.filter(recipient=obj, status='pending').count()
 
-    def get_is_email_verified(self, obj):                       # ← NEW
+    def get_is_email_verified(self, obj):                      
         return obj.email_verified_at is not None
 
 
