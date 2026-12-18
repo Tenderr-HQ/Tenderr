@@ -1,5 +1,12 @@
-import { useState } from "react";
-import { View, Text, TextInput, Pressable } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  AppState,
+  Platform,
+  View,
+  Text,
+  TextInput,
+  Pressable,
+} from "react-native";
 import { Link, router, useLocalSearchParams } from "expo-router";
 import Eye from "lucide-react-native/icons/eye";
 import EyeOff from "lucide-react-native/icons/eye-off";
@@ -9,7 +16,10 @@ import UserRound from "lucide-react-native/icons/user-round";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { session } from "@/auth/native";
 import { useSession } from "@/hooks/useSession";
-import { useToast } from "@/providers/Feedback";
+import { ThemeChoice } from "@/components/ThemeChoice";
+import Providers from "@/components/Providers";
+import { validate } from "@/auth/validation";
+import { errorText, useToast } from "@/providers/Feedback";
 import { baseURL } from "@/config";
 import { font, useTheme } from "@/theme";
 import { Page, Panel, Brand, Action } from "@/components/Kit";
@@ -74,11 +84,21 @@ function Field({
         <Icon size={18} color={c.muted} />
         <TextInput
           accessibilityLabel={label}
+          maxLength={
+            email
+              ? 254
+              : label === "Username"
+                ? 30
+                : label === "Full name"
+                  ? 120
+                  : undefined
+          }
           value={value}
           onChangeText={change}
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           style={{
+            minWidth: 0,
             flex: 1,
             minHeight: 50,
             color: c.text,
@@ -122,6 +142,37 @@ export default function Auth({ mode }: { mode: keyof typeof modes }) {
   const [confirm, setConfirm] = useState("");
   const [username, setUsername] = useState("");
   const [fullName, setName] = useState("");
+  const [problem, setProblem] = useState("");
+  const [remaining, setRemaining] = useState(session.resendRemaining);
+  const available = !!baseURL && (Platform.OS !== "web" || __DEV__);
+  useEffect(() => {
+    if (mode !== "verify" || status !== "verify") return;
+    const tick = () => {
+      if (AppState.currentState === "active") void session.check();
+    };
+    const interval = setInterval(tick, 30000);
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") tick();
+    });
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
+  }, [mode, status]);
+  useEffect(() => {
+    if (mode === "verify" && status === "ready" && !token) {
+      toast("Your email is verified.");
+      router.replace("/home");
+    }
+  }, [mode, status, toast, token]);
+  useEffect(() => {
+    if (!remaining) return;
+    const timeout = setTimeout(
+      () => setRemaining(session.resendRemaining()),
+      1000,
+    );
+    return () => clearTimeout(timeout);
+  }, [remaining]);
   const [title, description, label] = modes[mode];
   const link = {
     fontFamily: font.medium,
@@ -130,23 +181,45 @@ export default function Auth({ mode }: { mode: keyof typeof modes }) {
     paddingVertical: 8,
   };
   async function submit() {
+    const issue = validate(mode, {
+      email,
+      password,
+      confirm,
+      fullName,
+      username,
+      token,
+    });
+    setProblem(issue);
+    if (issue) return toast(issue);
+    try {
+      await send();
+    } catch (error) {
+      setProblem(errorText(error));
+      throw error;
+    }
+  }
+  async function send() {
     const address = email.trim();
     if ((mode === "reset" || mode === "signup") && password !== confirm)
       return toast("Passwords must match.");
     switch (mode) {
       case "login":
-        return session.signIn("login", { email: address, password });
+        await session.signIn("login", { email: address, password });
+        if (session.snapshot().status === "ready") toast("Welcome back.");
+        break;
       case "signup":
-        return session.signIn("register", {
+        await session.signIn("register", {
           email: address,
           password,
           password_confirm: confirm,
           full_name: fullName.trim(),
           username: username.trim(),
         });
+        toast("Account created. Check your inbox.");
+        break;
       case "forgot":
         await session.recover(address);
-        toast("Check your inbox for a reset link.");
+        toast("If that email exists, a reset link has been sent.");
         break;
       case "reset":
         await session.resetPassword(token.trim(), password, confirm);
@@ -192,7 +265,12 @@ export default function Auth({ mode }: { mode: keyof typeof modes }) {
               color: c.muted,
             }}
           >
-            {description}
+            {mode === "verify" && status === "verify"
+              ? "We sent a verification link to " +
+                session.emailHint() +
+                ". " +
+                description
+              : description}
           </Text>
         </View>
         {mode === "signup" && (
@@ -201,7 +279,7 @@ export default function Auth({ mode }: { mode: keyof typeof modes }) {
             <Field label="Username" value={username} change={setUsername} />
           </>
         )}
-        {mode === "reset" && (
+        {mode === "reset" && !params.token && (
           <Field label="Reset token" value={token} change={setToken} />
         )}
         {["login", "signup", "forgot"].includes(mode) && (
@@ -231,32 +309,54 @@ export default function Auth({ mode }: { mode: keyof typeof modes }) {
             Forgot password?
           </Link>
         )}
-        {!baseURL && (
+        {problem && (
+          <Text accessibilityRole="alert" style={{ color: c.text }}>
+            {problem}
+          </Text>
+        )}
+        {!available && (
           <Text accessibilityRole="alert" style={{ color: c.muted }}>
             Development setup required. Configure EXPO_PUBLIC_API_URL to connect
             to Django.
           </Text>
         )}
         <Action
-          disabled={!baseURL}
+          disabled={
+            !available ||
+            (["login", "forgot", "signup"].includes(mode) && !email.trim()) ||
+            (["login", "reset", "signup"].includes(mode) && !password) ||
+            ((mode === "reset" || mode === "signup") && !confirm) ||
+            (mode === "signup" && (!username.trim() || !fullName.trim()))
+          }
           label={mode === "verify" && token ? "Verify email" : label}
           onPress={submit}
         />
+        {(mode === "login" || mode === "signup") && <Providers />}
         {mode === "verify" && status === "verify" && (
           <>
             <Action
               secondary
-              label="Resend verification email"
+              disabled={remaining > 0}
+              label={
+                remaining > 0
+                  ? "Resend in " + remaining + "s"
+                  : "Resend verification email"
+              }
               onPress={async () => {
-                await session.resend();
+                try {
+                  await session.resend();
+                } finally {
+                  setRemaining(session.resendRemaining());
+                }
                 toast("Check your inbox.");
               }}
             />
             <Action
               secondary
-              label="Switch account"
+              label="Sign out and switch account"
               onPress={async () => {
                 await session.logout();
+                toast("Signed out.");
                 router.replace("/");
               }}
             />
@@ -272,10 +372,16 @@ export default function Auth({ mode }: { mode: keyof typeof modes }) {
           </Link>
         )}
       </Panel>
+      <ThemeChoice />
       <View className="flex-row items-center justify-center gap-2">
         <ShieldCheck size={16} color={c.muted} />
         <Text
-          style={{ fontFamily: font.regular, color: c.muted, fontSize: 12 }}
+          style={{
+            flexShrink: 1,
+            fontFamily: font.regular,
+            color: c.muted,
+            fontSize: 12,
+          }}
         >
           Your account and information are protected.
         </Text>

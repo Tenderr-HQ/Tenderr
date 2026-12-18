@@ -22,6 +22,8 @@ export default function ProtectedLayout() {
           name="create-post"
           options={{ title: "Create a post", presentation: "modal" }}
         />
+        <Stack.Screen name="post/[id]" options={{ title: "Post" }} />
+        <Stack.Screen name="user/[username]" options={{ title: "Profile" }} />
         <Stack.Screen name="profile" options={{ title: "My profile" }} />
         <Stack.Screen
           name="notifications"

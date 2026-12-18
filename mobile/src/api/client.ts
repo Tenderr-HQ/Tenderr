@@ -104,6 +104,28 @@ export function createClient(baseURL?: string, adapter?: AxiosAdapter) {
           detail.startsWith("Please verify your email address")
         )
           throw new VerificationRequired();
+        if (status === 400 && path === "auth/login/")
+          throw new ApiError(status, "Invalid email or password.");
+        if (
+          status === 400 &&
+          (path === "auth/email/verify/" ||
+            path === "auth/password/reset/confirm/")
+        )
+          throw new ApiError(
+            status,
+            "This link is invalid or expired. Request a new one.",
+          );
+        if (status === 400 && path === "auth/register/") {
+          if (response?.data?.email)
+            throw new ApiError(
+              status,
+              "Check your email address or sign in if already registered.",
+            );
+          if (response?.data?.username)
+            throw new ApiError(status, "Choose a different username.");
+        }
+        if (status === 409 && path.endsWith("/letters/"))
+          throw new ApiError(status, "You already sent a letter on this post.");
         throw new ApiError(
           status,
           status === 401

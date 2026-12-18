@@ -1,3 +1,5 @@
+import { ThemeChoice } from "@/components/ThemeChoice";
+import { useToast } from "@/providers/Feedback";
 import { View, Text, Pressable } from "react-native";
 import { Link, router } from "expo-router";
 import Bell from "lucide-react-native/icons/bell";
@@ -16,6 +18,7 @@ export default function Section({
   title: string;
   tab?: boolean;
 }) {
+  const toast = useToast();
   const c = useTheme();
   const user = useSession();
   const unread = useViewerState()?.unread;
@@ -71,7 +74,9 @@ export default function Section({
         >
           {title}
         </Text>
-        {title === "My profile" ? (
+        {title === "Account settings" ? (
+          <ThemeChoice />
+        ) : title === "My profile" ? (
           <>
             <Identity
               author={{
@@ -95,7 +100,14 @@ export default function Section({
             >
               Account settings
             </Link>
-            <Action secondary label="Sign out" onPress={session.logout} />
+            <Action
+              secondary
+              label="Sign out"
+              onPress={async () => {
+                await session.logout();
+                toast("Signed out.");
+              }}
+            />
           </>
         ) : (
           <Text

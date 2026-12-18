@@ -10,21 +10,20 @@ Use the [route and module checklist](web-inventory.md) with this behavior checkl
 - [x] Inventory of existing web routes, shared UI, exported types, client operations and Django routes.
 - [ ] Real-device and staging acceptance. The current placeholders do not constitute product parity.
 
-## Phase 2 · Validate accounts and build a read-only feed
+## Phase 2 ? Authentication and Home
 
-- [ ] Exercise real registration, login, unverified denial, resend, email link, forgot/reset, offline restoration, two successive rotations, logout, session expiry and different-account login. Use controlled staging credentials and confirm roles with accounts/me.
-- [ ] Add provider credential acquisition after Google and Apple audiences are confirmed. Validate cancellation, returning users and new verified users. Google is present on the web sign-in screen. Apple has transport support.
-- [ ] Reproduce home tabs, including For you, Most discussed, Latest and Recommended. Add paginated FlatList, pull-to-refresh, offline and empty states, loading skeletons and deduplication.
-- [ ] Port PostHeader, author and category presentation, intent, expanded content, deep-linked post detail, timestamps and information menu. Verify anonymous, private, system, own, blocked and verified-admin cases. Sample category cards have no reliable identity contract.
-- [ ] Check native back gestures, interrupted requests, large text, screen readers, small displays, tablet safe areas and both themes. Measure list frame performance and requests.
+- [x] Email flows, verification polling, resend cooldown, native provider acquisition and protected session state.
+- [x] Four feed tabs, pagination, refresh, skeletons, retry, saved posts, reaction toggles, letter sending, reporting, public profile and shared Stand With.
+- [x] Cached post detail, top-level comments, Home header, masked notification summaries and browser development adapter.
+- [ ] Fix rotation and uncached detail on Django. Validate delete, provider audiences, private profile policy, device persistence, native keyboard, gestures and accessibility on staging. See [Phase 2](phase-2-report.md).
 
 ## Phase 3 · Publishing, engagement and discovery
 
 - [ ] Create modal, categories, post intent, anonymity, comments toggle, validation and moderation feedback. Respect ownership for My posts and archive actions.
-- [ ] Love and Me Too reactions, optimistic rollback, saved feed, comments dialog, one-level replies, anonymous comments and replies. Preserve timestamps and counts. Never auto-replay toggle writes.
-- [ ] Anonymous letter composer, inbox, selected-letter route, unread floating entry, read state and letter dialog. Never reveal senders.
+- [ ] Comments dialog, one-level replies, anonymous comments and replies. Preserve timestamps and counts. Never auto-replay toggle writes.
+- [ ] Letter inbox, selected-letter route, unread floating entry, read state and letter dialog. Never reveal senders.
 - [ ] Explore discovery, trending topics and communities, search history, people, posts and community results, debouncing and cancellation. Clear personal history on account changes.
-- [ ] Copy link, native share, report and block actions with existing permission checks.
+- [ ] Validate native share and copy, reporting and blocking with staging permissions.
 
 ## Phase 4 · Profiles and relationships
 

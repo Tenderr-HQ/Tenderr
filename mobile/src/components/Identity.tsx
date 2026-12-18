@@ -53,12 +53,33 @@ export function Identity({
           source={author.avatar_url}
           style={{ width: 32, height: 32, borderRadius: 16 }}
         />
-      ) : null}
+      ) : (
+        <View
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: c.elevated,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ color: c.accent }}>
+            {name ? author.display.charAt(0).toUpperCase() : "?"}
+          </Text>
+        </View>
+      )}
       <Text
         numberOfLines={1}
         style={{ color: c.text, fontFamily: font.medium, flexShrink: 1 }}
       >
-        {masked ? "Anonymous" : author.display}
+        {masked
+          ? "Anonymous"
+          : name
+            ? author.display
+            : author.type === "system"
+              ? "Ornder"
+              : "Private user"}
       </Text>
       {name && author.is_verified_admin && (
         <BadgeCheck

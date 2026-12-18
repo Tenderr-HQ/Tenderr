@@ -21,6 +21,7 @@ export function destination(input: string): string {
   const local = input
     .replace(/^ornder:\/\/\/?/, "/")
     .replace(/^exps?:\/\/[^/]+\/--\//, "/");
+  if (/^\/post\/[a-f0-9-]{36}$/i.test(local)) return local;
   const match = /^\/([a-z-]+)\/?(?:\?token=([a-zA-Z0-9._~-]{1,1024}))?$/.exec(
     local,
   );

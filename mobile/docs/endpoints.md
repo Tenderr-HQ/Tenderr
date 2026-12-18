@@ -1,5 +1,7 @@
 # Django route inventory
 
+See [Phase 2 implementation and validation](phase-2-report.md) for current coverage and blockers.
+
 Paths relative to the Django origin. Methods are derived from view handlers and DRF generic base classes. Confirm serializer validation, query parameters and authorization with staging before enabling a screen. Repeated URL declarations are listed once.
 
 |Path|View|Handlers or base class|

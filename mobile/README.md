@@ -12,7 +12,11 @@ Public Expo configuration is bundled into the app. Never place service credentia
 
 ## Scope
 
-Email sign-in, registration, verification, recovery and reset use Django contracts. The protected stack includes a five-item tab bar, modal create action, viewer profile and sign-out. Remaining product screens intentionally show an explicit development notice. No sample accounts or simulated feed content are included. Provider credential acquisition and remote push delivery are deferred.
+Email sign-in, registration, verification, recovery and reset use Django contracts. The protected stack includes a five-item tab bar, modal create action, viewer profile and sign-out. Remaining product screens intentionally show an explicit development notice. No sample accounts or simulated feed content are included. Home and Saved use Django pagination. Native Google and Apple controls require compatible builds and backend audiences. Remote push delivery remains deferred. See the [Phase 2 report](docs/phase-2-report.md) for release blockers.
+
+## Web preview
+
+Run `npx expo start --web --clear` for local development. Use a trusted CORS-enabled test backend. Preview authentication lives only in browser memory and resets on reload. Provider buttons are native-only. Expo web release builds disable authentication. Keep the Next.js site as the deployed web client.
 
 ## Validate
 

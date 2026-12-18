@@ -1,3 +1,4 @@
+import { createFeed } from "@/feed/store";
 import {
   createContext,
   useContext,
@@ -14,6 +15,8 @@ import { session } from "@/auth/native";
 import { useSession } from "@/hooks/useSession";
 
 interface Social {
+  feed: ReturnType<typeof createFeed>;
+  stand: (name: string) => Promise<void>;
   unread?: number;
   supported: ReadonlySet<string>;
   loadRelationships: () => void;
@@ -26,6 +29,27 @@ export const useViewerState = () => useContext(Context);
 export function ViewerProvider({ children }: PropsWithChildren) {
   const [unread, setUnread] = useState<number>();
   const [supported, setSupported] = useState<ReadonlySet<string>>(new Set());
+  const [feed] = useState(createFeed);
+  const changes = useRef(new Map<string, boolean>());
+  const saving = useRef(new Set<string>());
+  async function stand(name: string) {
+    if (saving.current.has(name)) return;
+    saving.current.add(name);
+    try {
+      const { standing_with } = await session.request<{
+        standing_with: boolean;
+      }>("POST", "accounts/" + name + "/stand-with/", {});
+      changes.current.set(name, standing_with);
+      setSupported((old) => {
+        const next = new Set(old);
+        if (standing_with) next.add(name);
+        else next.delete(name);
+        return next;
+      });
+    } finally {
+      saving.current.delete(name);
+    }
+  }
   const loading = useRef(false);
   const alive = useRef(false);
   const refreshCount = useCallback(() => {
@@ -59,6 +83,10 @@ export function ViewerProvider({ children }: PropsWithChildren) {
             names.add(target.username.toLowerCase());
         }
       }
+      changes.current.forEach((active, name) => {
+        if (active) names.add(name);
+        else names.delete(name);
+      });
       if (alive.current) setSupported(names);
     }
     void load().catch(() => {
@@ -85,7 +113,14 @@ export function ViewerProvider({ children }: PropsWithChildren) {
   }, [refreshCount]);
   return (
     <Context.Provider
-      value={{ unread, supported, loadRelationships, refreshCount }}
+      value={{
+        feed,
+        stand,
+        unread,
+        supported,
+        loadRelationships,
+        refreshCount,
+      }}
     >
       {children}
     </Context.Provider>
