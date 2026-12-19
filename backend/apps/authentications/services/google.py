@@ -4,7 +4,7 @@ from google.oauth2 import id_token as google_id_token
 from rest_framework.exceptions import ValidationError
 
 
-def verify_google_token(id_token_str: str) -> dict:
+def verify_google_token(id_token_str: str, audience: str | None = None) -> dict:
     expected_audience = audience or settings.GOOGLE_CLIENT_ID
     try:
         info = google_id_token.verify_oauth2_token(
