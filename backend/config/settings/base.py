@@ -109,6 +109,7 @@ INSTALLED_APPS = [
     'apps.communities',
     'apps.notifications',
     'apps.settings',
+    'apps.core',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'

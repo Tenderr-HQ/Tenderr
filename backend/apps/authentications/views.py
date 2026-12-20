@@ -100,7 +100,7 @@ def _clear_jwt_cookies(response) -> None:
 
 
 
-# ---------- Registration ----------
+#  Registration 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [RegisterThrottle]
@@ -136,7 +136,7 @@ class RegisterView(APIView):
         return response
 
 
-# ---------- Login ----------
+#  Login 
 class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [LoginThrottle]
@@ -160,7 +160,7 @@ class LoginView(APIView):
         return response
 
 
-# ---------- OAuth ----------
+#  OAuth 
 class OAuthLoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [OAuthThrottle]
@@ -237,12 +237,12 @@ class OAuthLoginView(APIView):
         # who signed up via email/password and are now logging in
         # with OAuth for the first time. That's intentional — if the
         # provider says the email is verified, it's verified.
-        # if user.email_verified_at is None:
-        #     user.email_verified_at = timezone.now()
-        #     user.save(update_fields=['email_verified_at'])
-        if data.get('email_verified') is True and user.email_verified_at is None:
+        if user.email_verified_at is None:
             user.email_verified_at = timezone.now()
             user.save(update_fields=['email_verified_at'])
+        # if data.get('email_verified') is True and user.email_verified_at is None:
+        #     user.email_verified_at = timezone.now()
+        #     user.save(update_fields=['email_verified_at'])
 
         # Issue tokens, set cookies, return only the user object.
         tokens = issue_tokens(user, request=request)
@@ -250,7 +250,7 @@ class OAuthLoginView(APIView):
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
 
-# ---------- Refresh ----------
+#  Refresh 
 class RefreshView(APIView):
     """
     POST /api/auth/refresh/
@@ -304,7 +304,7 @@ class RefreshView(APIView):
         return response
 
 
-# ---------- Logout ----------
+#  Logout 
 class LogoutView(APIView):
     """
     POST /api/auth/logout/
@@ -337,7 +337,7 @@ class LogoutAllView(APIView):
         return Response({'detail': 'All sessions logged out.'})
 
 
-# ---------- Email verification ----------
+#  Email verification 
 class EmailVerificationView(APIView):
     permission_classes = [AllowAny]
 
@@ -383,7 +383,7 @@ class ResendEmailVerificationView(APIView):
         send_verification_email(request.user, token_value)
         return Response(status=204)
 
-# ---------- Password reset ----------
+#  Password reset 
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PasswordResetThrottle]
