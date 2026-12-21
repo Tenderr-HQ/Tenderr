@@ -38,10 +38,15 @@ TEST_ACCOUNTS = [
     ('alice@staging.ornder.com', True),      # verified
     ('bob@staging.ornder.com', True),         # verified
     ('carol@staging.ornder.com', False),       # unverified (for testing the gate)
-    ('moderator@staging.ornder.com', True),    # verified + staff
+    ('moderator@staging.ornder.com', True),    # verified + staff + superuser
 ]
 
 DEFAULT_PASSWORD = 'Staging!Password123'
+
+# Accounts that should be promoted to superuser on staging.
+SUPERUSER_EMAILS = {
+    'moderator@staging.ornder.com',
+}
 
 
 class Command(BaseCommand):
@@ -113,8 +118,9 @@ class Command(BaseCommand):
                     user.is_active = True
                     if verified:
                         user.email_verified_at = timezone.now()
-                    if username == 'moderator_staging':
+                    if email in SUPERUSER_EMAILS:
                         user.is_staff = True
+                        user.is_superuser = True
                     user.save()
                     created_count += 1
                     self.stdout.write(self.style.SUCCESS(
@@ -136,9 +142,10 @@ class Command(BaseCommand):
             else:
                 user.email_verified_at = None
 
-            # Ensure moderator is staff
-            if email == 'moderator@staging.ornder.com':
+            # Ensure moderator is staff + superuser
+            if email in SUPERUSER_EMAILS:
                 user.is_staff = True
+                user.is_superuser = True
 
             user.save()
 
