@@ -1,5 +1,7 @@
 # Phase 1 validation
 
+See [Phase 2 implementation and validation](phase-2-report.md) for current coverage and blockers.
+
 Local Windows development environment with Node 24.14.1 and npm 11.11.0. The repository branch was feature/mobile. Dependencies were selected from Expo 55.0.32's packaged compatibility map and the published NativeWind and Lucide peer ranges. Expo CLI aligned react-dom with React 19.2.0 and installed expo-system-ui.
 
 | Check | Observed result |

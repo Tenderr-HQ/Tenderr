@@ -201,3 +201,127 @@ test("secure storage failure stays closed and can be retried", async () => {
   await auth.check();
   assert.equal(auth.snapshot().status, "guest");
 });
+
+test("concurrent expired reads rotate once and switching clears the prior owner", async () => {
+  let owner = "00000000-0000-4000-8000-000000000001",
+    rotations = 0,
+    expired = false;
+  let saved: string | null = null;
+  const client = createClient(root, async (config) => {
+    const response = {
+      config,
+      status: 200,
+      statusText: "",
+      headers: new AxiosHeaders(),
+    };
+    if (config.url === "auth/login/")
+      return {
+        ...response,
+        data: {
+          user: { id: owner, is_email_verified: true },
+          access: "old",
+          refresh: "first",
+        },
+      };
+    if (config.url === "auth/refresh/") {
+      rotations++;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return {
+        ...response,
+        data: { access: "replacement", refresh: "second" },
+      };
+    }
+    if (expired && config.headers.Authorization === "Bearer old")
+      throw new AxiosError("expired", undefined, config, undefined, {
+        ...response,
+        status: 401,
+        data: null,
+      });
+    return { ...response, data: { id: owner, is_email_verified: true } };
+  });
+  const session = createSession(client, {
+    async load() {
+      return null;
+    },
+    async save(value) {
+      saved = value?.id ?? null;
+    },
+  });
+  await session.check();
+  const login = () =>
+    session.signIn("login", {
+      email: owner + "@example.invalid",
+      password: "fixture",
+    });
+  await login();
+  expired = true;
+  await Promise.all(
+    ["posts/", "notifications/"].map((p) => session.request("GET", p)),
+  );
+  assert.equal(rotations, 1);
+  await session.logout();
+  assert.equal(saved, null);
+  owner = "00000000-0000-4000-8000-000000000002";
+  expired = false;
+  await login();
+  assert.equal(saved, "00000000-0000-4000-8000-000000000002");
+  assert.equal(session.snapshot().status, "ready");
+});
+test("verification gate, cooldown and offline verification recovery", async () => {
+  let online = false,
+    verified = false;
+  const client = createClient(root, async (config) => {
+    const response = {
+      config,
+      status: 200,
+      statusText: "",
+      headers: new AxiosHeaders(),
+    };
+    if (config.url === "auth/register/")
+      return {
+        ...response,
+        data: {
+          user: {
+            id: "00000000-0000-4000-8000-000000000001",
+            is_email_verified: false,
+          },
+          access: "access",
+          refresh: "refresh",
+        },
+      };
+    if (config.url === "accounts/me/" && !online)
+      throw new AxiosError("offline");
+    return {
+      ...response,
+      data: {
+        id: "00000000-0000-4000-8000-000000000001",
+        is_email_verified: verified,
+      },
+    };
+  });
+  const session = createSession(client, {
+    async load() {
+      return null;
+    },
+    async save() {},
+  });
+  await session.check();
+  await session.signIn("register", {
+    email: "one@example.invalid",
+    username: "one",
+    password: "fixture",
+    password_confirm: "fixture",
+    full_name: "One",
+  });
+  await assert.rejects(session.request("GET", "posts/"));
+  await session.resend();
+  await assert.rejects(session.resend());
+  await session.check();
+  assert.equal(session.snapshot().status, "verify");
+  online = verified = true;
+  await session.check();
+  assert.equal(session.snapshot().status, "ready");
+  online = false;
+  await session.check();
+  assert.equal(session.snapshot().status, "ready");
+});
