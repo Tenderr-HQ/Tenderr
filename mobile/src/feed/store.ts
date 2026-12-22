@@ -30,7 +30,8 @@ export function createFeed() {
     removed = new Set<string>(),
     blocked = new Set<string>(),
     versions = new Map<string, number>();
-  let revision = 0;
+  let revision = 0,
+    publications = 0;
   function publish() {
     listeners.forEach((fn) => fn());
   }
@@ -48,6 +49,24 @@ export function createFeed() {
     },
     get: (id: string) => rows.get(id),
     revision: () => revision,
+    published: () => {
+      publications++;
+    },
+    publications: () => publications,
+    reconcileComments(id: string, count: number) {
+      const post = rows.get(id);
+      if (
+        !post?.allow_comments ||
+        pending.has(id) ||
+        post.comments_count === count ||
+        !Number.isSafeInteger(count) ||
+        count < 0
+      )
+        return;
+      rows.set(id, { ...post, comments_count: count });
+      versions.set(id, ++revision);
+      publish();
+    },
     remove,
     blocked,
     block(name: string) {
@@ -57,7 +76,7 @@ export function createFeed() {
     },
     merge(posts: PostDto[], start: number) {
       for (const p of posts) {
-        const author_info = mask(p.author_info, p.is_anonymous);
+        const author_info = mask(p.author_info, p.is_anonymous !== false);
         const name = publicName(author_info);
         if (
           removed.has(p.id) ||

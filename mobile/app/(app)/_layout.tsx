@@ -29,6 +29,7 @@ export default function ProtectedLayout() {
           name="notifications"
           options={{ title: "Notifications" }}
         />
+        <Stack.Screen name="my-posts" options={{ title: "My posts" }} />
         <Stack.Screen name="letters" options={{ title: "Letters" }} />
         <Stack.Screen name="settings" options={{ title: "Account settings" }} />
       </Stack>

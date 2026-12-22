@@ -70,3 +70,15 @@ test("stale pagination cannot undo server results, blocking or deletion", async 
   other.merge([post], 0);
   assert.equal(other.get("a"), undefined);
 });
+
+test("approved comment totals survive older pages and publication signals are viewer scoped", () => {
+  const feed = createFeed();
+  const start = feed.revision();
+  feed.merge([post], start);
+  feed.reconcileComments(post.id, 2);
+  feed.merge([post], start);
+  assert.equal(feed.get(post.id)?.comments_count, 2);
+  feed.published();
+  assert.equal(feed.publications(), 1);
+  assert.equal(createFeed().publications(), 0);
+});

@@ -12,7 +12,7 @@ Public Expo configuration is bundled into the app. Never place service credentia
 
 ## Scope
 
-Email sign-in, registration, verification, recovery and reset use Django contracts. The protected stack includes a five-item tab bar, modal create action, viewer profile and sign-out. Remaining product screens intentionally show an explicit development notice. No sample accounts or simulated feed content are included. Home and Saved use Django pagination. Native Google and Apple controls require compatible builds and backend audiences. Remote push delivery remains deferred. See the [Phase 2 report](docs/phase-2-report.md) for release blockers.
+Email sign-in, registration, verification, recovery and reset use Django contracts. The protected stack includes a five-item tab bar, modal create action, viewer profile and sign-out. Remaining product screens intentionally show an explicit development notice. No sample accounts or simulated feed content are included. Home, Saved, My posts, comments, replies and letters use Django pagination. The Create modal publishes text posts. See the [backend contract review](docs/backend-contract-review.md) for release blockers. Native Google and Apple controls require compatible builds and backend audiences. Remote push delivery remains deferred. See the [Phase 2 report](docs/phase-2-report.md) for release blockers.
 
 ## Web preview
 

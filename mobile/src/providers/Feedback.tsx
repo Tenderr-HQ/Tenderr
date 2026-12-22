@@ -32,7 +32,7 @@ export function FeedbackProvider({ children }: PropsWithChildren) {
   return (
     <Feedback.Provider value={show}>
       {children}
-      {message && (
+      {!!message && (
         <Pressable
           accessibilityRole="alert"
           accessibilityHint="Tap to dismiss"

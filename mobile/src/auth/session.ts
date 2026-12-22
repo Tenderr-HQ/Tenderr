@@ -1,3 +1,4 @@
+import { isUUID } from "../api/ids";
 import type { Method } from "axios";
 import {
   ApiError,
@@ -73,7 +74,7 @@ export function createSession(
   ) {
     assertCurrent(stamp);
     if (
-      !id ||
+      !isUUID(id) ||
       !pair ||
       typeof pair.access !== "string" ||
       !pair.access ||
@@ -161,6 +162,10 @@ export function createSession(
           assertCurrent(stamp);
           if (!saved) {
             set({ status: "guest" });
+            return;
+          }
+          if (!isUUID(saved.id)) {
+            await clear();
             return;
           }
           stored = saved;

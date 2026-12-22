@@ -1,4 +1,4 @@
-import { View, Text } from "react-native";
+import { View, Text, Platform } from "react-native";
 import { Image } from "expo-image";
 import BadgeCheck from "lucide-react-native/icons/badge-check";
 import Svg, { Circle, G, Path } from "react-native-svg";
@@ -13,7 +13,7 @@ export function UnityBadge({ size = 16 }: { size?: 14 | 16 | 24 }) {
       width={size}
       height={size}
       viewBox="0 0 64 64"
-      accessible
+      accessible={Platform.OS === "web" ? undefined : true}
       accessibilityLabel="You stand with this person"
     >
       <Path d="M32 3 L57 13 V31 Q57 48 32 61 Q7 48 7 31 V13Z" fill="#9333EA" />
@@ -83,7 +83,7 @@ export function Identity({
       </Text>
       {name && author.is_verified_admin && (
         <BadgeCheck
-          accessible
+          accessible={Platform.OS === "web" ? undefined : true}
           accessibilityLabel="Verified account"
           size={size}
           fill="#a855f7"

@@ -15,6 +15,9 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(18000);
   const errors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push("console error");
+  });
   page.on("pageerror", (e) => {
     errors.push(e.name);
     console.log(e.name, e.message.slice(0, 100));
@@ -65,9 +68,8 @@ try {
     }
     throw Error("Bridge failed");
   };
-  const bridge = ready();
+  await ready();
   await page.goto("http://localhost:8091", { timeout: 360000 });
-  await bridge;
   const label = (s) => page.getByLabel(s, { exact: true }).first();
   const click = (s) => page.getByText(s, { exact: true }).first().click();
   const sizes = async () => {
@@ -110,6 +112,36 @@ try {
     .first()
     .click();
   await page.getByText("No comments yet.").waitFor();
+  await label("Write a comment").fill("An isolated comment");
+  await click("Send comment");
+  await click("Reply");
+  await label("Write a reply").fill("An isolated reply");
+  await click("Send reply");
+  await page.getByText("An isolated reply", { exact: true }).waitFor();
+  await click("Back to comments");
+  await page.getByText("View replies (1)").waitFor();
+  await page.goBack();
+  await label("Create a post").click();
+  await label("What's on your mind?").fill("An isolated publication");
+  await label("Category").click();
+  await click("Education");
+  await label("Post").click();
+  await label("Account menu").click();
+  await click("My posts");
+  await page.waitForURL("**/my-posts");
+  await page
+    .getByText("An isolated publication", { exact: true })
+    .last()
+    .waitFor();
+  await page.goBack();
+  await label("Account menu").click();
+  await queue;
+  child.stdin.write(JSON.stringify({ letter: true }) + "\n");
+  assert.equal((await lines.next()).value, "delivered");
+  await click("Letters");
+  await page.getByText("A private note", { exact: true }).waitFor();
+  await click("Mark as read");
+  await page.getByText("Anonymous letter", { exact: true }).waitFor();
   await page.goBack();
   await label("Account menu").click();
   await click("Sign out");

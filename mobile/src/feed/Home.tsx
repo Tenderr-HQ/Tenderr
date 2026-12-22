@@ -3,7 +3,7 @@ import { View, Text, Pressable, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Bell from "lucide-react-native/icons/bell";
 import Menu from "lucide-react-native/icons/menu";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Brand, Action } from "@/components/Kit";
 import { useViewerState } from "@/providers/Viewer";
 import { useToast } from "@/providers/Feedback";
@@ -24,6 +24,12 @@ export default function Home({ saved = false }: { saved?: boolean }) {
     c = useTheme();
   const [tab, select] = useState("for_you"),
     [menu, toggle] = useState(false);
+  const [publication, update] = useState(feed.publications);
+  useFocusEffect(
+    useCallback(() => {
+      if (!saved) update(feed.publications());
+    }, [feed, saved]),
+  );
   const normalize = useCallback(
     (rows: PostDto[], start: number) => {
       feed.merge(rows, start);
@@ -82,25 +88,33 @@ export default function Home({ saved = false }: { saved?: boolean }) {
         </View>
         {menu && (
           <View style={{ gap: 6, paddingBottom: 10 }}>
-            {(["profile", "settings", "letters"] as const).map((route) => (
-              <Action
-                key={route}
-                secondary
-                label={
-                  route === "profile"
-                    ? "My profile"
-                    : route === "settings"
-                      ? "Settings"
-                      : "Letters"
-                }
-                onPress={() => {
-                  toggle(false);
-                  router.push(
-                    ("/" + route) as "/profile" | "/settings" | "/letters",
-                  );
-                }}
-              />
-            ))}
+            {(["profile", "my-posts", "settings", "letters"] as const).map(
+              (route) => (
+                <Action
+                  key={route}
+                  secondary
+                  label={
+                    route === "profile"
+                      ? "My profile"
+                      : route === "my-posts"
+                        ? "My posts"
+                        : route === "settings"
+                          ? "Settings"
+                          : "Letters"
+                  }
+                  onPress={() => {
+                    toggle(false);
+                    router.push(
+                      ("/" + route) as
+                        | "/my-posts"
+                        | "/profile"
+                        | "/settings"
+                        | "/letters",
+                    );
+                  }}
+                />
+              ),
+            )}
             <Action
               label="Sign out"
               onPress={async () => {
@@ -138,7 +152,7 @@ export default function Home({ saved = false }: { saved?: boolean }) {
         )}
       </View>
       <List<Pick<PostDto, "id">, PostDto>
-        key={tab}
+        key={tab + publication}
         path={saved ? "posts/saved/" : "posts/?tab=" + tab}
         refreshOnFocus={saved}
         visible={({ id }) => {

@@ -309,7 +309,7 @@ export default function Auth({ mode }: { mode: keyof typeof modes }) {
             Forgot password?
           </Link>
         )}
-        {problem && (
+        {!!problem && (
           <Text accessibilityRole="alert" style={{ color: c.text }}>
             {problem}
           </Text>

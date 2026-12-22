@@ -29,6 +29,7 @@ export function List<T extends { id: string | number }, Source extends T = T>({
   header,
   empty,
   visible,
+  onComplete,
   refreshOnFocus = false,
   disabled = false,
 }: {
@@ -38,6 +39,7 @@ export function List<T extends { id: string | number }, Source extends T = T>({
   header?: ReactElement;
   empty: string;
   visible?: (row: T) => boolean;
+  onComplete?: (rows: T[]) => void;
   refreshOnFocus?: boolean;
   disabled?: boolean;
 }) {
@@ -108,6 +110,9 @@ export function List<T extends { id: string | number }, Source extends T = T>({
       current.current = null;
     };
   }, [load]);
+  useEffect(() => {
+    if (!busy && !error && !disabled && !next.current) onComplete?.(rows);
+  }, [busy, error, disabled, rows, onComplete]);
   useFocusEffect(
     useCallback(() => {
       if (refreshOnFocus) void load(1);

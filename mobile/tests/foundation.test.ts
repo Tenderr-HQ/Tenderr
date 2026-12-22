@@ -203,7 +203,7 @@ test("secure storage failure stays closed and can be retried", async () => {
 });
 
 test("concurrent expired reads rotate once and switching clears the prior owner", async () => {
-  let owner = "one",
+  let owner = "00000000-0000-4000-8000-000000000001",
     rotations = 0,
     expired = false;
   let saved: string | null = null;
@@ -261,10 +261,10 @@ test("concurrent expired reads rotate once and switching clears the prior owner"
   assert.equal(rotations, 1);
   await session.logout();
   assert.equal(saved, null);
-  owner = "two";
+  owner = "00000000-0000-4000-8000-000000000002";
   expired = false;
   await login();
-  assert.equal(saved, "two");
+  assert.equal(saved, "00000000-0000-4000-8000-000000000002");
   assert.equal(session.snapshot().status, "ready");
 });
 test("verification gate, cooldown and offline verification recovery", async () => {
@@ -281,14 +281,23 @@ test("verification gate, cooldown and offline verification recovery", async () =
       return {
         ...response,
         data: {
-          user: { id: "one", is_email_verified: false },
+          user: {
+            id: "00000000-0000-4000-8000-000000000001",
+            is_email_verified: false,
+          },
           access: "access",
           refresh: "refresh",
         },
       };
     if (config.url === "accounts/me/" && !online)
       throw new AxiosError("offline");
-    return { ...response, data: { id: "one", is_email_verified: verified } };
+    return {
+      ...response,
+      data: {
+        id: "00000000-0000-4000-8000-000000000001",
+        is_email_verified: verified,
+      },
+    };
   });
   const session = createSession(client, {
     async load() {

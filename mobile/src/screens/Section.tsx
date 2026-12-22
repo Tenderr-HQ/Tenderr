@@ -89,6 +89,12 @@ export default function Section({
               }}
             />
             <Link
+              href="/my-posts"
+              style={{ color: c.accent, paddingVertical: 12 }}
+            >
+              My posts
+            </Link>
+            <Link
               href="/letters"
               style={{ color: c.accent, paddingVertical: 12 }}
             >

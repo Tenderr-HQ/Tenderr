@@ -1,3 +1,4 @@
+import { isUUID, isCompanionId } from "@/api/ids";
 import { memo, useState, useSyncExternalStore, useEffect } from "react";
 import {
   View,
@@ -51,6 +52,9 @@ export function useProfile(username?: string) {
         if (controller.signal.aborted) return;
         if (
           p.username?.toLowerCase() !== name ||
+          !isUUID(p.id) ||
+          (p.companion_status != null &&
+            !isCompanionId(p.companion_status.id)) ||
           p.is_private !== false ||
           p.has_blocked_me ||
           p.blocked_by_me ||

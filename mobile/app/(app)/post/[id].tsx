@@ -1,23 +1,14 @@
 import { useLocalSearchParams } from "expo-router";
 import { View, Text, ActivityIndicator } from "react-native";
 import { useEffect, useSyncExternalStore, useState } from "react";
-import { Card } from "@/feed/Card";
-import { List } from "@/feed/List";
-import { mask } from "@/feed/store";
-import { Identity } from "@/components/Identity";
+import { Comments } from "@/feed/Comments";
+import { isUUID } from "@/api/ids";
 import { Action } from "@/components/Kit";
-import { RelativeTimestamp } from "@/components/RelativeTimestamp";
 import { session } from "@/auth/native";
 import { useViewerState } from "@/providers/Viewer";
 import { errorText } from "@/providers/Feedback";
 import { useTheme } from "@/theme";
-import type { CommentDto, PostDto } from "@/api/types";
-function normalize(rows: CommentDto[]) {
-  return rows.map((row) => ({
-    ...row,
-    author_info: mask(row.author_info, row.is_anonymous),
-  }));
-}
+import type { PostDto } from "@/api/types";
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>(),
     { feed } = useViewerState()!,
@@ -28,7 +19,7 @@ export default function Detail() {
   const cached = !!p;
   useEffect(() => {
     if (cached) return;
-    if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)) {
+    if (!isUUID(id)) {
       fail("Post unavailable.");
       return;
     }
@@ -61,21 +52,5 @@ export default function Detail() {
     ) : (
       <ActivityIndicator />
     );
-  return (
-    <List<CommentDto>
-      disabled={!p.allow_comments}
-      key={id}
-      path={"posts/" + id + "/comments/"}
-      normalize={normalize}
-      header={<Card id={id} detail />}
-      empty={p.allow_comments ? "No comments yet." : "Comments are turned off."}
-      render={(row) => (
-        <View style={{ backgroundColor: c.surface, padding: 12, gap: 8 }}>
-          <Identity compact author={row.author_info} />
-          <RelativeTimestamp value={row.created_at} />
-          <Text style={{ color: c.text }}>{row.content}</Text>
-        </View>
-      )}
-    />
-  );
+  return <Comments key={id} post={p} />;
 }
