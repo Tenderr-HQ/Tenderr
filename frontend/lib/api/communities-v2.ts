@@ -89,7 +89,13 @@ async function write<T>(path: string, payload?: object): Promise<T> {
   return (await apiClient.post<T>(path, payload)).data;
 }
 
-export const getCommunityHub = () => read<HubResponse>("communities/hub/");
+export async function getCommunityHub() {
+  const hub = await read<HubResponse>("communities/hub/");
+  if (![hub?.random_posts, hub?.trending_articles, hub?.suggested_communities].every(Array.isArray)) {
+    throw new Error("Invalid community hub response");
+  }
+  return hub;
+}
 export const getCommunityV2 = (slug: string) => read<CommunityDetailV2>(`communities/${slug}/`);
 export const getCommunityPost = (id: string) => read<CommunityPostV2>(`communities/posts/${id}/`);
 

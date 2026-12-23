@@ -1,5 +1,6 @@
 "use client";
 
+import NextImage from "next/image";
 import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { reportFailure } from "@/lib/toast";
 
@@ -398,7 +399,7 @@ export default function ExplorePanel() {
                     className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-surface-elevated"
                   >
                     {user.avatar_url ? (
-                      <img
+                      <NextImage width={176} height={176} loading="eager" unoptimized
                         src={user.avatar_url}
                         alt={user.display_name}
                         className="h-10 w-10 shrink-0 rounded-full object-cover"
@@ -486,7 +487,7 @@ export default function ExplorePanel() {
                   >
                     <div className="flex items-center gap-3">
                       {community.banner_url ? (
-                        <img
+                        <NextImage width={960} height={320} loading="eager" unoptimized
                           src={community.banner_url}
                           alt={community.name}
                           className="h-11 w-11 shrink-0 rounded-lg object-cover"

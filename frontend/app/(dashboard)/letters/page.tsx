@@ -35,6 +35,8 @@ export default function LettersPage({
   const [letters, setLetters] = useState<LetterDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<LetterFilter>("all");
   const [selectedLetter, setSelectedLetter] = useState<LetterDto | null>(null);
@@ -58,6 +60,7 @@ export default function LettersPage({
         for (const letter of response.results) rows.set(letter.id, letter);
         if (rows.size === previous) break;
       }
+      setNextPage(response.next && rows.size < response.count ? page + 1 : null);
       setLetters([...rows.values()]);
     } catch {
       reportFailure(setError, "We couldn’t bring your letters in. Please try again.");
@@ -120,6 +123,26 @@ export default function LettersPage({
     [filter, letters],
   );
 
+  async function loadMore() {
+    if (!nextPage || loadingMore || isRefreshing) return;
+    setLoadingMore(true);
+    try {
+      const response = await getLetterInbox(nextPage);
+      setLetters(current => {
+        const rows = new Map(current.map(item => [item.id, item]));
+        for (const item of response.results) {
+          if (!rows.has(item.id)) rows.set(item.id, item);
+        }
+        return [...rows.values()];
+      });
+      setNextPage(response.next && response.results.length ? nextPage + 1 : null);
+    } catch {
+      toast.error("Could not load older letters. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function openLetter(letter: LetterDto) {
     setSelectedLetter(letter);
 
@@ -178,7 +201,7 @@ export default function LettersPage({
         <div className="relative mt-7 flex flex-wrap items-center gap-3 border-t border-white/10 pt-5">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm text-white/90">
             <MailOpen className="h-4 w-4 text-amber-200" />
-            {unreadCount} unread {unreadCount === 1 ? "letter" : "letters"}
+            {unreadCount} unread {unreadCount === 1 ? "letter" : "letters"}{nextPage ? " loaded" : ""}
           </span>
           <span className="inline-flex items-center gap-2 text-xs text-purple-100/70">
             <VenetianMask className="h-4 w-4" />
@@ -197,7 +220,7 @@ export default function LettersPage({
           <button
             type="button"
             onClick={() => void loadLetters(true)}
-            disabled={isLoading || isRefreshing}
+            disabled={isLoading || isRefreshing || loadingMore}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-theme bg-surface px-3 text-sm font-medium text-muted transition hover:border-purple-500/30 hover:text-foreground disabled:opacity-50"
           >
             {isRefreshing ? <OrnderSpinner size={16} label="Refreshing letters" className="text-purple-500" /> : <RefreshCw className="h-4 w-4" />}
@@ -245,7 +268,7 @@ export default function LettersPage({
 
 
 
-        {!isLoading && !error && visibleLetters.length === 0 && (
+        {!isLoading && !error && !nextPage && visibleLetters.length === 0 && (
           <div className="rounded-3xl border border-dashed border-theme bg-surface px-6 py-14 text-center">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-500">
               <Inbox className="h-7 w-7" strokeWidth={1.5} />
@@ -303,6 +326,12 @@ export default function LettersPage({
               </li>
             ))}
           </ul>
+        )}
+        {!error && nextPage && (
+          <button type="button" disabled={loadingMore || isRefreshing} onClick={() => void loadMore()}
+            className="mt-4 min-h-11 rounded-xl border border-theme px-4 text-sm font-semibold disabled:opacity-50">
+            {loadingMore ? "Loading..." : "Load older letters"}
+          </button>
         )}
       </section>
 

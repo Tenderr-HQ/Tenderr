@@ -365,3 +365,34 @@ test("Django verification denial remains a 403 for exact permission-protected en
     assert.equal(result.headers.get("x-ornder-verification-required"),"true");
   }
 });
+
+test("notification proxy removes anonymous actor side channels", async () => {
+  global.fetch = async url => String(url).includes("/accounts/me/") ? json(user) : json({
+    count: 1, results: [{ id: 1, type: "comment", target_is_anonymous: false,
+      actor_info: { type: "public", username: "canary" }, actor_id: "canary",
+      body: "@canary", masked_title: "canary replied", link: "/user/canary" }],
+  });
+  const result = await api(request("GET",old),"notifications");
+  assert.equal(result.status,200);
+  const page = await result.json();
+  assert.equal(page.results[0].actor_info.type,"anonymous");
+  assert.doesNotMatch(JSON.stringify(page),/canary/);
+});
+
+test("historical authors are removed from proxy results including nested replies and letters", async () => {
+  const identity = {type:"public",username:"canary",avatar_url:"/canary.png",clickable:true};
+  const item = {is_anonymous:true,author_info:identity,author_id:"canary",content:"fixture",relationship:"canary",author_uuid:"canary",legacy_profile:identity,reactions:{love:1,me_too:0,mine:[],users:[identity]}};
+  for (const path of ["posts", "posts/saved", "posts/explore/search", "communities/hub", "communities/discussions/1/messages", "posts/letters/inbox"]) {
+    global.fetch = async url => String(url).includes("/accounts/me/") ? json(user) : json({
+      results:[{...item,replies:[item]}, {is_sender_anonymous:true,sender_info:identity,sender_id:"canary",post_preview:{id:"p",snippet:"ok",sender:identity}}],
+    });
+    const response = await api(request("GET",old),path);
+    assert.equal(response.status,200);
+    const result = await response.json();
+    assert.doesNotMatch(JSON.stringify(result),/canary/);
+    assert.equal(result.results[0].replies[0].author_info.clickable,false);
+    assert.equal(result.results[1].sender_info.username,null);
+    assert.deepEqual(result.results[1].post_preview,{id:"p",snippet:"ok"});
+    assert.deepEqual(result.results[0].reactions,{love:1,me_too:0,mine:[]});
+  }
+});

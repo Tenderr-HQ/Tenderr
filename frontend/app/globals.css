@@ -41,7 +41,7 @@
   --border: #e4dbea;
 
   --foreground: #20152b;
-  --muted: #756982;
+  --muted: #675b74;
 
   --primary: #9333ea;
   --primary-hover: #7e22ce;
@@ -59,7 +59,7 @@
     --border: #e4dbea;
 
     --foreground: #20152b;
-    --muted: #756982;
+    --muted: #675b74;
 
     --primary: #9333ea;
     --primary-hover: #7e22ce;
@@ -700,3 +700,14 @@ html[data-auth-page="true"] .loading-spinner {
   }
 }
 :is(input, textarea, select)[aria-invalid="true"] { border-color: #ef4444; }
+
+/* Keep keyboard focus visible on controls that reset browser outlines. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+:root[data-theme="light"] .text-purple-500 { color: #7224bb; }
+:root:not([data-theme="light"]) .text-purple-500 { color: #c084fc; }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .text-purple-500 { color: #7224bb; }
+}
