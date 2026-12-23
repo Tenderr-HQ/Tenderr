@@ -10,7 +10,7 @@ const row = (id,type,masked_title,link="") => ({
   actor_info:{type:"system",display:"Ornder"}
 });
 const social = (id,type,title) => ({
-  ...row(id,type,title,"/posts/example/"),actor_info:{type:"public",username:"forest",display:"Forest",clickable:true},
+  ...row(id,type,title,"/posts/example/"),body:type==="comment"?"@forest":"",actor_info:{type:"public",username:"forest",display:"Forest",clickable:true},
 });
 let rows = [
   {...row(5,"letter","You Someone a Someone Someone","/letters/l/"),target_is_anonymous:true},

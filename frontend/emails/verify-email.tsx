@@ -1,4 +1,4 @@
-import { Text } from "@react-email/components";
+import { Text } from "@react-email/text";
 import { EmailButton, EmailLayout, FallbackLink } from "./shared/email-layout";
 import { styles } from "./shared/email-styles";
 

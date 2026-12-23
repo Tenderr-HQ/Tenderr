@@ -220,9 +220,9 @@ export async function deactivateAccount(payload: DeactivatePayload = {}): Promis
 /**
  * GET /api/accounts/me/sessions/
  */
-export async function getSessions(): Promise<Paginated<SessionItem>> {
+export async function getSessions(page = 1, signal?: AbortSignal): Promise<Paginated<SessionItem>> {
   const { data } = await apiClient.get<Paginated<SessionItem>>(
-    'accounts/me/sessions/',
+    'accounts/me/sessions/', { params: { page }, signal },
   );
   return data;
 }
@@ -324,7 +324,7 @@ export async function cancelCompanionRequest(companionId: number): Promise<void>
  */
 export async function toggleBlock(username: string): Promise<{ blocked: boolean }> {
   const { data } = await apiClient.post<{ blocked: boolean }>(
-    `accounts/${username}/block/`,
+    `accounts/${encodeURIComponent(username)}/block/`,
   );
   return data;
 }
@@ -332,8 +332,8 @@ export async function toggleBlock(username: string): Promise<{ blocked: boolean 
 /**
  * GET /api/accounts/blocks/
  */
-export async function getBlockedUsers(): Promise<Paginated<BlockItem>> {
-  const { data } = await apiClient.get<Paginated<BlockItem>>('accounts/blocks/');
+export async function getBlockedUsers(page = 1, signal?: AbortSignal): Promise<Paginated<BlockItem>> {
+  const { data } = await apiClient.get<Paginated<BlockItem>>('accounts/blocks/', { params: { page }, signal });
   return data;
 }
 

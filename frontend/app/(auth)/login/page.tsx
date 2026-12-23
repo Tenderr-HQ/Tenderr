@@ -30,13 +30,13 @@ const labelClass =
   "block text-[11px] font-medium text-gray-600 dark:text-gray-300";
 
 const iconClass =
-  "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors group-focus-within:text-purple-600 dark:group-focus-within:text-purple-400";
+  "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400 transition-colors group-focus-within:text-purple-600 dark:group-focus-within:text-purple-400";
 
 const inputClass =
   "h-10 w-full rounded-lg border border-gray-200 bg-gray-50/60 pl-9 pr-3 text-[13px] text-gray-900 outline-none transition-all placeholder:text-gray-400 hover:border-gray-300 focus:border-purple-500 focus:bg-white focus:ring-[3px] focus:ring-purple-500/15 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:hover:border-white/20 dark:focus:border-purple-400 dark:focus:bg-white/[0.06]";
 
 const eyeButtonClass =
-  "absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 transition hover:text-purple-600 dark:hover:text-purple-400";
+  "absolute right-1 top-1/2 grid size-8 place-items-center -translate-y-1/2 rounded p-0.5 text-gray-600 dark:text-gray-400 transition hover:text-purple-600 dark:hover:text-purple-400";
 
 
 type GoogleOneTapProps = {
@@ -288,7 +288,7 @@ export default function LoginPage() {
                     Sign in to Ornder
                   </h2>
 
-                  <p className="mt-1 text-[13px] leading-5 text-gray-500 dark:text-gray-400">
+                  <p className="mt-1 text-[13px] leading-5 text-gray-600 dark:text-gray-400">
                     Pick up where you left off. Your community is waiting.
                   </p>
                 </div>
@@ -330,7 +330,7 @@ export default function LoginPage() {
                         />
                       </div>
                     ) : (
-                      <p className="py-2 text-center text-xs text-gray-400">
+                      <p className="py-2 text-center text-xs text-gray-600 dark:text-gray-400">
                         Google sign-in is temporarily unavailable.
                       </p>
                     )}
@@ -354,7 +354,7 @@ export default function LoginPage() {
                 <div className="mb-4 flex items-center gap-3">
                   <div className="h-px flex-1 bg-gradient-to-r from-transparent to-gray-200 dark:to-white/10" />
 
-                  <span className="text-[11px] text-gray-400">
+                  <span className="text-[11px] text-gray-600 dark:text-gray-400">
                     or continue with email
                   </span>
 
@@ -398,7 +398,7 @@ export default function LoginPage() {
 
                       <Link
                         href="/forgot-password"
-                        className="text-[11px] font-medium text-purple-600 transition hover:text-purple-700 hover:underline dark:text-purple-400"
+                        className="text-[11px] font-medium text-purple-700! transition hover:text-purple-800! hover:underline! dark:text-purple-400! dark:hover:text-purple-300!"
                       >
                         Forgot password?
                       </Link>
@@ -460,13 +460,13 @@ export default function LoginPage() {
                 </form>
 
                 {/* SECURITY */}
-                <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
+                <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-400">
                   <ShieldCheck size={13} className="text-purple-500" />
                   <span>Your account and information are protected.</span>
                 </div>
 
                 {/* FOOTER */}
-                <p className="mt-2.5 text-center text-[11px] leading-5 text-gray-400">
+                <p className="mt-2.5 text-center text-[11px] leading-5 text-gray-600 dark:text-gray-400">
                   By continuing, you agree to our{" "}
                   <Link
                     href="/help/terms"
@@ -487,7 +487,7 @@ export default function LoginPage() {
             </div>
 
             {/* BOTTOM NOTE */}
-            <p className="mt-4 text-center text-[11px] text-gray-400">
+            <p className="mt-4 text-center text-[11px] text-gray-600 dark:text-gray-400">
               Your space. Your voice. Your story.
             </p>
 

@@ -1,6 +1,7 @@
 
 "use client";
 
+import NextImage from "next/image";
 import { toast, focusInvalid } from "@/lib/toast";
 
 import {
@@ -246,7 +247,7 @@ export default function EditProfilePage() {
           <div className="mt-5 flex flex-wrap items-center gap-5">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-purple-500/30 bg-purple-600 text-2xl font-bold text-white">
               {avatar ? (
-                <img
+                <NextImage width={176} height={176} loading="eager" unoptimized
                   src={avatar}
                   alt="Profile preview"
                   className="h-full w-full object-cover"

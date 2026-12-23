@@ -59,9 +59,10 @@ export async function getFeed(
     intent?: PostIntent;
     page?: number;
   } = {},
+  signal?: AbortSignal,
 ): Promise<Paginated<PostDto>> {
   const { data } = await apiClient.get<Paginated<PostDto>>("posts/", {
-    params,
+    params, signal,
   });
 
   return data;

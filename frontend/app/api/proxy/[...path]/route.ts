@@ -1,3 +1,5 @@
+import { maskContent } from "@/lib/api/content-privacy";
+import { protectNotification } from "@/lib/api/notification-privacy";
 import { retrySeconds } from "@/lib/api/rate-limit";
 import { viewerResponse, userLimit, recordLimit } from "@/lib/server/viewer";
 import { NextRequest, NextResponse } from "next/server";
@@ -127,6 +129,15 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
         return persist(failure(502, "Unexpected API response."), updated);
       }
       headers.set("Content-Type", "application/json");
+    }
+    if (endpoint === "notifications" && method === "GET" && status === 200) {
+      const page = await upstream.json();
+      if (!Array.isArray(page?.results)) return persist(failure(502, "Invalid notification page."), updated);
+      return persist(NextResponse.json({ ...page, results: page.results.map(protectNotification) }, { headers }), updated);
+    }
+    if (!empty && status < 300 && (["posts", "communities", "moderation"].includes(path[0]) ||
+        (path[0] === "accounts" && path.includes("posts")))) {
+      return persist(NextResponse.json(maskContent(await upstream.json()), { status, headers }), updated);
     }
     return persist(new NextResponse(empty ? null : upstream.body, { status, headers }), updated);
   } catch (error) {

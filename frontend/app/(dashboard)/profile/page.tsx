@@ -1,6 +1,7 @@
 
 "use client";
 
+import NextImage from "next/image";
 import { reportFailure } from "@/lib/toast";
 
 
@@ -476,13 +477,13 @@ export default function ProfilePage() {
                     >
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-sm font-bold text-purple-500">
                         {isAnonymous ? (
-                          <img
+                          <NextImage width={176} height={176} loading="eager"
                             src="/anonymous-avatar.png"
                             alt="Anonymous"
                             className="h-full w-full object-cover"
                           />
                         ) : author.avatar_url ? (
-                          <img
+                          <NextImage width={176} height={176} loading="eager" unoptimized
                             src={author.avatar_url}
                             alt={authorName}
                             className="h-full w-full object-cover"
@@ -577,7 +578,7 @@ export default function ProfilePage() {
               {communities.map((community) => (
                 <Link key={community.id} href={`/communities/${community.slug}`} className="group overflow-hidden rounded-2xl border border-theme bg-surface transition hover:border-purple-500/40">
                   <div className="relative flex h-28 items-end overflow-hidden bg-gradient-to-br from-purple-950 via-purple-700 to-[#24103d] p-4">
-                    {community.banner_url && <img src={community.banner_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+                    {community.banner_url && <NextImage width={960} height={320} unoptimized src={community.banner_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
                     <h3 className="relative text-lg font-semibold text-white">{community.name}</h3>
                   </div>
