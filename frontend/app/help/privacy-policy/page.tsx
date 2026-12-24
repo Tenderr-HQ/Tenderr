@@ -100,7 +100,7 @@ export default function PrivacyPolicyPage() {
             to you.
           </p>
 
-          <p className="mt-4 text-xs text-gray-500">
+          <p className="mt-4 text-xs text-muted">
             Last updated: November 18, 2026
           </p>
         </div>
@@ -158,7 +158,7 @@ export default function PrivacyPolicyPage() {
         </Link>
       </section>
 
-      <p className="pb-4 text-center text-xs text-gray-500">
+      <p className="pb-4 text-center text-xs text-muted">
         Ornder — A space where your voice matters.
       </p>
     </div>

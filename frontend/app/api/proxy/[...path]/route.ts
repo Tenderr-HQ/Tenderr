@@ -1,3 +1,6 @@
+import { discoverable, isPublicProfile, protectRelationships, publicResults } from "@/lib/api/profile-privacy";
+import { maskContent } from "@/lib/api/content-privacy";
+import { protectNotification } from "@/lib/api/notification-privacy";
 import { retrySeconds } from "@/lib/api/rate-limit";
 import { viewerResponse, userLimit, recordLimit } from "@/lib/server/viewer";
 import { NextRequest, NextResponse } from "next/server";
@@ -55,6 +58,10 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
   // These exact Django handlers require IsAuthenticated AND IsEmailVerified.
   // Other routes, including public reads, still need the proxy preflight.
   const endpoint = path.join("/");
+  const profile = read && path[0] === "accounts" && path[1] === "profile";
+  const unavailable = () => failure(404, "Profile not available");
+  // No supported profile posts route. Never forward unchecked nested resources.
+  if (profile && (path.length !== 3 || method === "HEAD")) return unavailable();
   const verifiedByDjango =
     (endpoint === "notifications/preferences" && ["GET","PATCH"].includes(method)) ||
     (method === "DELETE" && /^notifications\/\d+$/.test(endpoint)) ||
@@ -120,6 +127,15 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
     }
     const seconds = accessSeconds(updated?.access ?? access);
     if (seconds) headers.set("X-Ornder-Access-For", String(seconds));
+    if (profile && !headers.has("X-Ornder-Verification-Required")) {
+      if (status === 403 || status === 404) return persist(unavailable(), updated);
+      if (status === 200) {
+        const data = await upstream.json();
+        if (!isPublicProfile(data, path[2])) return persist(unavailable(), updated);
+        return persist(NextResponse.json(data, { headers }), updated);
+      }
+      if (status < 300) return persist(unavailable(), updated);
+    }
     const empty = method === "HEAD" || status === 204 || status === 205;
     if (!empty) {
       const contentType = upstream.headers.get("content-type") || "";
@@ -127,6 +143,30 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
         return persist(failure(502, "Unexpected API response."), updated);
       }
       headers.set("Content-Type", "application/json");
+    }
+    if (!empty && upstream.ok) {
+      if (endpoint === "accounts/search") {
+        return persist(NextResponse.json(publicResults(await upstream.json()), { headers }), updated);
+      }
+      if (endpoint === "posts/explore/search" || endpoint === "posts/explore/users") {
+        const data = await upstream.json();
+        if (data.users) {
+          data.users = Array.isArray(data.users) ? data.users.filter(discoverable) : publicResults(data.users);
+        }
+        return persist(NextResponse.json(maskContent(data), { headers }), updated);
+      }
+      if (/^accounts\/(me\/(stand-with|companions(\/pending)?)|blocks|[^/]+\/companion|companions\/[^/]+\/(accept|decline))$/.test(endpoint)) {
+        return persist(NextResponse.json(protectRelationships(await upstream.json()), { headers, status }), updated);
+      }
+    }
+    if (endpoint === "notifications" && method === "GET" && status === 200) {
+      const page = await upstream.json();
+      if (!Array.isArray(page?.results)) return persist(failure(502, "Invalid notification page."), updated);
+      return persist(NextResponse.json({ ...page, results: page.results.map(protectNotification) }, { headers }), updated);
+    }
+    if (!empty && status < 300 && (["posts", "communities", "moderation"].includes(path[0]) ||
+        (path[0] === "accounts" && path.includes("posts")))) {
+      return persist(NextResponse.json(maskContent(await upstream.json()), { status, headers }), updated);
     }
     return persist(new NextResponse(empty ? null : upstream.body, { status, headers }), updated);
   } catch (error) {

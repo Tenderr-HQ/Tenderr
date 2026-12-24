@@ -34,7 +34,12 @@ test("email action links are validated before delivery", async (t) => {
   Object.assign(process.env, config);
   const { POST } = await import("./route");
 
-  const send = t.mock.method(globalThis, "fetch", () => Response.json({ id: "mock-message" }));
+  const deliveries: {html: string; subject: string}[] = [];
+  let fail = false;
+  const send = t.mock.method(globalThis, "fetch", (_url: unknown, init?: RequestInit) => {
+    deliveries.push(JSON.parse(String(init?.body)));
+    return fail ? Response.json({message:"internal-provider-canary"}, {status: 500}) : Response.json({ id: "mock-message" });
+  });
   const validVerification = request("verify-email", { verifyUrl: `${origin}/verify-email?token=${token}` });
 
   await t.test("rejects malformed or non-origin configuration", async () => {
@@ -109,5 +114,41 @@ test("email action links are validated before delivery", async (t) => {
       assert.deepEqual(await response.json(), { success: true, id: "mock-message" });
     }
     assert.equal(send.mock.callCount(), requests.length);
+    const links = ["/verify-email?token=", "/reset-password?token=", "/home", "/settings/security", "/post/123", ""];
+    deliveries.forEach(({html, subject}, index) => {
+      assert.ok(subject);
+      assert.match(html, /OrnderLogo.png/);
+      assert.match(html, /Ornder/);
+      assert.ok(html.includes(origin + links[index]));
+      assert.doesNotMatch(html, /fictional-test-secret|re_fictional/);
+    });
+  });
+
+  await t.test("escapes untrusted text and rejects unsafe digest links", async () => {
+    const markup = "<b>Fixture & text</b>";
+    for (const link of ["javascript:alert(1)", "//other.example/path", "https://other.example/path"]) {
+      const input = request("digest", { appUrl: origin, notifications: [{title: markup, body: markup, link}] });
+      assert.equal((await POST(input)).status, 400);
+    }
+    assert.equal(deliveries.length, 6);
+    const input = request("digest", {
+      userName: markup, appUrl: origin,
+      notifications: [{title: markup, body: markup, link: origin + "/home"}],
+    });
+    assert.equal((await POST(input)).status, 200);
+    const { html } = deliveries[6];
+    assert.doesNotMatch(html, /<b>Fixture/);
+    assert.match(html, /&lt;b&gt;Fixture &amp; text&lt;\/b&gt;/);
+  });
+
+  await t.test("rejects missing authorization and hides provider errors", async () => {
+    const input = request("welcome", { appUrl: origin });
+    input.headers.delete("authorization");
+    assert.equal((await POST(input)).status, 401);
+    assert.equal(deliveries.length, 7);
+    fail = true;
+    const response = await POST(request("welcome", { appUrl: origin }));
+    assert.equal(response.status, 502);
+    assert.doesNotMatch(await response.text(), /internal-provider-canary|fictional/);
   });
 });

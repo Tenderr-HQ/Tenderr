@@ -52,9 +52,9 @@ export async function submitReport(payload: ReportPayload): Promise<ReportDto> {
  * Each flag has `content_preview` (200 chars of the flagged text)
  * and `severity_label` for the UI badge.
  */
-export async function getFlagQueue(): Promise<Paginated<ModerationFlagDto>> {
+export async function getFlagQueue(signal?: AbortSignal): Promise<Paginated<ModerationFlagDto>> {
   const { data } = await apiClient.get<Paginated<ModerationFlagDto>>(
-    'moderation/queue/flags/',
+    'moderation/queue/flags/', { signal },
   );
   return data;
 }
@@ -64,9 +64,9 @@ export async function getFlagQueue(): Promise<Paginated<ModerationFlagDto>> {
  *
  * Unresolved user reports, newest first.
  */
-export async function getReportQueue(): Promise<Paginated<ReportDto>> {
+export async function getReportQueue(signal?: AbortSignal): Promise<Paginated<ReportDto>> {
   const { data } = await apiClient.get<Paginated<ReportDto>>(
-    'moderation/queue/reports/',
+    'moderation/queue/reports/', { signal },
   );
   return data;
 }

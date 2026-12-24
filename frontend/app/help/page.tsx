@@ -129,7 +129,7 @@ export default function HelpPage() {
         </div>
 
         <div className="space-y-3">
-          {faqs.map((faq, index) => (
+          {faqs.map((faq) => (
             <details
               key={faq.question}
               className="group rounded-xl border border-[#2b2038] bg-[#15101e] p-5"

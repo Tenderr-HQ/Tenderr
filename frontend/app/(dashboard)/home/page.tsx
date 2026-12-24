@@ -3,7 +3,7 @@
 
 import { reportFailure } from "@/lib/toast";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Inbox } from "lucide-react";
 import PostCard, {
   type PostCardData,
@@ -17,54 +17,61 @@ import {
   type FeedTab,
 } from "@/lib/api/posts";
 
-import type { PostDto } from "@/lib/api/types";
-
 export default function HomePage() {
-  const [posts, setPosts] = useState<PostCardData[]>([]);
+  const [{ posts, progressed }, setFeed] = useState<{posts: PostCardData[]; progressed: boolean}>({ posts: [], progressed: false });
   const [activeTab, setActiveTab] = useState<FeedTab>("for_you");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [page, setPage] = useState(1);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const hasMore = nextPage === page + 1;
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const more = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
-    let active = true;
-
-    const fetchPosts = async () => {
+    const controller = new AbortController();
+    async function fetchPosts() {
       try {
-        setIsLoading(true);
+        if (page === 1) setIsLoading(true);
+        else setLoadingMore(true);
         setError("");
-
-        const response = await getFeed({
-          tab: activeTab,
-          page: 1,
+        const response = await getFeed({ tab: activeTab, page }, controller.signal);
+        if (controller.signal.aborted) return;
+        const cards = response.results.map(mapPostToCardData);
+        setFeed(({ posts: current }) => {
+          const rows = new Map((page === 1 ? [] : current).map(post => [post.id, post]));
+          for (const post of cards) if (!rows.has(post.id)) rows.set(post.id, post);
+          // Stop automatic paging when a stale page contains only duplicates.
+          return { posts: [...rows.values()], progressed: page === 1 || rows.size > current.length };
         });
-
-        if (!active) return;
-
-        const feedPosts: PostDto[] = response.results ?? [];
-
-        const formattedPosts: PostCardData[] = feedPosts.map(mapPostToCardData);
-
-        setPosts(formattedPosts);
-      } catch (err) {
-        console.error("Failed to fetch posts:", err);
-
-        if (active) {
-          reportFailure(setError, "Unable to load posts. Please try again.");
-          setPosts([]);
-        }
+        setNextPage(response.next && cards.length ? page + 1 : null);
+      } catch {
+        if (!controller.signal.aborted) reportFailure(setError, "Unable to load posts. Please try again.");
       } finally {
-        if (active) {
+        if (!controller.signal.aborted) {
           setIsLoading(false);
+          setLoadingMore(false);
         }
       }
-    };
+    }
+    void fetchPosts();
+    return () => controller.abort();
+  }, [activeTab, page, attempt]);
 
-    fetchPosts();
-
-    return () => {
-      active = false;
-    };
-  }, [activeTab]);
+  useEffect(() => {
+    const button = more.current;
+    if (!button || !progressed || !hasMore || error || loadingMore || isLoading || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && button.isConnected) {
+        observer.disconnect();
+        setPage(page + 1);
+      }
+    }, { rootMargin: "200px" });
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [hasMore, progressed, page, error, loadingMore, isLoading]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 text-foreground transition-colors duration-200">
@@ -82,7 +89,7 @@ export default function HomePage() {
               type="button"
               role="tab"
               aria-selected={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => { if (tab !== activeTab) { setNextPage(null); setPage(1); setActiveTab(tab); } }}
               className={`relative shrink-0 pb-3 text-sm font-medium transition-colors ${
                 activeTab === tab
                   ? "text-purple-500"
@@ -121,7 +128,7 @@ export default function HomePage() {
           </div>
         ))}
 
-      {!isLoading && error && <button type="button" className="my-4 font-semibold text-purple-500 underline" onClick={() => window.location.reload()}>Try again</button>}
+      {!isLoading && error && <button type="button" className="my-4 font-semibold text-purple-500 underline" onClick={() => setAttempt(value => value + 1)}>Try again</button>}
 
       {/* Empty State */}
       {!isLoading && !error && posts.length === 0 && (
@@ -142,13 +149,19 @@ export default function HomePage() {
 
       {/* Posts */}
       {!isLoading &&
-        !error &&
+        (!error || page > 1) &&
         posts.map((post) => (
           <PostCard
             key={post.id}
             post={post}
           />
         ))}
+      {!isLoading && !error && hasMore && (
+        <button type="button" ref={more} disabled={loadingMore} onClick={() => setPage(page + 1)}
+          className="min-h-11 w-full text-sm font-semibold text-purple-500 disabled:opacity-50">
+          {loadingMore ? "Loading..." : "Load more posts"}
+        </button>
+      )}
     </div>
   );
 }

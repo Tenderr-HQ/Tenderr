@@ -1,5 +1,6 @@
 "use client";
 
+import NextImage from "next/image";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -48,12 +49,12 @@ const settingsGroups: SettingsGroup[] = [
       {
         icon: ShieldCheck,
         title: "Account security",
-        description: "Manage your email address and account security.",
+        description: "Review your email address and account security.",
         href: "/settings/account-security",
       },
       {
         icon: LockKeyhole,
-        title: "Change password",
+        title: "Reset password",
         description: "Update your account password.",
         href: "/settings/change-password",
       },
@@ -78,7 +79,7 @@ const settingsGroups: SettingsGroup[] = [
       {
         icon: MonitorSmartphone,
         title: "Active sessions",
-        description: "Review devices currently signed into your account.",
+        description: "Review recorded sign-ins on your account.",
         href: "/settings/active-sessions",
       },
     ],
@@ -201,7 +202,7 @@ export default function SettingsPage() {
       <div className="mt-8 flex items-center gap-4 rounded-2xl border border-theme bg-gradient-to-br from-purple-500/10 via-surface to-surface p-5 shadow-sm">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-purple-700 text-xl font-bold text-white ring-2 ring-purple-500/30 ring-offset-2 ring-offset-transparent">
           {user?.avatar_url ? (
-            <img
+            <NextImage width={176} height={176} loading="eager" unoptimized
               src={user.avatar_url}
               alt={`${displayName}'s profile`}
               className="h-full w-full object-cover"

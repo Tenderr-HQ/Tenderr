@@ -128,6 +128,9 @@ function SuggestedPeople() {
 }
 
 function Peer({ user, note }: { user: PublicUserDto; note?: React.ReactNode }) {
+  if (user.is_private || user.blocked_by_me || user.has_blocked_me) {
+    return <span className="text-sm text-muted">Profile not available</span>;
+  }
   return <Link href={`/user/${encodeURIComponent(user.username)}`} className="flex w-fit max-w-full items-center gap-3 hover:text-purple-500">
     <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-purple-500/10 text-purple-500">
       {user.avatar_url ? (

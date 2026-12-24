@@ -1,6 +1,7 @@
 
 "use client";
 
+import NextImage from "next/image";
 import { subscribeToSessionChanges } from "@/lib/api/session-client";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
@@ -29,7 +30,7 @@ function OrnderSplashScreen({
       aria-live="polite"
     >
       <div className="flex flex-col items-center">
-        <img
+        <NextImage width={176} height={176} loading="eager"
           src="/OrnderLogo.png"
           alt="Ornder"
           className="h-20 w-20 object-contain sm:w-44"

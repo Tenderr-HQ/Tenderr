@@ -1,6 +1,7 @@
 
 "use client";
 
+import NextImage from "next/image";
 import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import Link from "next/link";
 import {
@@ -30,7 +31,7 @@ export default function AuthorChip({
     return (
       <div className={`inline-flex min-w-0 flex-nowrap items-center gap-2 ${className}`}>
         <div data-post-avatar className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
-          <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full object-cover" />
+          <NextImage width={176} height={176} loading="eager" src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full object-cover" />
         </div>
 
         <span className="truncate text-sm font-medium text-muted">
@@ -61,7 +62,7 @@ export default function AuthorChip({
       {showAvatar && (
         <div data-post-avatar className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-purple-500">
           {author.avatar_url ? (
-            <img
+            <NextImage width={176} height={176} loading="eager" unoptimized
               src={author.avatar_url}
               alt=""
               className="h-full w-full object-cover"
