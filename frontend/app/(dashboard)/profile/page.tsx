@@ -78,8 +78,10 @@ export default function ProfilePage() {
     }
 
     fetchProfile();
+    window.addEventListener("ornder:profile-privacy", fetchProfile);
 
     return () => {
+      window.removeEventListener("ornder:profile-privacy", fetchProfile);
       cancelled = true;
     };
   }, []);

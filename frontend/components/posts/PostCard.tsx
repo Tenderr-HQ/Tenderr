@@ -460,7 +460,7 @@ export default function PostCard({
       : author?.display || "User";
 
     const authorProfileUrl =
-      !comment.is_anonymous && author?.username
+      !comment.is_anonymous && author?.type === "public" && author.clickable && author.username
         ? `/user/${author.username.replace(/^@/, "")}`
         : null;
 
@@ -481,7 +481,7 @@ export default function PostCard({
         <div className="min-w-0 flex-1">
           <div className="inline-block max-w-full rounded-2xl bg-background px-3 py-2.5">
             <div className="mb-1 flex min-w-0 items-center gap-1">
-              {authorProfileUrl && author?.clickable ? (
+              {authorProfileUrl ? (
                 <Link href={authorProfileUrl} className="truncate text-xs font-semibold text-foreground hover:text-purple-500">
                   {displayName}
                 </Link>

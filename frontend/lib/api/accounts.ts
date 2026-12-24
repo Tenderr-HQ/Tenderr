@@ -118,6 +118,12 @@ export function clearCachedMe() {
 }
 
 if (typeof window !== "undefined") {
+  window.addEventListener("storage", event => {
+    if (event.key === "ornder:profile-privacy") {
+      clearCachedMe();
+      window.dispatchEvent(new Event("ornder:profile-privacy"));
+    }
+  });
   window.addEventListener("ornder:session-change", clearCachedMe);
   window.addEventListener("ornder:session-expired", clearCachedMe);
 }

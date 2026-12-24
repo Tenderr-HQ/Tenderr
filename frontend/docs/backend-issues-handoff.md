@@ -55,3 +55,36 @@ BE-01 through BE-06 still reproduced in the adjacent checkout during Phase 2. No
 ## Frontend pre-commit scope
 
 The above observations are from the Phase 1 and Phase 2 isolated Django checks and source review. The final review stayed in Tenderr-frontend. It did not rerun Django or establish whether the deployed backend has changed. Keep BE-01 through BE-09 open for backend confirmation. BE-08 describes a fixture insertion failure and BE-09 describes missing delivery. Neither is a measured staging outage.
+
+## BE-12 — Private profile direct access bypass
+
+**Confirmed for nested private profile data in relationship APIs.** In the isolated Django checkout, direct profile retrieval denied all tested non-owners. Source inspection showed the previous frontend accepted a successful private stub. The browser regression exercised that response against the updated frontend. No staging request was made.
+
+### Evidence
+
+Run python -B tests/current-contract.py --private with the Django source and dependencies on PYTHONPATH. The in-memory harness uses actual app URL configurations, DRF force authentication for signed-in viewers and no identity for the guest. It substitutes a constant for PostgreSQL trigram ranking on SQLite. Django runs the actual search privacy predicates.
+
+The test creates public river, forest, an ordinary visitor, an accepted Companion and a Stand With supporter. It changes forest from public to private and back via PATCH /api/settings/privacy/ with is_profile_private. All five accounts are isolated from live data.
+
+| Direct Django request | Result |
+| --- | --- |
+| GET /api/accounts/profile/forest/ | Public 200, private 403, public again 200 for visitor, Companion, supporter and guest. Owner 200 throughout. |
+| GET /api/accounts/profile/missing/ | 404. The different private status permits username enumeration. |
+| GET /api/accounts/profile/forest/posts/ | 404. No Django route exists. This does not demonstrate an authorization check. |
+| GET /api/accounts/search/?q=forest and GET /api/posts/explore/search/?q=forest | 200. Private account excluded and restored on publication. |
+| GET /api/posts/explore/users/ | 200. Same exclusion and restoration for the ordinary visitor. |
+| GET /api/accounts/me/companions/ | 200. Accepted Companion received the private biography under peer. |
+| GET /api/accounts/me/stand-with/ | 200. Supporter received the private biography under target. |
+| GET /api/accounts/blocks/ | 200. A viewer who blocked forest received the private biography under blocked. |
+
+### Backend correction
+
+In backend/apps/accounts/serializers.py, CompanionControlSerializer, StandWithItemSerializer and BlockSerializer nest PublicUserSerializer. The latter includes bio, display name, username and avatar even when is_private is true. Use minimal viewer-aware relationship records. Preserve opaque identifiers needed for permitted actions and avoid returning the full profile. Apply the same rule to pending requests and mutation responses. The current unblock contract requires a username.
+
+In backend/apps/accounts/views.py PublicProfileView and permissions.py CanViewProfile, use indistinguishable 404 responses for missing and inaccessible accounts. Preserve owner access and review the existing staff exception separately. Apply the same authorization before querying, counting or paginating any future profile-posts route. Neither relationship should authorize a private profile. The test also emitted unordered pagination warnings for Companion and Block.
+
+### Website controls and limitations
+
+The old page rendered the header and About tab for a successful private payload and withheld only posts. It could retain previously public data until navigation. The Next proxy now normalizes denials, rejects nonpublic success responses, blocks unsupported nested profile reads, redacts private relationship payloads and filters discovery. The block list retains the handle needed to unblock. Anonymous proxy calls still require authentication. The owner uses /profile and accounts/me.
+
+Direct links, notifications, posts, comments, replies and community links all reach the same profile gate. Search and suggestions filter restricted users. Private Companion rows have no profile link. The Stand With index cannot grant access. Ordinary post visibility is unchanged. The page cancels pending checks, discards restored profile state before paint and rechecks on navigation, tab restoration, window refocus and local privacy changes. Cross-tab notification stores only a timestamp. Another device cannot immediately revoke information already delivered to an uninterrupted visible tab without a server notification. The Next proxy cannot protect direct calls to Django. Repeat on staging after server corrections.
