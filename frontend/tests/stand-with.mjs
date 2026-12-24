@@ -247,6 +247,11 @@ try {
   await finish();
   console.log("PASS profile sizes, keyboard menu, dismissal and removal");
   await go("/profile");
+  const ownCard = page.locator("article").filter({hasText:"Sample body"});
+  await ownCard.getByRole("button",{name:"Choose a reaction"}).first().waitFor();
+  await ownCard.getByRole("button",{name:"Open comments"}).waitFor();
+  await ownCard.getByRole("button",{name:"Save post"}).waitFor();
+  assert.equal(await ownCard.getByRole("button",{name:"Send a private letter"}).count(),0);
   await open(0);
   assert.equal(await page.getByRole("menuitem",{name:/Stand with/i}).count(),0);
   await page.keyboard.press("Escape");
