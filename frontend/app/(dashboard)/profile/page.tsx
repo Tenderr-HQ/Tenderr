@@ -15,21 +15,10 @@ import type { CommunityDto, MeDto, MembershipDto, PostDto } from "@/lib/api/type
 import { CalendarDays, Pencil, Users } from "lucide-react";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
-import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
-import PostHeader from "@/components/posts/PostHeader";
-import { deletePost } from "@/lib/api/posts";
+import PostCard from "@/components/posts/PostCard";
+import { mapPostToCardData } from "@/components/posts/post-card-utils";
 
 const profileSections = ["Posts", "Communities", "About"] as const;
-
-const categoryLabels: Record<string, string> = {
-  career: "Career",
-  family: "Family",
-  education: "Education",
-  lifestyle: "Lifestyle",
-  relationship: "Relationship",
-  mental_wellbeing: "Mental Wellbeing",
-  personal_growth: "Personal Growth",
-};
 
 function formatDate(date: string) {
   if (!date) return "Recently joined";
@@ -38,69 +27,6 @@ function formatDate(date: string) {
     month: "long",
     year: "numeric",
   });
-}
-
-/* Post content with five-line expansion */
-function ProfilePostContent({ content }: { content: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const [isClamped, setIsClamped] = useState(false);
-
-  const contentRef = useRef<HTMLParagraphElement | null>(null);
-
-  useEffect(() => {
-    const element = contentRef.current;
-
-    if (!element) return;
-
-    const checkHeight = () => {
-      if (!expanded) {
-        setIsClamped(
-          element.scrollHeight > element.clientHeight + 1
-        );
-      }
-    };
-
-    const frame = requestAnimationFrame(checkHeight);
-
-    const observer = new ResizeObserver(checkHeight);
-    observer.observe(element);
-
-    window.addEventListener("resize", checkHeight);
-
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", checkHeight);
-    };
-  }, [content, expanded]);
-
-  return (
-    <>
-      <p
-        ref={contentRef}
-        className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-foreground"
-        style={{
-          display: expanded ? "block" : "-webkit-box",
-          WebkitLineClamp: expanded ? "unset" : 5,
-          WebkitBoxOrient: "vertical",
-          overflow: expanded ? "visible" : "hidden",
-        }}
-      >
-        {content}
-      </p>
-
-      {(isClamped || expanded) && (
-        <button
-          type="button"
-          onClick={() => setExpanded((previous) => !previous)}
-          aria-expanded={expanded}
-          className="mt-2 text-xs font-semibold text-purple-500 transition-colors hover:text-purple-400"
-        >
-          {expanded ? "See less" : "See more"}
-        </button>
-      )}
-    </>
-  );
 }
 
 export default function ProfilePage() {
@@ -399,7 +325,7 @@ export default function ProfilePage() {
 
       {/* Posts tab */}
       {activeTab === "Posts" && (
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 space-y-5">
           {postsLoading ? (
             [1, 2].map((item) => (
               <div
@@ -440,81 +366,13 @@ export default function ProfilePage() {
             </div>
           ) : (
             <>
-              {posts.map((post) => {
-                const author = post.author_info;
-                const isAnonymous =
-                  post.is_anonymous || author.type === "anonymous";
-
-                const authorName = isAnonymous
-                  ? "Anonymous"
-                  : author.display || displayName;
-
-                const authorInitials = authorName
-                  .trim()
-                  .split(/\s+/)
-                  .map((part) => part[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase();
-
-                return (
-                  <article
-                    key={post.id}
-                    className="rounded-2xl border border-theme bg-surface p-5 sm:p-6"
-                  >
-                    <PostHeader
-                      postId={post.id}
-                      isOwnPost
-                      isAnonymous={isAnonymous}
-                      category={categoryLabels[post.category] || post.category}
-                      createdAt={post.created_at}
-                      commentsEnabled={post.allow_comments}
-                      canArchive={post.is_mine}
-                      onArchive={post.is_mine ? async () => {
-                        await deletePost(post.id);
-                        setPosts((current) => current.filter((item) => item.id !== post.id));
-                      } : undefined}
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-500/10 text-sm font-bold text-purple-500">
-                        {isAnonymous ? (
-                          <NextImage width={176} height={176} loading="eager"
-                            src="/anonymous-avatar.png"
-                            alt="Anonymous"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : author.avatar_url ? (
-                          <NextImage width={176} height={176} loading="eager" unoptimized
-                            src={author.avatar_url}
-                            alt={authorName}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          authorInitials
-                        )}
-                      </div>
-                      <span className="truncate text-sm font-semibold text-foreground">
-                        {authorName}
-                      </span>
-
-                      {!isAnonymous && author.is_verified_admin && (
-                        <VerifiedAdminBadge size={16} />
-                      )}
-                    </PostHeader>
-
-                    {/* Post content */}
-                    <ProfilePostContent content={post.content} />
-
-                    {/* Post reactions */}
-                    <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-theme pt-4 text-xs text-muted">
-                      <span>♥ {post.reactions.love} likes</span>
-
-                      <span>✨ {post.reactions.me_too} me too</span>
-
-                      <span>▤ {post.comments_count ?? 0} comments</span>
-                    </div>
-                  </article>
-                );
-              })}
+              {posts.map((post) => (
+                <PostCard
+                  key={post.id}
+                  post={mapPostToCardData(post)}
+                  onArchived={() => setPosts((current) => current.filter((item) => item.id !== post.id))}
+                />
+              ))}
 
               {/* Infinite scroll trigger */}
               {hasMorePosts && (
