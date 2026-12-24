@@ -1,4 +1,28 @@
 import { useColorScheme } from "react-native";
+import { useSyncExternalStore } from "react";
+import { colorScheme } from "nativewind";
+
+type Preference = "system" | "light" | "dark";
+let preference: Preference = "system";
+const watchers = new Set<() => void>();
+function listen(fn: () => void) {
+  watchers.add(fn);
+  return () => {
+    watchers.delete(fn);
+  };
+}
+export function usePreference() {
+  return useSyncExternalStore(
+    listen,
+    () => preference,
+    () => "system" as const,
+  );
+}
+export function setPreference(mode: Preference) {
+  preference = mode;
+  colorScheme.set(mode);
+  watchers.forEach((notify) => notify());
+}
 
 const dark = {
   background: "#0d0914",
@@ -21,7 +45,9 @@ const light = {
   primary: "#9333ea",
 };
 export function useTheme() {
-  return useColorScheme() === "light" ? light : dark;
+  const system = useColorScheme();
+  const mode = usePreference();
+  return (mode === "system" ? system : mode) === "light" ? light : dark;
 }
 export const font = {
   regular: "Inter_400Regular",
