@@ -87,52 +87,10 @@ export async function getMyPosts(
 }
 
 /**
- * GET /api/posts/?tab=latest&page=<n>
- *
- * Frontend-only public profile posts.
- *
- * Uses the existing feed endpoint because there is currently
- * no dedicated public user posts endpoint in the backend.
- *
- * IMPORTANT:
- * This only filters the posts returned on the requested feed page.
- * It does not guarantee that all posts belonging to the user
- * will be retrieved.
- */
-export async function getUserPosts(
-  username: string,
-  page: number = 1,
-): Promise<Paginated<PostDto>> {
-  const { data } = await apiClient.get<Paginated<PostDto>>(
-    "posts/",
-    {
-      params: {
-        tab: "latest",
-        page,
-      },
-    },
-  );
-
-  const results = data.results.filter((post) => {
-    const authorUsername = post.author_info?.username;
-
-    return (
-      !post.is_anonymous &&
-      authorUsername?.toLowerCase() === username.toLowerCase()
-    );
-  });
-
-  return {
-    ...data,
-    results,
-  };
-}
-
-/**
  * GET /api/posts/<id>/
  */
-export async function getPost(id: string): Promise<PostDto> {
-  const { data } = await apiClient.get<PostDto>(`posts/${id}/`);
+export async function getPost(id: string, signal?: AbortSignal): Promise<PostDto> {
+  const { data } = await apiClient.get<PostDto>(`posts/${encodeURIComponent(id)}/`, { signal });
 
   return data;
 }

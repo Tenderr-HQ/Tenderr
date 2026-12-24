@@ -126,11 +126,25 @@ export default function ExplorePanel() {
     setSearchHistory([]);
   };
 
+  // Keep the query, never reuse a result set across privacy changes.
+  useEffect(() => {
+    function resetPeople() {
+      setResults(null);
+      setSearchAttempt(value => value + 1);
+    }
+    window.addEventListener("ornder:profile-privacy", resetPeople);
+    document.addEventListener("visibilitychange", resetPeople);
+    return () => {
+      window.removeEventListener("ornder:profile-privacy", resetPeople);
+      document.removeEventListener("visibilitychange", resetPeople);
+    };
+  }, []);
+
   // Search backend with debounce.
   useEffect(() => {
     const trimmedQuery = query.trim();
 
-    if (trimmedQuery.length < 2) {
+    if (document.hidden || trimmedQuery.length < 2) {
       // Clear stale search results when the query is no longer searchable.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setResults(null);

@@ -118,6 +118,12 @@ export function clearCachedMe() {
 }
 
 if (typeof window !== "undefined") {
+  window.addEventListener("storage", event => {
+    if (event.key === "ornder:profile-privacy") {
+      clearCachedMe();
+      window.dispatchEvent(new Event("ornder:profile-privacy"));
+    }
+  });
   window.addEventListener("ornder:session-change", clearCachedMe);
   window.addEventListener("ornder:session-expired", clearCachedMe);
 }
@@ -342,9 +348,10 @@ export async function getBlockedUsers(page = 1, signal?: AbortSignal): Promise<P
 /**
  * GET /api/accounts/profile/<username>/
  */
-export async function getPublicProfile(username: string): Promise<PublicUserDto> {
+export async function getPublicProfile(username: string, signal?: AbortSignal): Promise<PublicUserDto> {
   const { data } = await apiClient.get<PublicUserDto>(
-    `accounts/profile/${username}/`,
+    `accounts/profile/${encodeURIComponent(username)}/`,
+    { signal },
   );
   return data;
 }
