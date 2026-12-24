@@ -46,7 +46,7 @@ await context.route("**/api/**", async route => {
   if (path.startsWith("accounts/profile/")) {
     lookups++;
     const username=path.split("/")[2];
-    return reply({username,id:username,standing_with:username==="river" && supported,blocked_by_me:username==="blocked",display_name:"River"});
+    return reply({username,id:username,is_private:false,standing_with:username==="river" && supported,blocked_by_me:username==="blocked",display_name:"River"});
   }
   if (path==="accounts/river/stand-with/") {
     toggles++;

@@ -38,6 +38,11 @@ post=Post.objects.get()
 assert post.status=="approved"
 base=f"posts/{post.pk}/"
 
+if "--profile" in sys.argv:
+    from profile_contract import verify
+    verify(a, b, client, request)
+    sys.exit(0)
+
 if "--settings" in sys.argv:
     from settings_contract import verify
     verify(a,b,post,client,request)

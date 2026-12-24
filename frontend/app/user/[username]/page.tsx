@@ -1,8 +1,6 @@
-
 "use client";
 
 import { reportFailure } from "@/lib/toast";
-
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -10,116 +8,33 @@ import { useParams, useRouter } from "next/navigation";
 
 import {
   Lock,
-  MessageCircle,
   ArrowLeft,
 } from "lucide-react";
 
 import CompanionControls from "@/components/companions/companion-controls";
 import { getCachedMe, getPublicProfile } from "@/lib/api/accounts";
-import { getUserPosts } from "@/lib/api/posts";
 
-import PostCard from "@/components/posts/PostCard";
+import PublicProfilePosts from "@/components/profile/PublicProfilePosts";
 import ProfileStandWith from "@/components/profile/ProfileStandWith";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
-import type { PostCardData } from "@/components/posts/PostCard";
-
-import type {
-  PublicUserDto,
-  PostDto,
-} from "@/lib/api/types";
-
-// =====================================================
-// TYPES
-// =====================================================
+import type { PublicUserDto } from "@/lib/api/types";
 
 const profileSections = ["Posts", "About"] as const;
 
-// =====================================================
-// CATEGORY HELPER
-// =====================================================
-
-function formatCategory(category: string): string {
-  return category
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-// =====================================================
-// POST MAPPER
-// =====================================================
-
-function mapPostToCard(post: PostDto): PostCardData {
-  const author = post.author_info;
-
-  const isAnonymous =
-    post.is_anonymous || author.type === "anonymous";
-
-  const canViewAuthor =
-    !isAnonymous &&
-    author.type === "public" &&
-    author.clickable &&
-    Boolean(author.username);
-
-  return {
-    id: post.id,
-
-    author: isAnonymous
-      ? "Anonymous"
-      : author.display || author.username || "Ornder member",
-
-    username: canViewAuthor
-      ? author.username ?? undefined
-      : undefined,
-
-    avatar: isAnonymous
-      ? undefined
-      : author.avatar_url ?? undefined,
-
-    anonymous: isAnonymous,
-
-    verified: !isAnonymous && author.is_verified_admin === true,
-
-    category: formatCategory(post.category),
-
-    content: post.content,
-
-    createdAt: post.created_at,
-    isMine: post.is_mine,
-
-    likes: post.reactions.love,
-
-    comments: post.comments_count ?? 0,
-
-    saved: post.is_saved,
-
-    reactions: post.reactions,
-
-    intent: post.intent,
-
-    allowComments: post.allow_comments,
-  };
-}
-
-// =====================================================
-// PROFILE PAGE
-// =====================================================
-
 export default function PublicProfilePage() {
-  const params = useParams<{ username: string }>();
-  const router = useRouter();
+  const { username } = useParams<{ username: string }>();
+  const handle = username.replace(/^(?:@|%40)/, "");
+  return <PublicProfile key={handle} username={handle} />;
+}
 
-  const username = decodeURIComponent(
-    params.username || ""
-  ).replace(/^@/, "");
+function PublicProfile({ username }: { username: string }) {
+  const router = useRouter();
 
   // ---------- Profile state ----------
 
   const [viewerId, setViewerId] = useState<string>();
   const [user, setUser] = useState<PublicUserDto | null>(null);
-
-  const [posts, setPosts] = useState<PostDto[]>([]);
-
 
   const [activeTab, setActiveTab] =
     useState<(typeof profileSections)[number]>("Posts");
@@ -127,81 +42,53 @@ export default function PublicProfilePage() {
   // ---------- Loading and error state ----------
 
   const [loading, setLoading] = useState(true);
-
-  const [postsLoading, setPostsLoading] = useState(true);
-
   const [error, setError] = useState("");
 
   // =====================================================
-  // FETCH PROFILE AND POSTS
+  // FETCH PROFILE
   // =====================================================
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
     async function fetchProfile() {
       if (!username) {
         reportFailure(setError, "Invalid username.");
         setLoading(false);
-        setPostsLoading(false);
+
         return;
       }
 
       try {
-        setLoading(true);
-        setPostsLoading(true);
-        setError("");
-
         // Feed author links can use this legacy route. Send the account
         // owner to the normal profile page instead of the follow view.
         try {
           const me = await getCachedMe();
           if (!active) return;
           setViewerId(me.id);
-          if (me.username?.toLowerCase() === username.toLowerCase()) {
+          if (me.username === username) {
             router.replace("/profile");
             return;
           }
         } catch {
-          // Keep this public route usable for signed-out visitors.
           if (active) setViewerId(undefined);
         }
 
-        // Fetch public profile.
-        const profile = await getPublicProfile(username);
-
         if (!active) return;
-
-        setUser(profile);
-
-        // Do not request or display posts for private profiles.
-        if (profile.is_private) {
-          setPosts([]);
+        const profile = await getPublicProfile(username, controller.signal);
+        if (!active) return;
+        if (profile.username !== username || !profile.id || typeof profile.is_private !== "boolean" ||
+            profile.has_blocked_me || profile.blocked_by_me) {
+          setError("This profile is unavailable.");
           return;
         }
-
-        // Fetch the user's posts.
-        const postsResponse = await getUserPosts(
-          username,
-          1
-        );
-
-        if (!active) return;
-
-        // Never display anonymous posts on a public profile.
-        const publicPosts = postsResponse.results.filter(
-          (post) =>
-            !post.is_anonymous &&
-            post.author_info.type !== "anonymous"
-        );
-
-        setPosts(publicPosts);
+        setUser(profile);
       } catch (err) {
-        console.error(
-          "Unable to load public profile:",
-          err
-        );
-
+        if (active && (err as { status?: number })?.status === 403) {
+          setError("This profile is private or unavailable.");
+          return;
+        }
         if (active) {
           reportFailure(setError,
             "We couldn't load this profile. Please try again."
@@ -210,7 +97,6 @@ export default function PublicProfilePage() {
       } finally {
         if (active) {
           setLoading(false);
-          setPostsLoading(false);
         }
       }
     }
@@ -219,6 +105,7 @@ export default function PublicProfilePage() {
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [username, router]);
 
@@ -256,6 +143,7 @@ export default function PublicProfilePage() {
   if (error || !user) {
     return (
       <div className="mx-auto max-w-4xl py-16 text-center">
+        <p role="alert" className="mb-4">{error}</p>
         <button className="mr-4 underline" onClick={() => window.location.reload()}>Try again</button>
 
         <Link
@@ -300,9 +188,7 @@ export default function PublicProfilePage() {
           POSTS TAB
       ================================================= */}
 
-      {activeTab === "Posts" && (
-
-        <div className="space-y-4">
+      <div hidden={activeTab !== "Posts"} className="space-y-4">
 
           {user.is_private ? (
 
@@ -323,47 +209,15 @@ export default function PublicProfilePage() {
 
             </div>
 
-          ) : postsLoading ? (
-
-            <div className="py-12 text-center text-sm text-muted">
-              Loading posts...
+          ) : !viewerId ? (
+            <div className="py-12 text-center">
+              <p role="alert">We couldn&apos;t verify your account to load posts.</p>
+              <button className="mt-2 underline" onClick={() => window.location.reload()}>Try again</button>
             </div>
-
-          ) : posts.length === 0 ? (
-
-            <div className="rounded-2xl border border-theme bg-surface px-5 py-12 text-center">
-
-              <MessageCircle
-                size={28}
-                className="mx-auto text-muted"
-              />
-
-              <h2 className="mt-4 font-semibold text-foreground">
-                No posts yet
-              </h2>
-
-              <p className="mt-2 text-sm text-muted">
-                This user hasn&apos;t shared any public posts yet.
-              </p>
-
-            </div>
-
           ) : (
-
-            posts.map((post) => (
-              <PostCard
-                key={post.id}
-                post={mapPostToCard(post)}
-                showCategory
-                showAuthorLink
-              />
-            ))
-
+            <PublicProfilePosts username={user.username} />
           )}
-
-        </div>
-
-      )}
+      </div>
 
       {/* =================================================
           ABOUT TAB
