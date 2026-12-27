@@ -27,6 +27,7 @@ from apps.notifications.services.email import (
     send_verification_email,
     send_welcome_email,
 )
+from apps.accounts.models import UserSession
 from .services.apple import verify_apple_token
 from .services.google import verify_google_token
 from .services.tokens import issue_tokens
