@@ -1,4 +1,3 @@
-# apps/notifications/services/create.py
 """
 Factory functions for creating notifications.
 
@@ -29,6 +28,21 @@ logger = logging.getLogger(__name__)
 
 
 # Low-level creator
+
+def _send_push_for_notification(notification):
+    """
+    Push delivery for a notification.
+
+    - Skips if the user has push disabled for this type
+    - Skips if the content is not visible yet (moderation pending)
+    - Uses a Celery task so the API request doesn't block
+    """
+    from apps.notifications.tasks import send_push_task
+    try:
+        send_push_task.delay(notification.id)
+    except Exception:
+        logger.exception('Failed to enqueue push task for notification %s', notification.id)
+
 
 def create_notification(
     *,
@@ -70,9 +84,21 @@ def create_notification(
     )
 
     # Send push asynchronously — never block the request
-    _send_push_for_notification(notification)
-    return notification
+    # _send_push_for_notification(notification)
 
+
+    # Schedule push delivery AFTER the enclosing transaction commits.
+    # If the interaction that triggered this notification rolls back,
+    # transaction.on_commit will not fire — so no orphaned push is sent.
+    #
+    # transaction.on_commit is safe to call even when not inside an
+    # atomic block — Django executes the callback immediately.
+    from django.db import transaction
+    transaction.on_commit(
+        lambda nid=notification.id: _schedule_push(nid)
+    )
+
+    return notification
 
 # Domain-event helpers
 
@@ -223,17 +249,3 @@ def notify_system(*, user, title: str, body: str = '', link: str = '') -> Notifi
         target_is_anonymous=False,
     )
 
-
-def _send_push_for_notification(notification):
-    """
-    Push delivery for a notification.
-
-    - Skips if the user has push disabled for this type
-    - Skips if the content is not visible yet (moderation pending)
-    - Uses a Celery task so the API request doesn't block
-    """
-    from apps.notifications.tasks import send_push_task
-    try:
-        send_push_task.delay(notification.id)
-    except Exception:
-        logger.exception('Failed to enqueue push task for notification %s', notification.id)

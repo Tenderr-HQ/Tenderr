@@ -26,6 +26,15 @@ class PostQuerySet(models.QuerySet):
         """Everything except soft-deleted posts (useful for the author's own list)."""
         return self.exclude(status='removed')
 
+    def public(self):
+        """
+        Posts visible in public-facing endpoints:
+        - Approved by moderation
+        - Not soft-deleted
+        - Not hidden by moderation
+        """
+        return self.filter(status='approved', is_removed=False)
+
     def visible_to(self, viewer):
         """
         Exclude posts whose author blocked the viewer, or that the

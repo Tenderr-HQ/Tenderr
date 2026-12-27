@@ -12,6 +12,8 @@ from .views import (
     NotificationListView,
     PreferenceView,
     UnreadCountView,
+    PushRegisterView,
+    PushUnregisterView,
 )
 
 app_name = 'notifications'
@@ -21,6 +23,8 @@ urlpatterns = [
     path('unread-count/', UnreadCountView.as_view(), name='unread-count'),
     path('read-all/', MarkAllReadView.as_view(), name='read-all'),
     path('preferences/', PreferenceView.as_view(), name='preferences'),
+    path('push/register/', PushRegisterView.as_view(), name='push-register'),
+    path('push/unregister/', PushUnregisterView.as_view(), name='push-unregister'),
     path('<int:pk>/read/', MarkReadView.as_view(), name='mark-read'),
     path('<int:pk>/', DeleteNotificationView.as_view(), name='delete'),
 ]

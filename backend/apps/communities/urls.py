@@ -15,6 +15,7 @@ from .views import (
     CommunityPostPinView,
     CommunityPostListView,
     CommunityPostDetailView,
+    CommunityPostCommentDetailView,
     # Post comments
     CommunityPostCommentCreateView,
     CommunityPostCommentListView,
@@ -54,7 +55,7 @@ urlpatterns = [
     path('hub/', CommunityHubView.as_view(), name='hub'),
     # Community list & detail
     
-    # path('', CommunityListView.as_view(), name='list'),
+    path('', CommunityListView.as_view(), name='list'),
     path('me/', MyMembershipsView.as_view(), name='my-memberships'),
     path('posts/<uuid:post_id>/', CommunityPostDetailView.as_view(), name='post-detail'),
     # Moderator actions
@@ -64,11 +65,13 @@ urlpatterns = [
     path('posts/<uuid:post_id>/comments/', CommunityPostCommentListView.as_view(), name='post-comments'),
     path('posts/<uuid:post_id>/comments/create/', CommunityPostCommentCreateView.as_view(), name='post-comment-create'),
     path('posts/comments/<uuid:comment_id>/remove/', CommunityPostCommentRemoveView.as_view(), name='post-comment-remove'),
+    path('posts/comments/<uuid:comment_id>/delete/', CommunityPostCommentDetailView.as_view(),name='community-comment-delete'),
     path('discussions/<uuid:pk>/', DiscussionDetailView.as_view(), name='discussion-detail'),
     path('discussions/<uuid:pk>/close/', DiscussionCloseView.as_view(), name='discussion-close'),
     path('discussions/<uuid:pk>/messages/', DiscussionMessageListView.as_view(), name='discussion-messages'),
     path('discussions/<uuid:pk>/messages/create/', DiscussionMessageCreateView.as_view(), name='discussion-message-create'),
     path('discussions/<uuid:pk>/messages/create/', DiscussionMessageDeleteView.as_view(), name='discussion-message-delete'),
+    path('discussions/messages/<uuid:message_id>/delete/', DiscussionMessageDeleteView.as_view(), name='discussion-message-delete'),
     path('<slug:slug>/', CommunityDetailView.as_view(), name='detail'),
 
     # Membership
@@ -83,7 +86,6 @@ urlpatterns = [
 
 
     path('<slug:slug>/members/<uuid:user_id>/warn/', CommunityWarnMemberView.as_view(), name='member-warn'),
-    path('discussions/messages/<uuid:message_id>/delete/', DiscussionMessageDeleteView.as_view(), name='discussion-message-delete'),
 
     # Admin actions
     path('<slug:slug>/members/<uuid:user_id>/suspend/', CommunitySuspendMemberView.as_view(), name='member-suspend'),

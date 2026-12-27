@@ -3,6 +3,7 @@ import logging
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
+import cloudinary.uploader
 
 from .models import AvatarUpload, Block, Companion, StandWith, User
 
@@ -64,3 +65,15 @@ def on_block(sender, instance, created, **kwargs):
 
 def touch_user_active(user):
     User.objects.filter(pk=user.pk).update(last_active=timezone.now())
+
+
+@receiver(post_delete, sender=User)
+def delete_user_cloudinary_files(sender, instance, **kwargs):
+    """Delete Cloudinary files associated with the user."""
+    if instance.avatar:
+        try:
+            public_id = instance.avatar.public_id
+            if public_id:
+                cloudinary.uploader.destroy(public_id)
+        except Exception:
+            logger.exception('Failed to delete avatar from Cloudinary for user %s', instance.id)

@@ -5,6 +5,7 @@ from .views import (
     EmailVerificationView,
     LoginView,
     LogoutView,
+    LogoutAllView,
     OAuthLoginView,
     RefreshView,
     ResendEmailVerificationView,
@@ -18,6 +19,7 @@ app_name = 'authentications'
 urlpatterns = [
     path('register/', RegisterView.as_view(), name='register'),
     path('login/', LoginView.as_view(), name='login'),
+    path('logout-all/', LogoutAllView.as_view(), name='logout-all'),
     path('oauth/', OAuthLoginView.as_view(), name='oauth'),
     path('logout/', LogoutView.as_view(), name='logout'),
     path('refresh/', RefreshView.as_view(), name='refresh'),

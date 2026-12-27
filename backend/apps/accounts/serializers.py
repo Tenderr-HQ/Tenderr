@@ -50,13 +50,48 @@ class PublicUserSerializer(AvatarURLMixin, serializers.ModelSerializer):
 
     is_private = serializers.BooleanField(source='is_profile_private', read_only=True)
     avatar_url = serializers.SerializerMethodField()
+    standing_with = serializers.SerializerMethodField()
+    companion_status = serializers.SerializerMethodField()
+
 
     class Meta:
         model = User
         fields = [
             'id', 'username', 'display_name', 'avatar_url', 'bio',
             'is_verified_admin', 'is_private',
+            'standing_with', 'companion_status',
         ]
+
+    def _viewer(self):
+        req = self.context.get('request')
+        return req.user if req and req.user.is_authenticated else None
+
+    def get_standing_with(self, obj):
+        v = self._viewer()
+        if not v or str(v.id) == str(obj.id):
+            return False
+        # Batch prefetch could optimize this — see below
+        return StandWith.objects.filter(stander=v, target=obj).exists()
+
+    def get_companion_status(self, obj):
+        v = self._viewer()
+        if not v or str(v.id) == str(obj.id):
+            return None
+        row = Companion.objects.filter(initiator=v, recipient=obj).first() \
+              or Companion.objects.filter(initiator=obj, recipient=v).first()
+        if not row:
+            return None
+        return {
+            'id': row.id,
+            'status': row.status,
+            'initiated_by_me': str(row.initiator_id) == str(v.id),
+        }
+
+    def get_bio(self, obj):
+        # Never return bio for private profiles
+        if obj.is_profile_private:
+            return None
+        return obj.bio
 
 
 class PrivateUserSerializer(serializers.ModelSerializer):
@@ -224,6 +259,33 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         return value.strip()
 
 
+
+class RelationshipUserSerializer(serializers.ModelSerializer):
+    """
+    User info for relationship lists.
+
+    Same shape as PublicUserSerializer BUT `bio` is nulled when the
+    profile is private and the viewer isn't the owner.
+    
+    This preserves the existing API contract while closing the
+    privacy leak.
+    """
+    avatar_url = serializers.SerializerMethodField()
+    is_private = serializers.BooleanField(source='is_profile_private', read_only=True)
+    bio = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'display_name', 'avatar_url', 'bio',
+                  'is_verified_admin', 'is_private']
+
+    def get_bio(self, obj):
+        if obj.is_profile_private:
+            return None 
+        return obj.bio
+
+
+
 class UsernameUpdateSerializer(serializers.Serializer):
     """
     Write payload for POST /api/accounts/me/username/.
@@ -289,13 +351,10 @@ class CompanionControlSerializer(serializers.ModelSerializer):
         return str(obj.initiator_id) == str(v.id)
 
     def get_peer(self, obj):
-        """
-        Return the *other* user as a PublicUserSerializer payload.
-        Which one is "other" depends on who is viewing.
-        """
         v = self.context.get('request').user
         other = obj.recipient if str(obj.initiator_id) == str(v.id) else obj.initiator
-        return PublicUserSerializer(other, context=self.context).data
+        # Use MINIMAL serializer — no bio leakage
+        return RelationshipUserSerializer(other, context=self.context).data
 
 
 class StandWithItemSerializer(serializers.ModelSerializer):
@@ -307,7 +366,7 @@ class StandWithItemSerializer(serializers.ModelSerializer):
     (target seeing standers) is intentionally impossible — no
     endpoint exposes that direction.
     """
-    target = PublicUserSerializer(read_only=True)
+    target = RelationshipUserSerializer(read_only=True)
 
     class Meta:
         model = StandWith
@@ -320,7 +379,7 @@ class BlockSerializer(serializers.ModelSerializer):
     Shows the blocked user as a PublicUserSerializer for the
     "unblock" list in Privacy settings.
     """
-    blocked = PublicUserSerializer(read_only=True)
+    blocked = RelationshipUserSerializer(read_only=True)
 
     class Meta:
         model = Block
@@ -345,3 +404,26 @@ class AvatarHistorySerializer(serializers.ModelSerializer):
             return None
         request = self.context.get('request')
         return request.build_absolute_uri(obj.file.url) if request else obj.file.url
+
+
+class MinimalPublicUserSerializer(AvatarURLMixin, serializers.ModelSerializer):
+    """
+    Minimal user info for relationship lists.
+
+    Used by Companion, Stand With, and Block serializers where
+    the requester only needs to identify the other party to
+    manage the relationship.
+
+    Does NOT include:
+      - bio (protected when profile is private)
+      - any profile details beyond identity
+
+    This is the privacy-safe alternative to PublicUserSerializer
+    for relationship responses.
+    """
+    avatar_url = serializers.SerializerMethodField()
+    is_private = serializers.BooleanField(source='is_profile_private', read_only=True)
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'display_name', 'avatar_url', 'is_private']

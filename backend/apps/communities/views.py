@@ -945,3 +945,31 @@ class CommunityManageAnalyticsView(APIView):
             'rejected_posts': rejected_posts,
             'suspended_members': suspended_members,
         })
+
+
+class CommunityPostCommentDetailView(generics.DestroyAPIView):
+    """
+    DELETE /api/communities/posts/comments/<comment_id>/
+
+    Soft-delete a community post comment.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = CommunityPostComment.objects.filter(is_removed=False)
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        community = instance.post.community
+
+        allowed = (
+            user.id == instance.author_id
+            or is_admin_or_moderator(user, community)
+        )
+        if not allowed:
+            raise permissions.PermissionDenied()
+
+        instance.is_removed = True
+        instance.removed_by = user
+        instance.save(update_fields=['is_removed', 'removed_by'])
+
+        # Soft-delete replies
+        CommunityPostComment.objects.filter(parent=instance).update(is_removed=True)

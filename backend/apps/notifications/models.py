@@ -190,16 +190,23 @@ class PushToken(models.Model):
         (e.g. app uninstalled) — this is handled by a periodic cleanup task
     """
     PROVIDERS = [('expo', 'Expo'), ('fcm', 'FCM'), ('apns', 'APNs')]
+    PLATFORMS = [('ios', 'iOS'), ('android', 'Android')]
+
 
     id = models.BigAutoField(primary_key=True)
     user = models.ForeignKey(
         'accounts.User', on_delete=models.CASCADE, related_name='push_tokens',
     )
     provider = models.CharField(max_length=10, choices=PROVIDERS, default='expo')
+    platform = models.CharField(max_length=10, choices=PLATFORMS, default='ios')
     token = models.CharField(max_length=255, unique=True)
     device_id = models.CharField(
         max_length=255, blank=True,
         help_text='Stable device identifier from expo-application or React Native.',
+    )
+    installation_id = models.CharField(
+        max_length=255, db_index=True,
+        help_text='Stable app installation identifier — NOT device name or OS build.',
     )
     device_name = models.CharField(max_length=100, blank=True)
     os = models.CharField(max_length=20, blank=True)   # ios / android

@@ -8,6 +8,17 @@ _APPLE_KEYS_CACHE = {'keys': None, 'fetched_at': 0}
 _CACHE_TTL = 3600  # 1 hour
 
 
+def _allowed_apple_client_ids() -> list[str]:
+    ids = []
+    for env_var in ('APPLE_CLIENT_ID', 'APPLE_CLIENT_ID_IOS', 'APPLE_CLIENT_ID_ANDROID'):
+        raw = getattr(settings, env_var, '') or ''
+        for cid in str(raw).split(','):
+            cid = cid.strip()
+            if cid:
+                ids.append(cid)
+    return ids
+
+
 def _get_apple_keys():
     now = time.time()
     if _APPLE_KEYS_CACHE['keys'] and now - _APPLE_KEYS_CACHE['fetched_at'] < _CACHE_TTL:

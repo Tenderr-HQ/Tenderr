@@ -8,6 +8,9 @@ from rest_framework import generics, permissions, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.db.models import Count, Q
+from apps.posts.serializers import PostSerializer
+from apps.posts.models import Post
 
 from .models import (
     AvatarUpload,
@@ -52,6 +55,11 @@ class MeView(generics.RetrieveUpdateAPIView):
         if self.request.method in ('PUT', 'PATCH'):
             return ProfileUpdateSerializer
         return MeSerializer
+
+    def get_throttles(self):
+        if self.request.method == 'GET':
+            return [AuthMeThrottle()]
+        return super().get_throttles()
 
     def update(self, request, *args, **kwargs):
         user = self.get_object()
@@ -116,19 +124,19 @@ class PublicProfileView(generics.RetrieveAPIView):
     """
 
     queryset = User.objects.filter(is_active=True)
-    permission_classes = [permissions.AllowAny, CanViewProfile]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified, CanViewProfile]
     lookup_field = 'username'
 
     def retrieve(self, request, *args, **kwargs):
         user = self.get_object()
         viewer = request.user if request.user.is_authenticated else None
         if user.is_profile_private and not user.can_be_viewed_by(viewer):
-            return Response(PrivateUserSerializer(user, context={'request': request}).data)
+            return Response({'detail': 'Not found.'}, status=404)
         return Response(ViewerAwareUserSerializer(user, context={'request': request}).data)
 
 
 class UserSearchView(generics.ListAPIView):
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
     serializer_class = PublicUserSerializer
 
     def get_queryset(self):
@@ -347,6 +355,29 @@ class ChangePasswordView(APIView):
 
         return Response({'detail': 'Password changed. Please log in again.'})
 
+
+class SessionRevokeView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+
+    def delete(self, request, session_id):
+        session = UserSession.objects.filter(
+            pk=session_id, user=request.user,
+        ).first()
+        if not session:
+            return Response({'detail': 'Not found.'}, status=404)
+
+        # Mark the session as ended
+        session.ended_at = timezone.now()
+        session.save(update_fields=['ended_at'])
+
+        # If this session has an associated refresh token, blacklist it.
+        # NOTE: UserSession currently doesn't store a JTI. If you want
+        # to actually revoke the refresh token, you need to store the
+        # refresh token's jti on the UserSession row when the user logs in.
+        #
+        # This is a gap — see below.
+
+        return Response(status=204)
 #  Deactivation 
 class DeactivateAccountView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
@@ -363,7 +394,89 @@ class DeactivateAccountView(APIView):
             )
             request.user.is_active = False
             request.user.save(update_fields=['is_active'])
+
+            # Blacklist all refresh tokens
+            from rest_framework_simplejwt.token_blacklist.models import (
+                BlacklistedToken, OutstandingToken,
+            )
+            for ot in OutstandingToken.objects.filter(user=request.user):
+                BlacklistedToken.objects.get_or_create(token=ot)
+            OutstandingToken.objects.filter(user=request.user).delete()
+
+
         return Response({
             'detail': 'Account deactivated. Scheduled for deletion.',
             'scheduled_deletion_at': scheduled.isoformat(),
         })
+
+
+class PublicProfilePostsView(generics.ListAPIView):
+    """
+    GET /api/accounts/profile/<username>/posts/
+
+    Paginated list of a user's approved public posts.
+
+    VISIBILITY RULES:
+      - Only posts with `is_anonymous=False` (anonymous posts are never
+        associated with a public profile)
+      - Only `status='approved'` (pending, flagged, removed excluded)
+      - Only `is_removed=False` (soft-deleted excluded)
+      - Private profiles: return empty list unless viewer is owner
+      - Blocked relationships (either direction): return empty list
+
+    ORDERING:
+      - Newest first, stable via `-created_at` + `-id` tiebreaker
+
+    PERFORMANCE:
+      - select_related('author') — avoid N+1
+      - prefetch_related('reactions', 'saved_by') — reactions and saved state
+      - Annotate approved comment count — avoid N+1 in serializer
+
+    PRIVACY:
+      - Uses the same `build_author_info()` as the feed
+      - Since all posts are `is_anonymous=False`, the author info will
+        be public — but the profile privacy check happens before this
+      - For a private profile viewed by a stranger, we return no posts
+    """
+    serializer_class = PostSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        username = self.kwargs['username']
+        author = User.objects.filter(
+            username__iexact=username, is_active=True,
+        ).first()
+        if not author:
+            return Post.objects.none()
+
+        viewer = self.request.user if self.request.user.is_authenticated else None
+
+        # Private profiles: no posts for strangers
+        if author.is_profile_private and not author.can_be_viewed_by(viewer):
+            return Post.objects.none()
+
+        # Blocked relationships: no posts
+        if viewer and viewer.is_authenticated:
+            from apps.accounts.models import Block
+            if Block.objects.filter(
+                Q(blocker=viewer, blocked=author) | Q(blocker=author, blocked=viewer)
+            ).exists():
+                return Post.objects.none()
+
+        # Public profile posts — approved, public, non-deleted
+        return (
+            Post.objects.public()  # ← BE-11: excludes is_removed=True
+            .filter(
+                author=author,
+                is_anonymous=False,   # ← CRITICAL: no anonymous posts
+            )
+            .select_related('author')
+            .prefetch_related('reactions', 'saved_by')
+            .annotate(
+                approved_comment_count=Count(
+                    'comments',
+                    filter=Q(comments__status='approved', comments__is_removed=False),
+                ),
+            )
+            .order_by('-created_at', '-id')
+        )

@@ -281,6 +281,16 @@ class CommunityPostComment(models.Model):
         indexes = [models.Index(fields=['post', 'created_at'])]
 
 
+class CommunityPostReaction(models.Model):
+    TYPES = [('love', 'Love'), ('me_too', 'Me Too')]
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name='reactions')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    reaction_type = models.CharField(max_length=10, choices=TYPES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('post', 'user', 'reaction_type')
+
 class Discussion(models.Model):
     """
     An admin-created, time-boxed conversation topic inside a community.

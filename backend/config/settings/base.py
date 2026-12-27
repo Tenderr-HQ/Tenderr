@@ -204,7 +204,7 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '60/hour',
-        'user': '1000/day',
+        'user': '10000/day',
         'register': '10/hour',
         'login': '20/hour',
         'password_reset': '5/hour',
@@ -338,7 +338,11 @@ SOCIALACCOUNT_PROVIDERS = {
 }
 
 GOOGLE_CLIENT_ID = _get_env('GOOGLE_CLIENT_ID', default='')
+GOOGLE_CLIENT_ID_IOS = _get_env('GOOGLE_CLIENT_ID_IOS', default='')
+GOOGLE_CLIENT_ID_ANDROID = _get_env('GOOGLE_CLIENT_ID_ANDROID', default='')
 
+APPLE_CLIENT_ID_IOS = _get_env('APPLE_CLIENT_ID_IOS', default='')
+APPLE_CLIENT_ID_ANDROID = _get_env('APPLE_CLIENT_ID_ANDROID', default='')
 
 # --- Moderation ---
 # Until the Celery worker is running on Render, new posts and comments
@@ -434,15 +438,14 @@ LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {
-        'verbose': {
-            'format': '[{asctime}] {levelname} {name}: {message}',
-            'style': '{',
+        'json': {
+            'format': '{"time": "%(asctime)s", "level": "%(levelname)s", "name": "%(name)s", "message": "%(message)s", "module": "%(module)s", "function": "%(funcName)s", "line": "%(lineno)d"}',
         },
     },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
+            'formatter': 'json',
         },
     },
     'root': {
@@ -450,15 +453,11 @@ LOGGING = {
         'level': LOG_LEVEL,
     },
     'loggers': {
-        'django': {
-            'handlers': ['console'],
-            'level': LOG_LEVEL,
-            'propagate': False,
-        },
-        'apps': {
-            'handlers': ['console'],
-            'level': LOG_LEVEL,
-            'propagate': False,
-        },
+        'django': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'apps': {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False},
+        # Reduce noise from PIL, asyncio, redis
+        'PIL': {'level': 'INFO', 'handlers': ['console'], 'propagate': False},
+        'asyncio': {'level': 'WARNING', 'handlers': ['console'], 'propagate': False},
+        'redis': {'level': 'WARNING', 'handlers': ['console'], 'propagate': False},
     },
 }

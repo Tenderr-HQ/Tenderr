@@ -4,6 +4,7 @@ Views (endpoints) for the posts app.
 Each View class corresponds to one or more HTTP methods against
 one URL pattern. The URLs themselves are wired in urls.py.
 """
+from django.db import models
 import logging
 
 from django.db import transaction
@@ -133,33 +134,52 @@ class PostCreateView(generics.CreateAPIView):
             status=status.HTTP_201_CREATED,
         )
 
-
 class PostDetailView(generics.RetrieveDestroyAPIView):
-    """
-    GET    /api/posts/<id>/   → single post (respects privacy & blocks)
-    DELETE /api/posts/<id>/   → soft-delete (author only)
-    """
     serializer_class = PostSerializer
-    permission_classes = [permissions.IsAuthenticated, IsEmailVerified, IsAuthorOrReadOnly]
+    permission_classes = [permissions.AllowAny, IsAuthorOrReadOnly]
 
     def get_queryset(self):
-        # Author can see their own pending/removed posts; everyone
-        # else only sees approved posts.
+        base = Post.objects.filter(is_removed=False)
         if self.request.user.is_authenticated:
-            return Post.objects.filter(
-                models.Q(status='approved', is_removed=False)
-                | models.Q(author=self.request.user)
+            # Approved posts + user's own posts (any status)
+            qs = base.filter(
+                models.Q(status='approved') | models.Q(author=self.request.user)
             )
-        return Post.objects.filter(status='approved', is_removed=False)
+            # Exclude posts from users in a block relationship
+            qs = qs.visible_to(self.request.user)
+            return qs
+        return base.filter(status='approved')
+
 
     def perform_destroy(self, instance):
-        # Soft delete only — never hard-delete from the API.
         instance.is_removed = True
-        instance.save(update_fields=['is_removed'])
+        instance.save()
+
+# class PostDetailView(generics.RetrieveDestroyAPIView):
+#     """
+#     GET    /api/posts/<id>/   → single post (respects privacy & blocks)
+#     DELETE /api/posts/<id>/   → soft-delete (author only)
+#     """
+#     serializer_class = PostSerializer
+#     permission_classes = [permissions.IsAuthenticated, IsEmailVerified, IsAuthorOrReadOnly]
+
+#     def get_queryset(self):
+#         # Author can see their own pending/removed posts; everyone
+#         # else only sees approved posts.
+#         if self.request.user.is_authenticated:
+#             return Post.objects.filter(
+#                 models.Q(status='approved', is_removed=False)
+#                 | models.Q(author=self.request.user)
+#             )
+#         return Post.objects.filter(status='approved', is_removed=False)
+
+#     def perform_destroy(self, instance):
+#         # Soft delete only — never hard-delete from the API.
+#         instance.is_removed = True
+#         instance.save(update_fields=['is_removed'])
 
 
-# Comments
-
+# Comments  
 class CommentListView(generics.ListAPIView):
     """
     GET /api/posts/<post_id>/comments/
@@ -181,7 +201,6 @@ class CommentListView(generics.ListAPIView):
             .select_related('author', 'post')
             .order_by('created_at')
         )
-
 
 class CommentCreateView(generics.CreateAPIView):
     """
@@ -260,6 +279,52 @@ class CommentCreateView(generics.CreateAPIView):
         )
 
 
+class CommentDetailView(generics.DestroyAPIView):
+    """
+    DELETE /api/posts/comments/<comment_id>/
+
+    Soft-delete a comment (sets is_removed=True).
+
+    Permissions:
+      - Author can delete their own comment
+      - Post author can delete comments on their post
+      - Staff/moderators can delete any comment
+
+    Cascade behavior:
+      - If the comment has replies, those replies are also marked
+        is_removed=True (a deleted parent hides its children to
+        preserve thread coherence)
+      - Replies are not hard-deleted — the data is preserved for
+        audit
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Comment.objects.filter(is_removed=False)
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        post_author_id = instance.post.author_id
+        comment_author_id = instance.author_id
+
+        allowed = (
+            user.id == comment_author_id    # own comment
+            or user.id == post_author_id     # post author deleting comments on their post
+            or user.is_staff                 # staff/mod
+        )
+        if not allowed:
+            raise permissions.PermissionDenied(
+                'You cannot delete this comment.'
+            )
+
+        # Soft delete the comment
+        instance.is_removed = True
+        instance.save(update_fields=['is_removed'])
+
+        # Soft delete replies to keep the thread coherent
+        Comment.objects.filter(parent=instance).update(is_removed=True)
+
+
 class CommentRepliesView(generics.ListAPIView):
     """
     GET /api/posts/comments/<comment_id>/replies/
@@ -279,7 +344,6 @@ class CommentRepliesView(generics.ListAPIView):
 
 
 # Reactions
-
 class ReactionToggleView(APIView):
     """
     POST /api/posts/<post_id>/react/
@@ -319,8 +383,9 @@ class ReactionToggleView(APIView):
 
         return Response({'toggled': toggled, 'type': reaction_type})
 
-# Anonymous Letters
 
+
+# Anonymous Letters
 class LetterSendView(APIView):
     """
     POST /api/posts/<post_id>/letters/
@@ -399,7 +464,6 @@ class LetterMarkReadView(APIView):
         return Response({'is_read': True})
 
 
-
 class ExploreView(generics.ListAPIView):
     """
     GET /api/posts/explore/
@@ -440,7 +504,6 @@ class ExploreView(generics.ListAPIView):
             qs = qs.order_by_latest()
 
         return qs.select_related('author').prefetch_related('reactions', 'saved_by')
-
 
 
 class SaveToggleView(APIView):
@@ -496,5 +559,3 @@ class SavedPostsListView(generics.ListAPIView):
             .prefetch_related('reactions', 'saved_by')
             .order_by('-saved_by__created_at')
         )
-
-

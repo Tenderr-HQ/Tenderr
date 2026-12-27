@@ -277,14 +277,6 @@ class DataStorageSettingsView(APIView):
 
 
 class RequestExportView(APIView):
-    """
-    POST /api/settings/data-storage/export/
-
-    Requests a data export. Sets `export_requested_at` and (in a
-    future iteration) enqueues a Celery task to build and email
-    the export. We do not delete or reset the timestamp — exports
-    are always a new artifact.
-    """
     permission_classes = [IsSelfOnly]
 
     def post(self, request):
@@ -292,13 +284,13 @@ class RequestExportView(APIView):
         settings.export_requested_at = timezone.now()
         settings.save(update_fields=['export_requested_at', 'updated_at'])
 
-        # Future: enqueue apps.settings.tasks.build_export_task(user_id=...)
-        logger.info('Data export requested by user %s', request.user.id)
+        from apps.settings.tasks import build_export_task
+        build_export_task.delay(request.user.id)
+
         return Response({
             'detail': 'Data export requested. You will receive an email when it is ready.',
             'export_requested_at': settings.export_requested_at,
         })
-
 
 class ScheduleDeletionView(APIView):
     """

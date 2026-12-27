@@ -34,6 +34,5 @@ urlpatterns = [
     path('reports/<uuid:pk>/resolve/', ResolveReportView.as_view(), name='report-resolve'),
 
     # Content action (moderators only)
-    path('content/<str:content_type>/<str:object_id>/status/',
-         SetContentStatusView.as_view(), name='content-status'),
+    path('content/<str:content_type>/<str:object_id>/status/', SetContentStatusView.as_view(), name='content-status'),
 ]

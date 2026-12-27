@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.conf import settings 
+from .throttles import AuthRefreshThrottle
 
 from .models import EmailVerificationToken, OAuthAccount, PasswordResetToken
 from .serializers import (
@@ -125,13 +126,17 @@ class RegisterView(APIView):
             logger.exception('Failed to send signup emails for user=%s', user.id)
 
         # Issue tokens, set cookies, return ONLY the user object.
-        tokens = issue_tokens(user, request=request)
-        response = _auth_response(
-            user,
-            tokens,
-            status_code=status.HTTP_201_CREATED,
-            email_verification_required=True,
-        )
+        # tokens = issue_tokens(user, request=request)
+        # response = _auth_response(
+        #     user,
+        #     tokens,
+        #     status_code=status.HTTP_201_CREATED,
+        #     email_verification_required=True,
+        # )
+        from apps.accounts.services.sessions import issue_and_record_session
+        tokens = issue_and_record_session(user, request=request)
+        response = _auth_response(user, tokens)
+
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
 
@@ -146,6 +151,15 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data['user']
 
+        session = UserSession.objects.create(
+            user=user,
+            ip=client_ip(request),
+            user_agent=user_agent(request),
+            device_name=request.data.get('device_name', ''),
+            device_id=request.data.get('device_id', ''),
+            refresh_jti=refresh.payload['jti'],
+        )
+
         from .models import LoginAttempt
         LoginAttempt.objects.create(
             email=user.email,
@@ -154,8 +168,12 @@ class LoginView(APIView):
             success=True,
         )
 
-        tokens = issue_tokens(user, request=request)
+        # tokens = issue_tokens(user, request=request)
+        # response = _auth_response(user, tokens)
+        from apps.accounts.services.sessions import issue_and_record_session
+        tokens = issue_and_record_session(user, request=request)
         response = _auth_response(user, tokens)
+
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
 
@@ -175,7 +193,7 @@ class OAuthLoginView(APIView):
 
         # Step 1: verify the id_token against the provider's public keys.
         if provider == 'google':
-            data = verify_google_token(raw_token, audience=client_id)
+            data = verify_google_token(raw_token)
         elif provider == 'apple':
             data = verify_apple_token(raw_token)
         else:
@@ -245,61 +263,61 @@ class OAuthLoginView(APIView):
         #     user.save(update_fields=['email_verified_at'])
 
         # Issue tokens, set cookies, return only the user object.
-        tokens = issue_tokens(user, request=request)
+        # tokens = issue_tokens(user, request=request)
+        # response = _auth_response(user, tokens)
+        from apps.accounts.services.sessions import issue_and_record_session
+        tokens = issue_and_record_session(user, request=request)
         response = _auth_response(user, tokens)
+
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
 
 #  Refresh 
 class RefreshView(APIView):
-    """
-    POST /api/auth/refresh/
-
-    Rotate the access token (and refresh token, if rotation is
-    enabled) using the httpOnly refresh cookie.
-
-    Reads `tenderr_refresh` from cookies, falls back to the JSON
-    body for mobile clients.
-    """
+    throttle_classes = [AuthRefreshThrottle] 
     permission_classes = [AllowAny]
 
     def post(self, request):
-        refresh_token = request.COOKIES.get('unheard_refresh') or request.data.get('refresh')
+        refresh_token = request.COOKIES.get('tenderr_refresh') or request.data.get('refresh')
         if not refresh_token:
             return Response({'detail': 'No refresh token.'}, status=401)
 
         try:
             old_refresh = RefreshToken(refresh_token)
-            # Accessing .access_token also verifies the refresh token
-            # hasn't been blacklisted.
-            new_access = str(old_refresh.access_token)
-
-            # Rotate only if settings say so
-            if getattr(settings, 'SIMPLE_JWT', {}).get('ROTATE_REFRESH_TOKENS', False):
-                old_refresh.set_jti()
-                old_refresh.set_exp()
-                old_refresh.set_iat()
-                new_refresh = str(old_refresh)
-
-                # Blacklist the previous one so it can't be replayed
-                if getattr(settings, 'SIMPLE_JWT', {}).get('BLACKLIST_AFTER_ROTATION', False):
-                    try:
-                        old_refresh.blacklist()
-                    except AttributeError:
-                        pass  # blacklist app not installed
-            else:
-                new_refresh = refresh_token
-
+            # new_access = str(old_refresh.access_token)
         except TokenError:
             return Response({'detail': 'Invalid or expired refresh token.'}, status=401)
 
-        # Refresh response carries only tokens — no `user` because the
-        # proxy doesn't need it (the caller reads the user separately
-        # via /api/accounts/me/).
-        response = Response({
-            'access': new_access,
-            'refresh': new_refresh,
-        })
+
+        # Check if user is still active
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        user_id = old_refresh.payload.get('user_id')
+        user = User.objects.filter(pk=user_id).first()
+        if not user or not user.is_active:
+            return Response(
+                {'detail': 'Account is inactive.'},
+                status=401,
+            )
+
+        # ── Rotation logic ─────────────────────────────────────
+        new_access = str(old_refresh.access_token)
+
+        # If rotation is enabled, blacklist the OLD token and mint a NEW one.
+        if getattr(settings, 'SIMPLE_JWT', {}).get('ROTATE_REFRESH_TOKENS', False):
+            try:
+                old_refresh.blacklist()
+            except AttributeError:
+                # blacklist app not installed — skip
+                pass
+
+            # Create a fresh token (don't mutate old_refresh)
+            new_refresh_obj = RefreshToken.for_user(old_refresh.user)
+            new_refresh = str(new_refresh_obj)
+        else:
+            new_refresh = refresh_token
+
+        response = Response({'access': new_access, 'refresh': new_refresh})
         _set_jwt_cookies(response, new_access, new_refresh)
         return response
 
@@ -322,20 +340,33 @@ class LogoutView(APIView):
         except TokenError:
             pass  # already invalid — treat as success
 
+        # Unregister the current device's push token
+        installation_id = request.data.get('installation_id')
+        if installation_id:
+            PushToken.objects.filter(
+                user=request.user,
+                installation_id=installation_id,
+            ).update(is_active=False)
+
         response = Response({'detail': 'Logged out.'})
         _clear_jwt_cookies(response)
         return response
 
 
 class LogoutAllView(APIView):
-    """POST /api/auth/logout-all/ — invalidate all refresh tokens for the current user."""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
-        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+        from rest_framework_simplejwt.token_blacklist.models import (
+            BlacklistedToken, OutstandingToken,
+        )
+        for ot in OutstandingToken.objects.filter(user=request.user):
+            BlacklistedToken.objects.get_or_create(token=ot)
         OutstandingToken.objects.filter(user=request.user).delete()
-        return Response({'detail': 'All sessions logged out.'})
 
+        response = Response({'detail': 'All sessions logged out.'})
+        _clear_jwt_cookies(response)
+        return response
 
 #  Email verification 
 class EmailVerificationView(APIView):
@@ -421,7 +452,9 @@ class PasswordResetConfirmView(APIView):
         token_value = serializer.validated_data['token']
         new_password = serializer.validated_data['new_password']
 
-        token = PasswordResetToken.objects.select_related('user').filter(token=token_value).first()
+        token = PasswordResetToken.objects.select_related('user').filter(
+            token=token_value,
+        ).first()
         if not token or not token.is_valid:
             return Response({'detail': 'Invalid or expired token.'}, status=400)
 
@@ -432,9 +465,24 @@ class PasswordResetConfirmView(APIView):
         token.used_at = timezone.now()
         token.save(update_fields=['used_at'])
 
-        # Invalidate all outstanding tokens for security
-        RefreshToken.for_user(user)  # ensures blacklist app sees new state
-        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
-        OutstandingToken.objects.filter(user=user).delete()
+        # ── Revoke all existing sessions ──────────────────────
+        # 1. Blacklist every outstanding refresh token for this user
+        from rest_framework_simplejwt.token_blacklist.models import (
+            BlacklistedToken, OutstandingToken,
+        )
+        outstanding = OutstandingToken.objects.filter(user=user)
+        for ot in outstanding:
+            # Add to blacklist (idempotent via unique constraint)
+            BlacklistedToken.objects.get_or_create(token=ot)
+        # 2. Optionally delete outstanding rows — but AFTER blacklisting
+        #    (blacklisting is what actually invalidates; deleting outstanding
+        #    just cleans up the table)
+        outstanding.delete()
+
+        # 3. Also delete any RefreshToken we created for this user that
+        #    wasn't yet tracked as OutstandingToken — defensive
+        #    (RefreshToken.for_user() creates an outstanding row
+        #    automatically when the blacklist app is installed, so
+        #    the above loop covers it)
 
         return Response({'detail': 'Password updated. Please log in again.'})

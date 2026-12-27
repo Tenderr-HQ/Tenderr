@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.notifications.models import Notification, NotificationPreference
+from apps.authentications.throttles import NotificationPollThrottle
 from apps.notifications.permissions import IsOwner
 from apps.notifications.serializers import (
     MarkAllReadSerializer,
@@ -32,13 +33,13 @@ logger = logging.getLogger(__name__)
 
 
 # List + unread count
-
 class NotificationListView(generics.ListAPIView):
     """
     GET /api/notifications/
     Paginated list of the current user's notifications, newest first.
     Optional ?unread=true filter.
     """
+    throttle_classes = [NotificationPollThrottle]
     serializer_class = NotificationSerializer
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
@@ -55,6 +56,7 @@ class UnreadCountView(APIView):
     Returns {"count": N}. The frontend polls this for the bell badge.
     Cheap query — uses the (user, is_read) index.
     """
+    throttle_classes = [NotificationPollThrottle]
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def get(self, request):
@@ -63,7 +65,6 @@ class UnreadCountView(APIView):
 
 
 # Mark read
-
 class MarkReadView(APIView):
     """
     POST /api/notifications/<id>/read/
@@ -105,7 +106,6 @@ class MarkAllReadView(APIView):
 
 
 # Delete
-
 class DeleteNotificationView(APIView):
     """
     DELETE /api/notifications/<id>/
@@ -123,7 +123,6 @@ class DeleteNotificationView(APIView):
 
 
 # Preferences
-
 class PreferenceView(APIView):
     """
     GET / PATCH /api/notifications/preferences/
@@ -143,3 +142,75 @@ class PreferenceView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(NotificationPreferenceSerializer(pref).data)
+
+
+class PushRegisterView(APIView):
+    """
+    POST /api/notifications/push/register/
+
+    Register or update a push token for the current user.
+
+    Handles:
+      - New registration (first time this device is seen)
+      - Token rotation (same installation_id, new Expo token)
+      - Account switching (same installation_id, different user —
+        the old user's token is deactivated)
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from apps.notifications.models import PushToken
+        from apps.notifications.serializers import PushRegisterSerializer
+
+        serializer = PushRegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        with transaction.atomic():
+            # Deactivate any existing token for this installation
+            # that belongs to a different user (account switching)
+            PushToken.objects.filter(
+                installation_id=data['installation_id'],
+                is_active=True,
+            ).exclude(user=request.user).update(is_active=False)
+
+            token, created = PushToken.objects.update_or_create(
+                token=data['token'],
+                defaults={
+                    'user': request.user,
+                    'provider': data['provider'],
+                    'platform': data['platform'],
+                    'installation_id': data['installation_id'],
+                    'device_name': data.get('device_name', ''),
+                    'app_version': data.get('app_version', ''),
+                    'is_active': True,
+                },
+            )
+
+        return Response(
+            {
+                'id': token.id,
+                'token': token.token,
+                'is_active': token.is_active,
+                'created': created,
+            },
+            status=201 if created else 200,
+        )
+
+class PushUnregisterView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        installation_id = request.data.get('installation_id')
+        if not installation_id:
+            return Response(
+                {'detail': 'installation_id is required.'},
+                status=400,
+            )
+
+        deleted, _ = PushToken.objects.filter(
+            user=request.user,
+            installation_id=installation_id,
+        ).delete()
+
+        return Response({'deleted': deleted}, status=200)

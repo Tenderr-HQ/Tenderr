@@ -9,6 +9,7 @@ from django.urls import path
 
 from .views import (
     CommentCreateView,
+    CommentDetailView,
     CommentListView,
     CommentRepliesView,
     ExploreView, 
@@ -30,6 +31,7 @@ from .views_explore import (
     SuggestedUsersView,
     TopSearchedTopicsView,
     UniversalSearchView,  
+    
 )
 
 app_name = 'posts'
@@ -40,6 +42,8 @@ urlpatterns = [
     path('mine/', MyPostsView.as_view(), name='my-posts'),
     path('explore/', ExploreView.as_view(), name='explore'),  
     path('saved/', SavedPostsListView.as_view(), name='saved'),
+
+    path('comments/<uuid:pk>/', CommentDetailView.as_view(), name='comment-detail'),
 
     # Post CRUD
     path('create/', PostCreateView.as_view(), name='post-create'),

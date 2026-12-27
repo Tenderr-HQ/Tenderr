@@ -18,7 +18,10 @@ from .views import (
     PublicProfileView,
     SessionsListView,
     StandWithToggleView,
+    PublicProfilePostsView,
     UserSearchView,
+    SessionRevokeView,
+    
 )
 
 app_name = 'accounts'
@@ -36,24 +39,6 @@ urlpatterns = [
     path('me/companions/', MyCompanionsView.as_view(), name='my-companions'),
     path('me/companions/pending/', MyPendingCompanionRequestsView.as_view(), name='my-pending-companions'),
 
-    # Search
-    path('search/', UserSearchView.as_view(), name='search'),
-
-    # Public
-    path('profile/<str:username>/', PublicProfileView.as_view(), name='profile'),
-
-    # Stand With
-    path('<str:username>/stand-with/', StandWithToggleView.as_view(), name='stand-with'),
-
-    # All accepted companions (both directions), private to the user
-    path('me/companions/', MyCompanionsView.as_view(), name='my-companions'),
-    # Incoming pending requests only (recipient = me)
-    path('me/companions/pending/', MyPendingCompanionRequestsView.as_view(), name='my-pending-companions'),
-
-    # -- Send request --
-    # Target a specific user by username
-    path('<str:username>/companion/', CompanionRequestView.as_view(), name='companion-request'),
-
     # -- Respond to a request --
     # <pk> is the Companion row's integer ID (NOT a user UUID)
     # <action> is 'accept' or 'decline'
@@ -63,8 +48,29 @@ urlpatterns = [
     # <pk> is the Companion row's integer ID
     path('companions/<int:pk>/cancel/',CompanionCancelView.as_view(),name='companion-cancel'),
 
+    # All accepted companions (both directions), private to the user
+    path('me/companions/', MyCompanionsView.as_view(), name='my-companions'),
+    # Incoming pending requests only (recipient = me)
+    path('me/companions/pending/', MyPendingCompanionRequestsView.as_view(), name='my-pending-companions'),
+    path('me/sessions/', SessionsListView.as_view(), name='sessions'),
+    path('me/sessions/<uuid:session_id>/', SessionRevokeView.as_view(), name='session-revoke'),
 
     # Block
-    path('<str:username>/block/', BlockToggleView.as_view(), name='block-toggle'),
     path('blocks/', BlockedListView.as_view(), name='blocked-list'),
+
+    # Stand With
+    path('<str:username>/stand-with/', StandWithToggleView.as_view(), name='stand-with'),
+
+    # -- Send request --
+    # Target a specific user by username
+    path('<str:username>/companion/', CompanionRequestView.as_view(), name='companion-request'),
+
+    path('<str:username>/block/', BlockToggleView.as_view(), name='block-toggle'),
+
+    # Public
+    path('profile/<str:username>/', PublicProfileView.as_view(), name='profile'),
+    path('profile/<str:username>/posts/', PublicProfilePostsView.as_view(), name='profile-posts'),
+
+    # Search
+    path('search/', UserSearchView.as_view(), name='search'),
 ]

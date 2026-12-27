@@ -182,6 +182,7 @@ class PostSerializer(serializers.ModelSerializer):
     letters_count = serializers.SerializerMethodField()
     is_mine = serializers.SerializerMethodField()
     is_saved = serializers.SerializerMethodField()  
+    comments_count = serializers.SerializerMethodField()
 
 
     class Meta:
@@ -228,12 +229,11 @@ class PostSerializer(serializers.ModelSerializer):
 
     # --- comments_count ---
     def get_comments_count(self, obj):
-        """
-        Only approved comments. Returns None when the post has
-        comments disabled — the frontend uses that to hide the counter.
-        """
         if not obj.allow_comments:
             return None
+        # Use the annotation if available (avoids N+1)
+        if hasattr(obj, 'approved_comment_count'):
+            return obj.approved_comment_count
         return obj.comments.filter(status='approved', is_removed=False).count()
 
     # --- letters_count ---

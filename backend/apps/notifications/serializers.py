@@ -87,8 +87,6 @@ def build_actor_info(actor, target_is_anonymous, viewer=None):
     return build_author_info(actor, is_anonymous=False, viewer=viewer)
 
 
-# Notification serializer
-
 class NotificationSerializer(serializers.ModelSerializer):
     """
     Read serializer for a single notification.
@@ -139,7 +137,6 @@ class NotificationPreferenceSerializer(serializers.ModelSerializer):
 
 
 # Mark-read payloads
-
 class MarkReadSerializer(serializers.Serializer):
     """
     Payload for POST /api/notifications/<id>/read/.
@@ -155,3 +152,18 @@ class MarkAllReadSerializer(serializers.Serializer):
     avoid clearing a notification that arrives mid-request.
     """
     before = serializers.DateTimeField(required=False, allow_null=True)
+
+
+class PushRegisterSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=255)
+    provider = serializers.ChoiceField(choices=['expo', 'fcm', 'apns'], default='expo')
+    platform = serializers.ChoiceField(choices=['ios', 'android'], required=False)
+    installation_id = serializers.CharField(max_length=255)
+    device_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    app_version = serializers.CharField(max_length=20, required=False, allow_blank=True)
+
+    def validate_platform(self, value):
+        # Auto-detect from token prefix if not provided
+        if not value and self.initial_data.get('token', '').startswith('ExponentPushToken'):
+            return 'ios'  # default; client should send platform explicitly
+        return value

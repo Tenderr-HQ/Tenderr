@@ -1,4 +1,5 @@
 from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import UserRateThrottle
 
 
 class RegisterThrottle(AnonRateThrottle):
@@ -19,3 +20,16 @@ class PasswordResetThrottle(AnonRateThrottle):
 class OAuthThrottle(AnonRateThrottle):
     scope = 'oauth'
     rate = '60/hour'
+
+
+class AuthRefreshThrottle(UserRateThrottle):
+    scope = 'auth_refresh'
+
+class AuthMeThrottle(UserRateThrottle):
+    scope = 'auth_me'
+
+class NotificationPollThrottle(UserRateThrottle):
+    scope = 'notification_poll'
+
+class ReadThrottle(UserRateThrottle):
+    scope = 'read'

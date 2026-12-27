@@ -374,6 +374,10 @@ class UserSession(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
+    refresh_jti = models.CharField(
+        max_length=255, blank=True, db_index=True,
+        help_text='The JTI of the refresh token issued for this session.',
+    )
 
     class Meta:
         db_table = 'accounts_user_session'
