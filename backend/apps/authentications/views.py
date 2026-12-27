@@ -79,7 +79,7 @@ def _set_jwt_cookies(response, access: str, refresh: str) -> None:
     refresh_max_age = 14 * 24 * 60 * 60
 
     response.set_cookie(
-        'tenderr_access', access,
+        'Ornder_access', access,
         max_age=access_max_age,
         httponly=True,
         secure=settings.SESSION_COOKIE_SECURE,  # True in production
@@ -87,7 +87,7 @@ def _set_jwt_cookies(response, access: str, refresh: str) -> None:
         path='/',
     )
     response.set_cookie(
-        'tenderr_refresh', refresh,
+        'Ornder_refresh', refresh,
         max_age=refresh_max_age,
         httponly=True,
         secure=settings.SESSION_COOKIE_SECURE,
@@ -97,8 +97,8 @@ def _set_jwt_cookies(response, access: str, refresh: str) -> None:
 
 
 def _clear_jwt_cookies(response) -> None:
-    response.delete_cookie('unheard_access', path='/')
-    response.delete_cookie('unheard_refresh', path='/api/auth/refresh/')
+    response.delete_cookie('Ornder_access', path='/')
+    response.delete_cookie('Ornder_refresh', path='/api/auth/refresh/')
 
 
 
