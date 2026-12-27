@@ -21,25 +21,26 @@ export function errorText(error: unknown) {
 }
 export function FeedbackProvider({ children }: PropsWithChildren) {
   const [message, show] = useState("");
-  const { top } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const c = useTheme();
   useEffect(() => {
     if (!message) return;
-    AccessibilityInfo.announceForAccessibility(message);
+    AccessibilityInfo.announceForAccessibility?.(message);
     const timeout = setTimeout(() => show(""), 4500);
     return () => clearTimeout(timeout);
   }, [message]);
   return (
     <Feedback.Provider value={show}>
       {children}
-      {message && (
+      {!!message && (
         <Pressable
           accessibilityRole="alert"
           accessibilityHint="Tap to dismiss"
           onPress={() => show("")}
           style={{
             position: "absolute",
-            top: top + 10,
+            bottom: bottom + 86,
+            zIndex: 1000,
             left: 16,
             right: 16,
             backgroundColor: c.text,

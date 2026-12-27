@@ -1,3 +1,4 @@
+import { renderEmail } from "@/emails/shared/render";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Resend } from "resend";
 
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
       from: sender,
       to: [body.to],
       subject: template.subject,
-      react: email,
+      html: await renderEmail(email),
     });
 
     if (error || !data?.id) {

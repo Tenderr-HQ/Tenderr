@@ -16,7 +16,8 @@ import {
   toggleSavePost,
   deletePost,
 } from "@/lib/api/posts";
-import type { CommentDto, PostDto } from "@/lib/api/types";
+import { applyReaction } from "@/lib/reactions";
+import type { CommentDto, PostDto, ReactionType } from "@/lib/api/types";
 import AuthorChip from "@/components/identity/author-chip";
 import PostHeader from "@/components/posts/PostHeader";
 
@@ -86,14 +87,16 @@ export default function PostDetailsPage() {
     loadComments();
   }, [loadPost, loadComments]);
 
-  const handleReaction = async () => {
+  const handleReaction = async (type: ReactionType) => {
     if (!post || reactionLoading) return;
 
     setReactionLoading(true);
 
     try {
-      await toggleReaction(post.id, "love");
-      await loadPost();
+      const result = await toggleReaction(post.id, type);
+      setPost(current => current?.id === post.id ? {
+        ...current, reactions: applyReaction(current.reactions, type, result.toggled),
+      } : current);
     } catch {
       toast.error("We couldn't update your reaction. Please try again.");
     } finally {
@@ -239,9 +242,10 @@ export default function PostDetailsPage() {
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
           <button
-            onClick={handleReaction}
+            onClick={() => handleReaction("love")}
+            aria-pressed={hasReacted}
             disabled={reactionLoading}
             className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition hover:bg-purple-500/10 disabled:opacity-50 ${
               hasReacted ? "text-purple-400" : "text-muted"
@@ -249,6 +253,15 @@ export default function PostDetailsPage() {
           >
             <span>{hasReacted ? "♥" : "♡"}</span>
             <span>{hasReacted ? "Liked" : "Like"}</span>
+          </button>
+
+          <button
+            onClick={() => handleReaction("me_too")}
+            disabled={reactionLoading}
+            aria-pressed={post.reactions.mine.includes("me_too")}
+            className="rounded-lg px-3 py-2 text-sm text-muted hover:bg-purple-500/10 aria-pressed:text-purple-500 disabled:opacity-50"
+          >
+            Me Too ({post.reactions.me_too})
           </button>
 
           <button

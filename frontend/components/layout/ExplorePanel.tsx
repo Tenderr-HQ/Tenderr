@@ -1,5 +1,6 @@
 "use client";
 
+import NextImage from "next/image";
 import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { reportFailure } from "@/lib/toast";
 
@@ -125,11 +126,25 @@ export default function ExplorePanel() {
     setSearchHistory([]);
   };
 
+  // Keep the query, never reuse a result set across privacy changes.
+  useEffect(() => {
+    function resetPeople() {
+      setResults(null);
+      setSearchAttempt(value => value + 1);
+    }
+    window.addEventListener("ornder:profile-privacy", resetPeople);
+    document.addEventListener("visibilitychange", resetPeople);
+    return () => {
+      window.removeEventListener("ornder:profile-privacy", resetPeople);
+      document.removeEventListener("visibilitychange", resetPeople);
+    };
+  }, []);
+
   // Search backend with debounce.
   useEffect(() => {
     const trimmedQuery = query.trim();
 
-    if (trimmedQuery.length < 2) {
+    if (document.hidden || trimmedQuery.length < 2) {
       // Clear stale search results when the query is no longer searchable.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setResults(null);
@@ -398,7 +413,7 @@ export default function ExplorePanel() {
                     className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-surface-elevated"
                   >
                     {user.avatar_url ? (
-                      <img
+                      <NextImage width={176} height={176} loading="eager" unoptimized
                         src={user.avatar_url}
                         alt={user.display_name}
                         className="h-10 w-10 shrink-0 rounded-full object-cover"
@@ -486,7 +501,7 @@ export default function ExplorePanel() {
                   >
                     <div className="flex items-center gap-3">
                       {community.banner_url ? (
-                        <img
+                        <NextImage width={960} height={320} loading="eager" unoptimized
                           src={community.banner_url}
                           alt={community.name}
                           className="h-11 w-11 shrink-0 rounded-lg object-cover"

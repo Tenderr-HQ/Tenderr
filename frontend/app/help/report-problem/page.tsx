@@ -1,6 +1,7 @@
 
 "use client";
 
+import { getHelpSupport } from "@/lib/api/settings";
 import { toast } from "@/lib/toast";
 
 import { useState } from "react";
@@ -26,6 +27,7 @@ export default function ReportProblemPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
 
 
     if (!issueType || !subject.trim() || !description.trim()) {
@@ -41,23 +43,14 @@ export default function ReportProblemPage() {
     setSubmitting(true);
 
     try {
-      // Demo only: replace this with your Django API request.
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      console.log({
-        issueType,
-        subject: subject.trim(),
-        description: description.trim(),
-        email: email.trim() || null,
-      });
-
-      toast.info("Report processed locally. It has not been sent to support.");
-      setIssueType("");
-      setSubject("");
-      setDescription("");
-      setEmail("");
+      const { support_email: address } = await getHelpSupport();
+      if (!/^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(address)) throw Error("Invalid support address");
+      const title = encodeURIComponent("[" + issueType + "] " + subject.trim());
+      const body = encodeURIComponent(description.trim() + (email.trim() ? "\n\nContact: " + email.trim() : ""));
+      window.location.href = "mailto:" + address + "?subject=" + title + "&body=" + body;
+      toast.info("Review and send the report in your email app.");
     } catch {
-      toast.error("Something went wrong. Please try again.");
+      toast.error("Unable to get the support address. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -140,7 +133,7 @@ export default function ReportProblemPage() {
             className="w-full rounded-xl border border-[#352744] bg-[#1d1629] px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-purple-500"
           />
 
-          <p className="mt-2 text-right text-xs text-gray-500">
+          <p className="mt-2 text-right text-xs text-muted">
             {subject.length}/100
           </p>
         </div>
@@ -164,7 +157,7 @@ export default function ReportProblemPage() {
             className="w-full resize-y rounded-xl border border-[#352744] bg-[#1d1629] px-4 py-3 text-sm leading-6 text-white outline-none transition placeholder:text-gray-600 focus:border-purple-500"
           />
 
-          <p className="mt-2 text-right text-xs text-gray-500">
+          <p className="mt-2 text-right text-xs text-muted">
             {description.length}/2000
           </p>
         </div>
@@ -174,7 +167,7 @@ export default function ReportProblemPage() {
             htmlFor="email"
             className="mb-2 block text-sm font-medium text-gray-200"
           >
-            Contact email <span className="text-gray-500">(optional)</span>
+            Contact email <span className="text-muted">(optional)</span>
           </label>
 
           <input
@@ -186,7 +179,7 @@ export default function ReportProblemPage() {
             className="w-full rounded-xl border border-[#352744] bg-[#1d1629] px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-purple-500"
           />
 
-          <p className="mt-2 text-xs leading-5 text-gray-500">
+          <p className="mt-2 text-xs leading-5 text-muted">
             Provide an email if you would like the support team to contact you
             about your report.
           </p>
@@ -204,7 +197,7 @@ export default function ReportProblemPage() {
           disabled={submitting}
           className="w-full rounded-xl bg-purple-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
-          {submitting ? "Submitting..." : "Submit report"}
+          {submitting ? "Preparing..." : "Open email draft"}
         </button>
       </form>
     </div>

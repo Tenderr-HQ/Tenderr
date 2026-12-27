@@ -1,5 +1,7 @@
 # Web parity checklist
 
+See [Phase 2 implementation and validation](phase-2-report.md) for current coverage and blockers.
+
 This inventory covers 54 Next pages. Nested layouts, loading, error and not-found boundaries are navigation infrastructure. The three server route handlers are indexed at the end.
 
 Each unchecked item requires native product acceptance. Phase 1 provides navigation and shared infrastructure only. Route groups are omitted from URLs. The component column records local imports, including shared screens.

@@ -151,7 +151,7 @@ export default function CommunityGuidelinesPage() {
         </Link>
       </section>
 
-      <p className="pb-4 text-center text-xs leading-6 text-gray-500">
+      <p className="pb-4 text-center text-xs leading-6 text-muted">
         These are starter community standards for Ornder. Review them and
         align them with your moderation and enforcement policies before launch.
       </p>

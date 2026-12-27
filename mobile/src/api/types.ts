@@ -141,6 +141,9 @@ export interface SessionItem {
   id: string;
   ip: string | null;
   user_agent: string;
+  device_type: string;
+  location: string;
+  is_active: boolean;
   created_at: string;
   ended_at: string | null;
 }
@@ -301,6 +304,12 @@ export interface MembershipDto {
 export type MediaType = "none" | "image" | "video";
 
 export interface CommunityPostDto {
+  kind: "post" | "article";
+  status: "pending" | "approved" | "rejected";
+  rejection_reason: string;
+  can_moderate: boolean;
+  can_delete: boolean;
+  comments_count: number;
   id: string;
   community: string;
   title: string;

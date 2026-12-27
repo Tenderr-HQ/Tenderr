@@ -1,33 +1,18 @@
-
 "use client";
 
-import { toast, focusInvalid } from "@/lib/toast";
-
-import { useState } from "react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getCachedMe } from "@/lib/api/accounts";
 
 export default function AccountSecurityPage() {
-  const [email, setEmail] = useState("hello@example.com");
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [newEmail, setNewEmail] = useState("");
-
-  const handleEmailUpdate = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const trimmedEmail = newEmail.trim();
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      focusInvalid(e.currentTarget.querySelector("input"));
-      toast.error("Enter a valid email address.");
-      return;
-    }
-
-    // Demo only: connect this action to your Django API.
-    setEmail(trimmedEmail);
-    setNewEmail("");
-    setEditingEmail(false);
-    toast.info("Email updated in this demo only.");
-  };
+  const [email, setEmail] = useState("Loading email...");
+  useEffect(() => {
+    let active = true;
+    getCachedMe().then(user => {
+      if (active) setEmail(user.email || "Email unavailable");
+    }).catch(() => { if (active) setEmail("Unable to load email."); });
+    return () => { active = false; };
+  }, []);
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 text-foreground transition-colors duration-200">
@@ -49,76 +34,10 @@ export default function AccountSecurityPage() {
         </p>
       </div>
 
-      {/* Email address */}
       <section className="rounded-2xl border border-theme bg-surface p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-foreground">
-              Email address
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Your email is used for account access and important updates.
-            </p>
-          </div>
-
-          <span className="w-fit rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-600 dark:text-amber-300">
-            Verification not connected
-          </span>
-        </div>
-
-        <div className="mt-6 rounded-xl border border-theme bg-surface-elevated p-4">
-          <p className="text-xs text-muted">Current email address</p>
-
-          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="break-all text-sm font-medium text-foreground">
-              {email}
-            </p>
-
-            <button
-              onClick={() => {
-                setEditingEmail(!editingEmail);
-              }}
-              className="w-fit text-sm font-semibold text-purple-500 transition hover:text-purple-400"
-            >
-              {editingEmail ? "Cancel" : "Change email"}
-            </button>
-          </div>
-        </div>
-
-        {editingEmail && (
-          <form onSubmit={handleEmailUpdate} className="mt-5 space-y-4">
-            <div>
-              <label
-                htmlFor="new-email"
-                className="mb-2 block text-sm font-medium text-foreground"
-              >
-                New email address
-              </label>
-
-              <input
-                id="new-email"
-                type="email"
-                required
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="Enter your new email"
-                className="w-full rounded-xl border border-theme bg-surface-elevated px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-purple-500"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-500"
-            >
-              Update email
-            </button>
-          </form>
-        )}
-
-        <p className="mt-4 text-xs leading-5 text-muted">
-          Email changes should require confirmation through a verification
-          link sent to the new address.
-        </p>
+        <h2 className="font-semibold">Email address</h2>
+        <p className="my-2 break-all" role="status">{email}</p>
+        <p className="text-sm text-muted">Changing your email address is currently unavailable.</p>
       </section>
 
       {/* Password */}
@@ -137,7 +56,7 @@ export default function AccountSecurityPage() {
             href="/settings/change-password"
             className="w-fit rounded-xl border border-purple-500/30 px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10"
           >
-            Change password
+            Reset password
           </Link>
         </div>
       </section>
@@ -150,7 +69,7 @@ export default function AccountSecurityPage() {
               Active sessions
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Review devices that are signed in to your account.
+              Review recorded sign-ins on your account.
             </p>
           </div>
 
@@ -158,7 +77,7 @@ export default function AccountSecurityPage() {
             href="/settings/active-sessions"
             className="w-fit rounded-xl border border-purple-500/30 px-4 py-2.5 text-sm font-semibold text-purple-500 transition hover:bg-purple-500/10"
           >
-            Manage sessions
+            View session history
           </Link>
         </div>
       </section>
@@ -184,7 +103,7 @@ export default function AccountSecurityPage() {
             {
               title: "Review your active sessions",
               description:
-                "Sign out of devices you no longer use or do not recognize.",
+                "Review unfamiliar sign-ins and contact support if you suspect account misuse.",
             },
           ].map((tip, index) => (
             <div key={tip.title} className="flex gap-3">

@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import NextImage from "next/image";
 import { toast } from "@/lib/toast";
 
 import { useEffect, useRef, useState } from "react";
@@ -93,23 +95,39 @@ function CustomDropdown({
       }
     }
 
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    }
-
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
+
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
+
     };
   }, []);
 
   return (
-    <div ref={dropdownRef} className="relative min-w-0 flex-1">
+    <div ref={dropdownRef}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onKeyDown={event => {
+        const root = event.currentTarget;
+        const trigger = root.querySelector("button");
+        if (event.key === "Escape" && open) {
+          event.stopPropagation();
+          setOpen(false);
+          trigger?.focus();
+          return;
+        }
+        const key = event.key;
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return;
+        event.preventDefault();
+        setOpen(true);
+        requestAnimationFrame(() => {
+          const items = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="option"]'));
+          const index = items.findIndex(item => item === document.activeElement);
+          const next = key === "Home" ? 0 : key === "End" ? items.length - 1 :
+            key === "ArrowUp" ? (index <= 0 ? items.length - 1 : index - 1) : (index + 1) % items.length;
+          items[next]?.focus();
+        });
+      }} className="relative min-w-0 flex-1">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -135,7 +153,7 @@ function CustomDropdown({
 
       {open && (
         <div
-          role="listbox"
+          role="listbox" aria-label={placeholder}
           className="absolute left-0 top-full z-[120] mt-2 max-h-64 w-full min-w-[220px] overflow-y-auto rounded-xl border border-[#6746A0] bg-[#21133B] p-2 shadow-2xl shadow-black/40 animate-in fade-in slide-in-from-top-2 duration-150"
         >
           {options.map((option) => {
@@ -149,6 +167,7 @@ function CustomDropdown({
                 aria-selected={selected}
                 onClick={() => {
                   onChange(option.value);
+                  dropdownRef.current?.querySelector("button")?.focus();
                   setOpen(false);
                 }}
                 className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition ${
@@ -188,6 +207,7 @@ export default function CreatePostModal({
   onClose,
   onPublished,
 }: CreatePostModalProps) {
+  const dialog = useDialogFocus<HTMLDivElement>(true);
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<PostCategory | "">("");
   const [intent, setIntent] = useState<PostIntent>("talk");
@@ -318,6 +338,7 @@ export default function CreatePostModal({
       }}
     >
       <div
+        ref={dialog} tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Create a post"
@@ -481,13 +502,13 @@ export default function CreatePostModal({
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#8B5CF6]/40 bg-[#30204B] sm:h-14 sm:w-14">
                 {anonymous ? (
-                  <img
+                  <NextImage width={176} height={176} loading="eager"
                     src="/anonymous-avatar.png"
                     alt="Anonymous avatar"
                     className="h-full w-full object-cover"
                   />
                 ) : currentUser?.avatar_url ? (
-                  <img
+                  <NextImage width={176} height={176} loading="eager" unoptimized
                     src={currentUser.avatar_url}
                     alt="Your profile picture"
                     className="h-full w-full object-cover"
@@ -550,7 +571,7 @@ export default function CreatePostModal({
               {/* Comments Setting */}
               <button
                 type="button"
-                role="switch"
+                role="switch" aria-label="Allow comments"
                 aria-checked={allowComments}
                 onClick={() =>
                   setAllowComments((previous) => !previous)
@@ -584,7 +605,7 @@ export default function CreatePostModal({
               What&apos;s on your mind?
             </label>
 
-            <textarea
+            <textarea aria-label="Post content"
               id="post-content"
               value={content}
               onChange={(event) => setContent(event.target.value)}

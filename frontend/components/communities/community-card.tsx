@@ -1,6 +1,7 @@
 
 "use client";
 
+import NextImage from "next/image";
 import { toast } from "@/lib/toast";
 
 import { useState } from "react";
@@ -72,7 +73,7 @@ export default function CommunityCard({
         className="relative block h-36 overflow-hidden bg-gradient-to-br from-purple-900 via-purple-700 to-[#24103d]"
       >
         {community.banner_url ? (
-          <img
+          <NextImage width={960} height={320} unoptimized
             src={community.banner_url}
             alt={`${community.name} banner`}
             loading="lazy"

@@ -1,3 +1,4 @@
+import { isUUID } from "../api/ids";
 import type { Method } from "axios";
 import {
   ApiError,
@@ -14,7 +15,9 @@ import type {
   TokenPair,
 } from "../api/types";
 
+import { maskedEmail, validToken } from "./validation";
 export interface StoredSession {
+  hint?: string;
   id: string;
   refresh: string;
 }
@@ -38,6 +41,8 @@ export function createSession(
   let stored: StoredSession | null = null;
   let rotation: Promise<void> | undefined;
   let checking: Promise<void> | undefined;
+  let resendUntil = 0;
+  let resending = false;
   let signingIn = false;
   let writes = Promise.resolve();
   function set(next: Session) {
@@ -56,14 +61,20 @@ export function createSession(
     epoch++;
     access = rotation = checking = undefined;
     stored = null;
+    resendUntil = 0;
     client.reset();
     set({ status: "guest" });
     return persist(null);
   }
-  async function accept(pair: Pair, id: string, stamp: number) {
+  async function accept(
+    pair: Pair,
+    id: string,
+    stamp: number,
+    hint = stored?.hint,
+  ) {
     assertCurrent(stamp);
     if (
-      !id ||
+      !isUUID(id) ||
       !pair ||
       typeof pair.access !== "string" ||
       !pair.access ||
@@ -71,7 +82,7 @@ export function createSession(
       !pair.refresh
     )
       throw invalid();
-    const next = { id, refresh: pair.refresh };
+    const next = { id, refresh: pair.refresh, hint };
     await persist(next);
     assertCurrent(stamp);
     access = pair.access;
@@ -153,6 +164,10 @@ export function createSession(
             set({ status: "guest" });
             return;
           }
+          if (!isUUID(saved.id)) {
+            await clear();
+            return;
+          }
           stored = saved;
         }
         const viewer = await authorized<MeDto>("GET", "accounts/me/");
@@ -176,6 +191,13 @@ export function createSession(
           set({ status: "verify" });
           return;
         }
+        if (
+          state.status === "verify" ||
+          (state.status === "ready" &&
+            error instanceof ApiError &&
+            (error.status === 0 || error.status === 429 || error.status >= 500))
+        )
+          return;
         set({ status: "offline" });
       }
     })().finally(() => {
@@ -198,7 +220,7 @@ export function createSession(
         "auth/" + args[0] + "/",
         args[1],
       );
-      await accept(pair, pair?.user?.id, stamp);
+      await accept(pair, pair?.user?.id, stamp, maskedEmail(pair?.user?.email));
       if (
         pair.email_verification_required ||
         pair.user.is_email_verified === false
@@ -230,8 +252,28 @@ export function createSession(
     check,
     signIn,
     logout,
-    resend: () => authorized("POST", "auth/email/resend/"),
+    emailHint: () => stored?.hint ?? "your email address",
+    resendRemaining: () =>
+      Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000)),
+    async resend() {
+      if (state.status !== "verify" || resending || Date.now() < resendUntil)
+        throw cancelled();
+      const stamp = epoch;
+      resending = true;
+      let delay = 60;
+      try {
+        await authorized("POST", "auth/email/resend/");
+      } catch (error) {
+        if (error instanceof ApiError)
+          delay = Math.max(delay, error.retryAfter ?? 0);
+        throw error;
+      } finally {
+        resending = false;
+        if (stamp === epoch) resendUntil = Date.now() + delay * 1000;
+      }
+    },
     async verify(token: string) {
+      if (!validToken(token)) throw invalid();
       await client.request("POST", "auth/email/verify/", { token });
       await check();
     },

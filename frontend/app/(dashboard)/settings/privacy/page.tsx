@@ -1,6 +1,7 @@
 
 "use client";
 
+import { AccountRecords } from "@/components/AccountRecords";
 import { toast, reportFailure } from "@/lib/toast";
 
 import { useEffect, useState } from "react";
@@ -206,6 +207,8 @@ export default function PrivacySettingsPage() {
       </div>
 
       {error && <button type="button" className="my-4 text-sm font-semibold underline" onClick={() => window.location.reload()}>Try again</button>}
+
+      <AccountRecords kind="blocks" />
 
       {/* Information */}
       <div className="mt-6 rounded-xl border border-purple-500/15 bg-purple-500/[0.05] p-4">

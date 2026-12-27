@@ -1,5 +1,6 @@
 "use client";
 
+import NextImage from "next/image";
 import { toast } from "@/lib/toast";
 
 import { useEffect, useRef, useState } from "react";
@@ -147,7 +148,7 @@ export default function Header() {
             className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-purple-500/40 bg-purple-600 text-sm font-semibold text-white transition hover:border-purple-500"
           >
             {currentUser?.avatar_url ? (
-              <img
+              <NextImage width={176} height={176} loading="eager" unoptimized
                 src={currentUser.avatar_url}
                 alt={`${displayName}'s profile`}
                 className="h-full w-full object-cover"

@@ -1,5 +1,15 @@
 # Django route inventory
 
+See [Phase 2 implementation and validation](phase-2-report.md) for current coverage and blockers.
+
+## Mobile contract reconciliation
+
+See the [method, request and response matrix](backend-contract-review.md). The supplied section 2 index has 100 normalized shapes. 98 match the source inventory. GET accounts/profile/{username}/posts/ and the root GET communities/ are absent. Django additionally exposes POST auth/token/verify/ and GET posts/explore/. The wildcard companion action route shadows cancel. IDs for users, posts, comments and letters are UUIDs. Companion and notification IDs are integers.
+
+Phase 3 enables POST posts/create/, GET posts/mine/, GET posts/{id}/comments/, POST posts/{id}/comments/create/, GET posts/comments/{id}/replies/, GET posts/letters/inbox/ and POST posts/letters/{id}/read/. Detail GET and owner DELETE remain affected by HTTP 500. No edit, archive, device-token registration, logout-all or dedicated change-password route exists. The notification item path only supports DELETE. The verification gate must read accounts/me/. The is_verified field on settings/account/ reflects account activity.
+
+## Django routes
+
 Paths relative to the Django origin. Methods are derived from view handlers and DRF generic base classes. Confirm serializer validation, query parameters and authorization with staging before enabling a screen. Repeated URL declarations are listed once.
 
 |Path|View|Handlers or base class|

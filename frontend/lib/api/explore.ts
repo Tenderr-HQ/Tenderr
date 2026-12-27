@@ -1,3 +1,4 @@
+import { discoverable, publicResults } from "./profile-privacy";
 import { apiClient } from './client';
 import type {
   CommunityDto, PostCategory, PostDto, PublicUserDto,
@@ -30,7 +31,7 @@ export async function searchEverything(query: string): Promise<SearchResults> {
   const { data } = await apiClient.get<SearchResults>(
     'posts/explore/search/', { params: { q: query } },
   );
-  return data;
+  return { ...data, users: publicResults(data.users) };
 }
 
 // ────────────────────────────────────────────────────────────
@@ -166,5 +167,5 @@ export async function getSuggestedUsers(): Promise<SuggestedUsersResponse> {
   const { data } = await apiClient.get<SuggestedUsersResponse>(
     'posts/explore/users/',
   );
-  return data;
+  return { ...data, users: data.users.filter(discoverable) };
 }

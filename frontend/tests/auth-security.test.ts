@@ -365,3 +365,89 @@ test("Django verification denial remains a 403 for exact permission-protected en
     assert.equal(result.headers.get("x-ornder-verification-required"),"true");
   }
 });
+
+test("notification proxy removes anonymous actor side channels", async () => {
+  global.fetch = async url => String(url).includes("/accounts/me/") ? json(user) : json({
+    count: 1, results: [{ id: 1, type: "comment", target_is_anonymous: false,
+      actor_info: { type: "public", username: "canary" }, actor_id: "canary",
+      body: "@canary", masked_title: "canary replied", link: "/user/canary" }],
+  });
+  const result = await api(request("GET",old),"notifications");
+  assert.equal(result.status,200);
+  const page = await result.json();
+  assert.equal(page.results[0].actor_info.type,"anonymous");
+  assert.doesNotMatch(JSON.stringify(page),/canary/);
+});
+
+test("historical authors are removed from proxy results including nested replies and letters", async () => {
+  const identity = {type:"public",username:"canary",avatar_url:"/canary.png",clickable:true};
+  const item = {is_anonymous:true,author_info:identity,author_id:"canary",content:"fixture",relationship:"canary",author_uuid:"canary",legacy_profile:identity,reactions:{love:1,me_too:0,mine:[],users:[identity]}};
+  for (const path of ["posts", "posts/saved", "posts/explore/search", "communities/hub", "communities/discussions/1/messages", "posts/letters/inbox"]) {
+    global.fetch = async url => String(url).includes("/accounts/me/") ? json(user) : json({
+      results:[{...item,replies:[item]}, {is_sender_anonymous:true,sender_info:identity,sender_id:"canary",post_preview:{id:"p",snippet:"ok",sender:identity}}],
+    });
+    const response = await api(request("GET",old),path);
+    assert.equal(response.status,200);
+    const result = await response.json();
+    assert.doesNotMatch(JSON.stringify(result),/canary/);
+    assert.equal(result.results[0].replies[0].author_info.clickable,false);
+    assert.equal(result.results[1].sender_info.username,null);
+    assert.deepEqual(result.results[1].post_preview,{id:"p",snippet:"ok"});
+    assert.deepEqual(result.results[0].reactions,{love:1,me_too:0,mine:[]});
+  }
+});
+
+test("profile proxy denies private stubs, missing profiles and unverified subroutes without identity data", async () => {
+  const path = "accounts/profile/forest";
+  const profile = { id: "b", username: "forest", display_name: "Canary", bio: "Hidden", is_private: true };
+  let calls = 0;
+  for (const [status, data] of [[403, profile], [404, profile], [200, profile],
+    [200, {...profile, is_private: undefined}], [200, {...profile, is_private: false, has_blocked_me: true}],
+    [200, {...profile, is_private: false, username: "wrong"}]] as const) {
+    global.fetch = async url => {
+      if (String(url).endsWith("/accounts/me/")) return json(user);
+      calls++;
+      return json(data, status);
+    };
+    const response = await api(request("GET", old), path);
+    assert.equal(response.status, 404);
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+    assert.deepEqual(await response.json(), {detail: "Profile not available"});
+  }
+  const before = calls;
+  assert.equal((await api(request("GET", old), path+"/posts")).status, 404);
+  assert.equal((await api(request("GET", ""), path)).status, 401);
+  assert.equal(calls, before);
+  global.fetch = async url => String(url).endsWith("/accounts/me/") ? json(user) : json({...profile, is_private:false});
+  const response = await api(request("GET", old), path);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).username, "forest");
+});
+
+test("private relationship and discovery payloads cannot return profile data", async () => {
+  const hidden = {id:"hidden", username:"canary", avatar_url:"/canary", bio:"canary", is_private:true};
+  const visible = {id:"public", username:"sky", is_private:false};
+  const list = {count:2,results:[hidden,visible]};
+  for (const [path, data] of [
+    ["accounts/me/stand-with", {results:[{target:hidden},{target:visible}]}],
+    ["accounts/me/companions", {results:[{peer:hidden},{peer:visible}]}],
+    ["accounts/me/companions/pending", {results:[{peer:hidden},{peer:visible}]}],
+    ["posts/explore/search", {users:list}],
+    ["posts/explore/users", {users:list.results}],
+    ["accounts/search", list],
+  ] as const) {
+    global.fetch = async url => new URL(String(url)).pathname === "/api/accounts/me/" ? json(user) : json(data);
+    const response = await api(request("GET", old), path);
+    assert.equal(response.status,200);
+    const body = await response.text();
+    assert.doesNotMatch(body,/canary/);
+    assert.match(body,/sky/);
+  }
+});
+
+test("private blocked accounts retain only the handle required to unblock", async () => {
+  global.fetch = async url => String(url).endsWith("/accounts/me/") ? json(user) :
+    json({results:[{blocked:{username:"forest", is_private:true, bio:"hidden", avatar_url:"/hidden"}}]});
+  const response = await api(request("GET", old), "accounts/blocks");
+  assert.deepEqual((await response.json()).results[0].blocked,{username:"forest",is_private:true});
+});

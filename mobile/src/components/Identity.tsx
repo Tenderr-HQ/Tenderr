@@ -1,4 +1,4 @@
-import { View, Text } from "react-native";
+import { View, Text, Platform } from "react-native";
 import { Image } from "expo-image";
 import BadgeCheck from "lucide-react-native/icons/badge-check";
 import Svg, { Circle, G, Path } from "react-native-svg";
@@ -13,7 +13,7 @@ export function UnityBadge({ size = 16 }: { size?: 14 | 16 | 24 }) {
       width={size}
       height={size}
       viewBox="0 0 64 64"
-      accessible
+      accessible={Platform.OS === "web" ? undefined : true}
       accessibilityLabel="You stand with this person"
     >
       <Path d="M32 3 L57 13 V31 Q57 48 32 61 Q7 48 7 31 V13Z" fill="#9333EA" />
@@ -53,16 +53,37 @@ export function Identity({
           source={author.avatar_url}
           style={{ width: 32, height: 32, borderRadius: 16 }}
         />
-      ) : null}
+      ) : (
+        <View
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: c.elevated,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ color: c.accent }}>
+            {name ? author.display.charAt(0).toUpperCase() : "?"}
+          </Text>
+        </View>
+      )}
       <Text
         numberOfLines={1}
         style={{ color: c.text, fontFamily: font.medium, flexShrink: 1 }}
       >
-        {masked ? "Anonymous" : author.display}
+        {masked
+          ? "Anonymous"
+          : name
+            ? author.display
+            : author.type === "system"
+              ? "Ornder"
+              : "Private user"}
       </Text>
       {name && author.is_verified_admin && (
         <BadgeCheck
-          accessible
+          accessible={Platform.OS === "web" ? undefined : true}
           accessibilityLabel="Verified account"
           size={size}
           fill="#a855f7"

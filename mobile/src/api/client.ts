@@ -1,3 +1,4 @@
+import { apiRoot } from "../config";
 import {
   create,
   isCancel,
@@ -21,8 +22,10 @@ export const cancelled = () => new ApiError(0, "Request cancelled.");
 export const invalid = () => new ApiError(0, "Unexpected server response.");
 
 export function createClient(baseURL?: string, adapter?: AxiosAdapter) {
+  const trusted = apiRoot(baseURL);
   const http = create({
-    baseURL,
+    baseURL: trusted,
+    allowAbsoluteUrls: false,
     adapter,
     timeout: 20000,
     withCredentials: false,
@@ -48,12 +51,14 @@ export function createClient(baseURL?: string, adapter?: AxiosAdapter) {
     token?: string,
     signal?: AbortSignal,
   ): Promise<T> {
-    if (!baseURL)
+    if (!trusted)
       throw new ApiError(0, "Configure the Django API URL before signing in.");
     // Only accept relative, trailing-slash Django routes. Never forward a bearer to a pagination URL.
     if (
+      /[\\\s]/.test(path) ||
       !/^(?:[a-zA-Z0-9_.-]+\/)+(?:\?[^#]*)?$/.test(path) ||
-      /(^|\/)\.{1,2}\//.test(path)
+      /(^|\/)\.{1,2}\//.test(path) ||
+      new URL(path, trusted).origin !== new URL(trusted).origin
     )
       throw new ApiError(0, "Invalid API path.");
     const remaining = Math.ceil((until - Date.now()) / 1000);
@@ -104,6 +109,28 @@ export function createClient(baseURL?: string, adapter?: AxiosAdapter) {
           detail.startsWith("Please verify your email address")
         )
           throw new VerificationRequired();
+        if (status === 400 && path === "auth/login/")
+          throw new ApiError(status, "Invalid email or password.");
+        if (
+          status === 400 &&
+          (path === "auth/email/verify/" ||
+            path === "auth/password/reset/confirm/")
+        )
+          throw new ApiError(
+            status,
+            "This link is invalid or expired. Request a new one.",
+          );
+        if (status === 400 && path === "auth/register/") {
+          if (response?.data?.email)
+            throw new ApiError(
+              status,
+              "Check your email address or sign in if already registered.",
+            );
+          if (response?.data?.username)
+            throw new ApiError(status, "Choose a different username.");
+        }
+        if (status === 409 && path.endsWith("/letters/"))
+          throw new ApiError(status, "You already sent a letter on this post.");
         throw new ApiError(
           status,
           status === 401

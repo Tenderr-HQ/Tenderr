@@ -50,7 +50,7 @@ export async function getPrivacySettings(): Promise<PrivacySettingsDto> {
  * PATCH /api/settings/privacy/
  *
  * Toggling `is_profile_private` affects:
- *   - /api/accounts/profile/<username>/ (returns limited payload)
+ *   - /api/accounts/profile/<username>/ (inaccessible to ordinary visitors)
  *   - /api/accounts/search/ (user disappears from results)
  *   - every `author_info` for this user (masked as "private")
  *
@@ -64,6 +64,14 @@ export async function updatePrivacySettings(
     'settings/privacy/', patch,
   );
   clearCachedMe();
+  if (typeof window !== "undefined" && patch.is_profile_private !== undefined) {
+    window.dispatchEvent(new Event("ornder:profile-privacy"));
+    try {
+      localStorage.setItem("ornder:profile-privacy", String(Date.now()));
+    } catch {
+      // Tab restoration still rechecks permissions if storage is unavailable.
+    }
+  }
   return data;
 }
 

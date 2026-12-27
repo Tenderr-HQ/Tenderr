@@ -1,4 +1,4 @@
-import { useState, type PropsWithChildren } from "react";
+import { useRef, useState, type PropsWithChildren } from "react";
 import {
   View,
   ScrollView,
@@ -100,17 +100,20 @@ export function Action({
   disabled?: boolean;
   secondary?: boolean;
 }) {
+  const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const c = useTheme();
   async function run() {
-    if (busy || disabled) return;
+    if (lock.current || disabled) return;
+    lock.current = true;
     setBusy(true);
     try {
       await onPress();
     } catch (error) {
       toast(errorText(error));
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   }

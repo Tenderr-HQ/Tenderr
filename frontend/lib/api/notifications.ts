@@ -1,3 +1,4 @@
+import { protectNotification } from "./notification-privacy";
 import { apiClient } from './client';
 import type {
   NotificationSettingsDto, NotificationDto, Paginated, UnreadCountDto,
@@ -27,7 +28,7 @@ export async function getNotifications(params: {
         typeof row.masked_title !== "string" || typeof row.link !== "string" || typeof row.body !== "string")) {
     throw new Error("Invalid notification page");
   }
-  return data;
+  return { ...data, results: data.results.map(protectNotification) };
 }
 
 /**

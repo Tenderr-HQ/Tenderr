@@ -1,6 +1,9 @@
 
 "use client";
 
+import NextImage from "next/image";
+import { applyReaction } from "@/lib/reactions";
+
 import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
@@ -89,14 +92,12 @@ export default function PostCard({
   onArchived,
   onSavedChange,
 }: PostCardProps) {
-  const [reactionCounts, setReactionCounts] = useState({
-    love: post.reactions?.love ?? 0,
-    me_too: post.reactions?.me_too ?? 0,
-  });
-
-  const [myReaction, setMyReaction] = useState<ReactionType | null>(
-    post.reactions?.mine?.[0] ?? null
+  const [reactionCounts, setReactionCounts] = useState<ReactionSummary>(
+    post.reactions ?? { love: 0, me_too: 0, mine: [] }
   );
+  const myReaction = reactionCounts.mine[0];
+  const hasLove = post.reactions?.mine?.includes("love") ?? false;
+  const hasMeToo = post.reactions?.mine?.includes("me_too") ?? false;
 
   const [reactionLoading, setReactionLoading] = useState(false);
   const [reactionPanelOpen, setReactionPanelOpen] = useState(false);
@@ -204,15 +205,9 @@ export default function PostCard({
     setReactionCounts({
       love: post.reactions?.love ?? 0,
       me_too: post.reactions?.me_too ?? 0,
+      mine: (["love", "me_too"] as const).filter(type => type === "love" ? hasLove : hasMeToo),
     });
-
-    setMyReaction(post.reactions?.mine?.[0] ?? null);
-  }, [
-    post.id,
-    post.reactions?.love,
-    post.reactions?.me_too,
-    post.reactions?.mine?.[0],
-  ]);
+  }, [post.id, post.reactions?.love, post.reactions?.me_too, hasLove, hasMeToo]);
 
   // Synchronize saved state.
   useEffect(() => {
@@ -428,38 +423,15 @@ export default function PostCard({
   async function handleReaction(type: ReactionType) {
     if (reactionLoading) return;
 
-    const previousReaction = myReaction;
-    const previousCounts = { ...reactionCounts };
-    const removingReaction = previousReaction === type;
-
-    setReactionCounts((current) => {
-      const updated = { ...current };
-
-      if (previousReaction) {
-        updated[previousReaction] = Math.max(
-          0,
-          updated[previousReaction] - 1
-        );
-      }
-
-      if (!removingReaction) {
-        updated[type] += 1;
-      }
-
-      return updated;
-    });
-
-    setMyReaction(removingReaction ? null : type);
+    const previous = reactionCounts;
+    setReactionCounts(applyReaction(previous, type, !previous.mine.includes(type)));
     setReactionLoading(true);
-
     try {
-      await toggleReaction(String(post.id), type);
-    } catch (error) {
-      setReactionCounts(previousCounts);
-      setMyReaction(previousReaction);
+      const result = await toggleReaction(String(post.id), type);
+      setReactionCounts(applyReaction(previous, type, result.toggled));
+    } catch {
+      setReactionCounts(previous);
       toast.error("Could not update your reaction.");
-
-      console.error("Could not update reaction:", error);
     } finally {
       setReactionLoading(false);
       setReactionPanelOpen(false);
@@ -488,7 +460,7 @@ export default function PostCard({
       : author?.display || "User";
 
     const authorProfileUrl =
-      !comment.is_anonymous && author?.username
+      !comment.is_anonymous && author?.type === "public" && author.clickable && author.username
         ? `/user/${author.username.replace(/^@/, "")}`
         : null;
 
@@ -496,9 +468,9 @@ export default function PostCard({
       <div key={comment.id} className={`flex gap-3 py-3 ${isReply ? "ml-8" : ""}`}>
         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
           {comment.is_anonymous ? (
-            <img src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full rounded-full object-cover" />
+            <NextImage width={176} height={176} loading="eager" src="/anonymous-avatar.png" alt="Anonymous avatar" className="h-full w-full rounded-full object-cover" />
           ) : author?.avatar_url ? (
-            <img src={author.avatar_url} alt={displayName} className="h-full w-full rounded-full object-cover" />
+            <NextImage width={176} height={176} loading="eager" unoptimized src={author.avatar_url} alt={displayName} className="h-full w-full rounded-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-purple-500">
               {displayName.charAt(0).toUpperCase()}
@@ -509,7 +481,7 @@ export default function PostCard({
         <div className="min-w-0 flex-1">
           <div className="inline-block max-w-full rounded-2xl bg-background px-3 py-2.5">
             <div className="mb-1 flex min-w-0 items-center gap-1">
-              {authorProfileUrl && author?.clickable ? (
+              {authorProfileUrl ? (
                 <Link href={authorProfileUrl} className="truncate text-xs font-semibold text-foreground hover:text-purple-500">
                   {displayName}
                 </Link>
@@ -647,13 +619,13 @@ export default function PostCard({
             className="relative h-11 w-11 overflow-hidden rounded-full transition"
           >
             {anonymousComment ? (
-              <img
+              <NextImage width={176} height={176} loading="eager"
                 src="/anonymous-avatar.png"
                 alt="Anonymous"
                 className="h-full w-full object-cover"
               />
             ) : currentUser?.avatar_url ? (
-              <img
+              <NextImage width={176} height={176} loading="eager" unoptimized
                 src={currentUser.avatar_url}
                 alt={currentUserName}
                 className="h-full w-full object-cover"
@@ -686,7 +658,7 @@ export default function PostCard({
                     anonymousComment ? "bg-purple-500/10" : ""
                   }`}
                 >
-                  <img
+                  <NextImage width={176} height={176} loading="eager"
                     src="/anonymous-avatar.png"
                     alt=""
                     className="h-8 w-8 rounded-full object-cover"
@@ -711,7 +683,7 @@ export default function PostCard({
                 >
                   <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-purple-500/10">
                     {currentUser?.avatar_url ? (
-                      <img
+                      <NextImage width={176} height={176} loading="eager" unoptimized
                         src={currentUser.avatar_url}
                         alt={currentUserName}
                         className="h-full w-full object-cover"
@@ -874,7 +846,7 @@ export default function PostCard({
             className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-sm font-semibold text-white transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-purple-500 sm:h-12 sm:w-12 sm:text-base"
           >
             {post.avatar ? (
-              <img
+              <NextImage width={176} height={176} loading="eager" unoptimized
                 src={post.avatar}
                 alt={post.author}
                 className="h-full w-full object-cover"
@@ -886,13 +858,13 @@ export default function PostCard({
         ) : (
           <div data-post-avatar className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white sm:h-12 sm:w-12 sm:text-base ${post.anonymous ? "bg-purple-500/10 text-purple-500" : "bg-gradient-to-br from-purple-500 to-indigo-600"}`}>
             {post.anonymous ? (
-              <img
+              <NextImage width={176} height={176} loading="eager"
                 src="/anonymous-avatar.png"
                 alt="Anonymous avatar"
                 className="h-full w-full object-cover"
               />
             ) : post.avatar ? (
-              <img
+              <NextImage width={176} height={176} loading="eager" unoptimized
                 src={post.avatar}
                 alt={post.author}
                 className="h-full w-full object-cover"
@@ -1012,7 +984,7 @@ export default function PostCard({
               }`}
             >
               {reactions.map((reaction) => {
-                const active = myReaction === reaction.type;
+                const active = reactionCounts.mine.includes(reaction.type);
 
                 return (
                   <button

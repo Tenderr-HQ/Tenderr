@@ -165,6 +165,9 @@ export interface AvatarHistoryItem {
 }
 
 export interface SessionItem {
+  device_type: string;
+  location: string;
+  is_active: boolean;
   id: string;
   ip: string | null;
   user_agent: string;

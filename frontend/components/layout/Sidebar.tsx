@@ -140,7 +140,14 @@ export default function Sidebar({
         {!collapsed && "Create a post"}
       </button>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-0.5 py-3">
+      <div
+        tabIndex={collapsed ? 0 : undefined}
+        className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-0.5 py-3 ${
+          collapsed
+            ? "overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : ""
+        }`}
+      >
         <nav
           aria-label="Main navigation"
           className="space-y-0.5"

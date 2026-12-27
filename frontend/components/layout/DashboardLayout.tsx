@@ -61,7 +61,7 @@ export default function DashboardLayout({
 
       {/* Main Dashboard Content */}
       <div
-        className={`min-h-screen transition-[padding] duration-300 ${
+        className={`min-h-screen lg:transition-[padding] lg:duration-300 ${
           sidebarCollapsed ? "lg:pl-20" : "lg:pl-64"
         }`}
       >

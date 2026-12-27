@@ -46,7 +46,7 @@ await context.route("**/api/**", async route => {
   if (path.startsWith("accounts/profile/")) {
     lookups++;
     const username=path.split("/")[2];
-    return reply({username,id:username,standing_with:username==="river" && supported,blocked_by_me:username==="blocked",display_name:"River"});
+    return reply({username,id:username,is_private:false,standing_with:username==="river" && supported,blocked_by_me:username==="blocked",display_name:"River"});
   }
   if (path==="accounts/river/stand-with/") {
     toggles++;
@@ -247,6 +247,11 @@ try {
   await finish();
   console.log("PASS profile sizes, keyboard menu, dismissal and removal");
   await go("/profile");
+  const ownCard = page.locator("article").filter({hasText:"Sample body"});
+  await ownCard.getByRole("button",{name:"Choose a reaction"}).first().waitFor();
+  await ownCard.getByRole("button",{name:"Open comments"}).waitFor();
+  await ownCard.getByRole("button",{name:"Save post"}).waitFor();
+  assert.equal(await ownCard.getByRole("button",{name:"Send a private letter"}).count(),0);
   await open(0);
   assert.equal(await page.getByRole("menuitem",{name:/Stand with/i}).count(),0);
   await page.keyboard.press("Escape");

@@ -83,29 +83,45 @@ function CustomDropdown({
       }
     }
 
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    }
-
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
+
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
+
     };
   }, []);
 
   return (
-    <div ref={dropdownRef} className="relative w-full">
+    <div ref={dropdownRef}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onKeyDown={event => {
+        const root = event.currentTarget;
+        const trigger = root.querySelector("button");
+        if (event.key === "Escape" && open) {
+          event.stopPropagation();
+          setOpen(false);
+          trigger?.focus();
+          return;
+        }
+        const key = event.key;
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return;
+        event.preventDefault();
+        setOpen(true);
+        requestAnimationFrame(() => {
+          const items = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="option"]'));
+          const index = items.findIndex(item => item === document.activeElement);
+          const next = key === "Home" ? 0 : key === "End" ? items.length - 1 :
+            key === "ArrowUp" ? (index <= 0 ? items.length - 1 : index - 1) : (index + 1) % items.length;
+          items[next]?.focus();
+        });
+      }} className="relative w-full">
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((previous) => !previous)}
-        className={`flex w-full items-center justify-between rounded-xl border bg-surface-elevated px-4 py-3.5 text-left text-sm shadow-sm outline-none transition-all duration-200 focus-visible:ring-4 focus-visible:ring-purple-500/15 ${
+        className={`flex w-full items-center justify-between rounded-xl border bg-surface-elevated px-4 py-3.5 text-left text-sm shadow-sm outline-none transition-colors duration-200 focus-visible:ring-4 focus-visible:ring-purple-500/15 ${
           open
             ? "border-purple-500 ring-4 ring-purple-500/15"
             : "border-theme hover:border-purple-500/60"
@@ -125,7 +141,7 @@ function CustomDropdown({
 
       {open && (
         <div
-          role="listbox"
+          role="listbox" aria-label={placeholder}
           className="absolute left-0 top-[calc(100%+8px)] z-50 max-h-64 w-full space-y-0.5 overflow-y-auto rounded-xl border border-theme bg-surface p-2 shadow-2xl shadow-black/25 animate-in fade-in slide-in-from-top-2 duration-200"
         >
           {options.map((option) => {
@@ -139,6 +155,7 @@ function CustomDropdown({
                 aria-selected={selected}
                 onClick={() => {
                   onChange(option.value);
+                  dropdownRef.current?.querySelector("button")?.focus();
                   setOpen(false);
                 }}
                 className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left outline-none transition-colors duration-150 focus-visible:bg-purple-500/10 ${
@@ -254,21 +271,21 @@ export default function CreatePostPage() {
     <div className="mx-auto max-w-3xl space-y-7 text-foreground transition-colors duration-200">
       {/* Page heading */}
       <div>
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">
             Create a post
           </h1>
 
-          <div className="group relative">
+          <div className="group sm:relative">
             <button
               type="button"
-              aria-label="Information about creating a post"
-              className="flex items-center justify-center rounded-full text-muted transition hover:text-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+              aria-label="Information about creating a post" aria-describedby="create-post-hint"
+              className="flex size-8 items-center justify-center rounded-full text-muted transition hover:text-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
             >
               <Info size={19} />
             </button>
 
-            <div className="pointer-events-none absolute left-1/2 top-full z-50 mt-3 w-64 -translate-x-1/2 rounded-xl border border-theme bg-surface-elevated p-4 text-left text-xs leading-6 text-foreground opacity-0 shadow-xl shadow-black/20 transition-all duration-200 group-hover:opacity-100 group-focus-within:opacity-100 sm:left-0 sm:translate-x-0">
+            <div id="create-post-hint" role="tooltip" className="pointer-events-none absolute left-0 top-full z-50 mt-3 w-64 max-w-full sm:max-w-none rounded-xl border border-theme bg-surface-elevated p-4 text-left text-xs leading-6 text-foreground opacity-0 shadow-xl shadow-black/20 transition-colors duration-200 group-hover:opacity-100 group-focus-within:opacity-100 sm:left-0 sm:translate-x-0">
               <p className="mb-1 font-semibold text-purple-500">
                 About creating posts
               </p>
@@ -343,7 +360,7 @@ export default function CreatePostPage() {
             placeholder="Start writing your thoughts..."
             rows={7}
             maxLength={maxCharacters}
-            className="w-full resize-y rounded-xl border border-theme bg-surface-elevated px-4 py-4 text-[15px] leading-7 text-foreground shadow-sm outline-none transition-all duration-200 placeholder:text-muted hover:border-purple-500/60 focus:border-purple-500 focus:ring-4 focus:ring-purple-500/15"
+            className="w-full resize-y rounded-xl border border-theme bg-surface-elevated px-4 py-4 text-[15px] leading-7 text-foreground shadow-sm outline-none transition-colors duration-200 placeholder:text-muted hover:border-purple-500/60 focus:border-purple-500 focus:ring-4 focus:ring-purple-500/15"
           />
 
           <div className="flex justify-end">
@@ -445,7 +462,7 @@ export default function CreatePostPage() {
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <Link
             href="/home"
-            className="flex items-center justify-center rounded-xl border border-theme px-6 py-3 text-sm font-semibold text-muted outline-none transition-all duration-200 hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-purple-500/60"
+            className="flex items-center justify-center rounded-xl border border-theme px-6 py-3 text-sm font-semibold text-muted outline-none transition-colors duration-200 hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-purple-500/60"
           >
             Cancel
           </Link>
@@ -453,7 +470,7 @@ export default function CreatePostPage() {
           <button
             type="submit"
             disabled={isPublishing}
-            className="group flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-purple-600/25 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-purple-600/40 focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-lg"
+            className="group flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-purple-600/25 outline-none transition-colors duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-purple-600/40 focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-lg"
           >
             {isPublishing ? "Publishing..." : "Publish post"}
             {!isPublishing && (

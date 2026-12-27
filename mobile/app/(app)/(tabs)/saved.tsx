@@ -1,4 +1,4 @@
-import Section from "@/screens/Section";
-export default function Screen() {
-  return <Section title="Saved" tab />;
+import Home from "@/feed/Home";
+export default function Saved() {
+  return <Home saved />;
 }

@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { getCachedMe } from "@/lib/api/accounts";
 import { toast, reportFailure } from "@/lib/toast";
 
 import { useEffect, useState } from "react";
@@ -39,8 +41,11 @@ export default function DataStorageSettingsPage() {
   const [cancelling, setCancelling] = useState(false);
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const dialog = useDialogFocus<HTMLDivElement>(showDeleteDialog);
+  const [username, setUsername] = useState("");
   const [confirmationUsername, setConfirmationUsername] = useState("");
 
+  const confirmed = !!username && confirmationUsername.trim() === username;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -64,6 +69,9 @@ export default function DataStorageSettingsPage() {
       }
     }
 
+    void getCachedMe().then(me => {
+      if (mounted) setUsername(me.username);
+    }).catch(() => { if (mounted) setUsername(""); });
     loadSettings();
 
     return () => {
@@ -115,14 +123,10 @@ export default function DataStorageSettingsPage() {
     setError("");
 
     try {
-      await requestDataExport();
-
-      toast.success(
-        "Your data export has been requested. You will receive an email when your archive is ready."
-      );
-
-      const updated = await getDataStorageSettings();
-      setSettings(updated);
+      const result = await requestDataExport();
+      if (!result.export_requested_at) throw Error("Missing export timestamp");
+      setSettings(current => current && { ...current, export_requested_at: result.export_requested_at });
+      toast.success("Your data request has been recorded.");
     } catch {
       toast.error("Unable to request your data export. Please try again.");
     } finally {
@@ -131,16 +135,15 @@ export default function DataStorageSettingsPage() {
   }
 
   async function handleDeleteAccount() {
-    if (!settings || deleting) return;
+    if (!settings || deleting || !confirmed) return;
 
     setDeleting(true);
     setError("");
 
     try {
-      await scheduleAccountDeletion();
-
-      const updated = await getDataStorageSettings();
-      setSettings(updated);
+      const result = await scheduleAccountDeletion();
+      if (!result.delete_scheduled_at) throw Error("Invalid deletion response");
+      setSettings(current => current && { ...current, delete_scheduled_at: result.delete_scheduled_at });
 
       setShowDeleteDialog(false);
       setConfirmationUsername("");
@@ -164,10 +167,9 @@ export default function DataStorageSettingsPage() {
     setError("");
 
     try {
-      await cancelAccountDeletion();
-
-      const updated = await getDataStorageSettings();
-      setSettings(updated);
+      const result = await cancelAccountDeletion();
+      if (result.delete_scheduled_at !== null) throw Error("Invalid deletion response");
+      setSettings(current => current && { ...current, delete_scheduled_at: result.delete_scheduled_at });
 
       toast.success("Your scheduled account deletion has been cancelled.");
     } catch {
@@ -261,7 +263,7 @@ export default function DataStorageSettingsPage() {
                   role="switch"
                   aria-checked={settings.auto_save_drafts}
                   aria-label="Auto-save drafts"
-                  disabled={saving !== null}
+                  disabled={saving !== null || exporting || deleting || cancelling}
                   onClick={() => handleToggle("auto_save_drafts")}
                   className={`relative h-6 w-11 shrink-0 rounded-full transition ${
                     settings.auto_save_drafts
@@ -292,7 +294,7 @@ export default function DataStorageSettingsPage() {
                   role="switch"
                   aria-checked={settings.keep_anonymous_history}
                   aria-label="Keep anonymous history"
-                  disabled={saving !== null}
+                  disabled={saving !== null || exporting || deleting || cancelling}
                   onClick={() => handleToggle("keep_anonymous_history")}
                   className={`relative h-6 w-11 shrink-0 rounded-full transition ${
                     settings.keep_anonymous_history
@@ -335,8 +337,7 @@ export default function DataStorageSettingsPage() {
               </h3>
 
               <p className="mt-2 text-xs leading-5 text-muted">
-                We&apos;ll prepare an archive of your account data and
-                send you an email when it&apos;s ready.
+                You can record a request for your data. Archive delivery is currently unavailable.
               </p>
 
               {settings.export_requested_at && (
@@ -351,7 +352,7 @@ export default function DataStorageSettingsPage() {
               <button
                 type="button"
                 onClick={handleExport}
-                disabled={exporting}
+                disabled={exporting || saving !== null || deleting || cancelling}
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {exporting ? (
@@ -410,7 +411,7 @@ export default function DataStorageSettingsPage() {
                   <button
                     type="button"
                     onClick={handleCancelDeletion}
-                    disabled={cancelling}
+                    disabled={cancelling || saving !== null || exporting}
                     className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-theme px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {cancelling && (
@@ -435,11 +436,12 @@ export default function DataStorageSettingsPage() {
 
                   <button
                     type="button"
+                    disabled={!username || saving !== null || exporting}
                     onClick={() => setShowDeleteDialog(true)}
                     className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-red-500/10 px-5 py-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
                   >
                     <Trash2 className="h-4 w-4" />
-                    Schedule account deletion
+                    {username ? "Schedule account deletion" : "Username unavailable"}
                   </button>
                 </>
               )}
@@ -463,10 +465,17 @@ export default function DataStorageSettingsPage() {
       {showDeleteDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div
+            ref={dialog} tabIndex={-1}
+            onKeyDown={event => {
+              if (event.key === "Escape" && !deleting) {
+                setShowDeleteDialog(false);
+                setConfirmationUsername("");
+              }
+            }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-dialog-title"
-            className="w-full max-w-md rounded-2xl border border-red-500/20 bg-surface p-6 shadow-2xl"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-red-500/20 bg-surface p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
@@ -504,7 +513,7 @@ export default function DataStorageSettingsPage() {
               htmlFor="confirm-username"
               className="mt-6 block text-sm font-medium text-foreground"
             >
-              Type your username to confirm
+              Type {username} to confirm
             </label>
 
             <input
@@ -537,12 +546,12 @@ export default function DataStorageSettingsPage() {
                 onClick={handleDeleteAccount}
                 disabled={
                   deleting ||
-                  !confirmationUsername.trim()
+                  !confirmed
                 }
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {deleting && (
-                  <OrnderSpinner size={18} label="Cancelling account deletion" className="text-current" />
+                  <OrnderSpinner size={18} label="Scheduling account deletion" className="text-current" />
                 )}
                 {deleting
                   ? "Scheduling..."
