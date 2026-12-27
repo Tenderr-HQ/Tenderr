@@ -144,23 +144,26 @@ class RegisterView(APIView):
 
 #  Login 
 class LoginView(APIView):
+    """
+    POST /api/auth/login/
+
+    Email + password → tokens. Returns { user, access, refresh }
+    and sets httpOnly cookies.
+
+    Also records a UserSession audit row with the refresh token's
+    JTI so the session can later be revoked individually.
+    """
     permission_classes = [AllowAny]
     throttle_classes = [LoginThrottle]
 
     def post(self, request):
-        serializer = LoginSerializer(data=request.data, context={'request': request})
+        serializer = LoginSerializer(
+            data=request.data, context={'request': request},
+        )
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data['user']
 
-        session = UserSession.objects.create(
-            user=user,
-            ip=client_ip(request),
-            user_agent=user_agent(request),
-            device_name=request.data.get('device_name', ''),
-            device_id=request.data.get('device_id', ''),
-            refresh_jti=refresh.payload['jti'],
-        )
-
+        # Audit the login attempt
         from .models import LoginAttempt
         LoginAttempt.objects.create(
             email=user.email,
@@ -169,14 +172,72 @@ class LoginView(APIView):
             success=True,
         )
 
-        # tokens = issue_tokens(user, request=request)
-        # response = _auth_response(user, tokens)
-        from apps.accounts.services.sessions import issue_and_record_session
-        tokens = issue_and_record_session(user, request=request)
-        response = _auth_response(user, tokens)
+        # Issue tokens
+        tokens = issue_tokens(user, request=request)
 
+        # Record the session with the refresh token's JTI so that
+        # DELETE /api/accounts/me/sessions/<id>/ can revoke this
+        # specific session later.
+        try:
+            refresh = RefreshToken(tokens['refresh'])
+            jti = refresh.payload.get('jti', '')
+        except Exception:
+            # If JTI extraction fails, still create the session
+            # without a JTI — the session row exists for audit
+            # but individual revocation won't work for this row.
+            # Log the failure so it's visible.
+            logger.exception(
+                'Failed to extract refresh JTI for user=%s', user.id,
+            )
+            jti = ''
+
+        UserSession.objects.create(
+            user=user,
+            ip=client_ip(request),
+            user_agent=user_agent(request),
+            refresh_jti=jti,
+        )
+
+        response = _auth_response(user, tokens)
         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
         return response
+
+# class LoginView(APIView):
+#     permission_classes = [AllowAny]
+#     throttle_classes = [LoginThrottle]
+
+#     def post(self, request):
+#         serializer = LoginSerializer(data=request.data, context={'request': request})
+#         serializer.is_valid(raise_exception=True)
+#         user = serializer.validated_data['user']
+
+#         # Audit the login attempt
+#         from .models import LoginAttempt
+#         LoginAttempt.objects.create(
+#             email=user.email,
+#             ip=client_ip(request),
+#             user_agent=user_agent(request),
+#             success=True,
+#         )
+
+#         session = UserSession.objects.create(
+#             user=user,
+#             ip=client_ip(request),
+#             user_agent=user_agent(request),
+#             device_name=request.data.get('device_name', ''),
+#             device_id=request.data.get('device_id', ''),
+#             refresh_jti=refresh.payload['jti'],
+#         )
+
+
+#         # tokens = issue_tokens(user, request=request)
+#         # response = _auth_response(user, tokens)
+#         from apps.accounts.services.sessions import issue_and_record_session
+#         tokens = issue_and_record_session(user, request=request)
+#         response = _auth_response(user, tokens)
+
+#         _set_jwt_cookies(response, tokens['access'], tokens['refresh'])
+#         return response
 
 
 #  OAuth 
