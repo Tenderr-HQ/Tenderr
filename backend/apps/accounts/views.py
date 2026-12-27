@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from django.db.models import Count, Q
 from apps.posts.serializers import PostSerializer
 from apps.posts.models import Post
+from apps.authentications.throttles import AuthMeThrottle
 
 from .models import (
     AvatarUpload,
