@@ -21,23 +21,6 @@
   overflow: hidden;
   box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--border), 0 12px 25px -10px #36155355;
 }
-.ornder-profile-avatar {
-  position: absolute;
-  inset: 40.3% auto auto 50%;
-  transform: translate(-50%,-50%);
-  width: 51%;
-  aspect-ratio: 1;
-  border: 2px solid #ffe8ce;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: linear-gradient(135deg,#fff6ed,#e1cefa);
-  font: 500 clamp(26px,5cqw,46px)/1 Georgia,serif;
-  letter-spacing: -.055em;
-  color: #422957;
-  box-shadow: 0 0 22px #ffd3be55;
-}
 .ornder-profile-name {
   font: 500 clamp(32px,5.9cqw,52px)/1.09 Georgia, "Times New Roman", serif;
   letter-spacing: -.045em;

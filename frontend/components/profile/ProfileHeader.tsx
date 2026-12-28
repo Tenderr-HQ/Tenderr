@@ -23,13 +23,10 @@ export default function ProfileHeader({
   details?: ReactNode;
   navigation: ReactNode;
 }) {
-  const initials = name.trim().split(/\s+/).slice(0, 2)
-    .map((word) => Array.from(word)[0]).join("").toUpperCase();
-
   return (
     <section aria-labelledby="profile-name" className="ornder-profile">
       <div className="ornder-profile-identity">
-        <ProfilePortrait username={username} initials={initials} avatarUrl={avatarUrl} />
+        <ProfilePortrait username={username} avatarUrl={avatarUrl} />
         <div className="min-w-0">
           <div className="ornder-profile-heading flex items-center gap-2">
             <h1 id="profile-name" className="ornder-profile-name">{name}</h1>

@@ -1,16 +1,26 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import Image from "next/image";
 
-// A small night sky unique to the visible handle. No random hydration differences.
-export default function ProfilePortrait({ username, initials, avatarUrl }: {
+export default function ProfilePortrait({ username, avatarUrl }: {
   username: string;
-  initials: string;
   avatarUrl: string | null;
 }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  return (
+    <div className="ornder-profile-portrait" aria-hidden="true">
+      {avatarUrl && avatarUrl !== failedUrl ? (
+        <Image src={avatarUrl} alt="" fill unoptimized className="object-cover"
+          onError={() => setFailedUrl(avatarUrl)} />
+      ) : <DefaultPortrait username={username} />}
+    </div>
+  );
+}
+
+function DefaultPortrait({ username }: { username: string }) {
   const id = useId();
   const seed = Array.from(username).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 1);
   const paint = (name: string) => `url(#${id}-${name})`;
-  return <div className="ornder-profile-portrait" aria-hidden="true">
+  return (
     <svg viewBox="0 0 240 268" className="absolute inset-0 size-full" fill="none">
       <defs>
         <linearGradient id={id+"-sky"} x2="0" y2="1">
@@ -53,9 +63,10 @@ export default function ProfilePortrait({ username, initials, avatarUrl }: {
           <path key={x} transform={`translate(${x} ${x<100?220:231}) scale(${.48+(i*23%9)/12})`}
             d="M0-48L-6-26H-3L-9-15H-5L-12 0H12L5-15H9L3-26H6Z"/>)}
       </g>
+      <g fill="#fff1db" stroke="#513468" strokeWidth="2" strokeLinejoin="round">
+        <circle cx="120" cy="88" r="25"/>
+        <path d="M75 151C75 130 94 119 120 119S165 130 165 151Q165 159 156 159H84Q75 159 75 151Z"/>
+      </g>
     </svg>
-    <div className="ornder-profile-avatar">
-      {avatarUrl ? <Image src={avatarUrl} alt="" width={160} height={160} unoptimized className="size-full object-cover" /> : initials}
-    </div>
-  </div>;
+  );
 }

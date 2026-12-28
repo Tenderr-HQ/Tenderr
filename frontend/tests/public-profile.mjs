@@ -63,7 +63,7 @@ await page.route("**/*", async route=>{
     if(username==="missing") return reply({detail:"Not found"},404);
     if(username==="private" || (username==="forest" && restricted)) return reply({...hidden,username});
     if(username==="denied") return reply({detail:"Denied"},403);
-    return reply({id:username,username,display_name:username,is_private:username==="private",
+    return reply({id:username,username,display_name:username,avatar_url:username==="forest"?"/ornderlogo.jpeg":null,is_private:username==="private",
       has_blocked_me:username==="blocked",blocked_by_me:username==="blocking",standing_with:false});
   }
   if(path==="posts/explore/search") return reply({
@@ -111,6 +111,7 @@ try {
     return style.color!==style.backgroundColor;
   }));
   const portrait=page.locator('[aria-labelledby="profile-name"] .ornder-profile-portrait');
+  assert.equal(await portrait.textContent(),"");
   assert(await portrait.evaluate(el=>{
     const frame=el.getBoundingClientRect(), art=el.querySelector("svg").getBoundingClientRect();
     return frame.width>100 && Math.abs(frame.width-art.width)<1 && Math.abs(frame.height-art.height)<1;
@@ -140,7 +141,15 @@ try {
     await page.waitForTimeout(400);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator("[data-post-header]").first().getByLabel("Verified account").waitFor();
-    console.log("PASS layout",width,theme);
+    const photo=portrait.locator("img");
+    await photo.waitFor();
+    assert(await photo.evaluate(img=>{
+      const frame=img.parentElement.getBoundingClientRect(), rect=img.getBoundingClientRect();
+      return img.naturalWidth>0 && getComputedStyle(img).objectFit==="cover" &&
+        Math.abs(rect.width-frame.width)<1 && Math.abs(rect.height-frame.height)<1;
+    }));
+    assert.equal(await portrait.locator("svg").count(),0);
+    console.log("PASS layout and full-frame photo",width,theme);
   }
   await page.getByLabel("Save post",{exact:true}).first().click();
   await page.getByLabel("Remove saved post",{exact:true}).waitFor();
