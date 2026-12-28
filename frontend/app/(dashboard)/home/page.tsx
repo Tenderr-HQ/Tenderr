@@ -156,11 +156,10 @@ function Feed({ activeTab, select, refresh }: {
         </div>
       </div>
 
-      {activeTab === "for_you" && (
-        <div className="flex items-center justify-end gap-3 text-sm">
-          {missingSeed && <span role="status">Refresh to continue loading posts.</span>}
-          <button type="button" className="min-h-11 font-semibold text-purple-500" onClick={refresh}>Refresh feed</button>
-        </div>
+      {missingSeed && (
+        <p role="status" className="text-sm text-muted">
+          Select For you again to reload the feed.
+        </p>
       )}
 
       {/* Loading State */}

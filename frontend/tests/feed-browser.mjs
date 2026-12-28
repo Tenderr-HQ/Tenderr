@@ -50,7 +50,7 @@ try {
     return route.continue();
   });
   const more=page.getByText("Load more posts",{exact:true});
-  const refresh=()=>page.getByText("Refresh feed",{exact:true}).click();
+  const refresh=()=>tab("For you");
   const tab=name=>page.getByRole("tab",{name,exact:true}).click();
   const row=n=>page.getByText("Fixture row "+n,{exact:true}).first().waitFor();
   const manual=()=>more.evaluate(button=>{button.click();button.click();});
@@ -61,6 +61,7 @@ try {
   assert.ok(seed);
   assert.equal(response.headers()["x-untrusted"],undefined);
   await row(10);
+  assert.equal(await page.getByRole("button",{name:"Refresh feed"}).count(),0);
   assert.deepEqual(calls,[{tab:"for_you"}]);
   const button=name=>page.getByRole("button",{name,exact:true}).first();
   await button("Save post").click();
@@ -108,7 +109,7 @@ try {
   for(const state of ["missing","invalid"]){
     mode=state;
     await refresh();
-    await page.getByText("Refresh to continue loading posts.").waitFor();
+    await page.getByText("Select For you again to reload the feed.").waitFor();
     await row(10);
     assert.equal(await more.count(),0);
   }
@@ -155,7 +156,7 @@ try {
   assert.equal(calls.slice(start+2).filter(call=>!call.seed).length,1);
   console.log("PASS mobile dark scroll and route restoration");
   await page.evaluate(()=>window.dispatchEvent(new Event("ornder:session-change")));
-  await page.getByText("Refresh feed").waitFor({state:"detached"});
+  await page.getByRole("tab",{name:"For you",exact:true}).waitFor({state:"detached"});
   assert.equal((await order()).length,0);
   const unsafe=await page.request.get(origin+"/api/proxy/posts?tab=for_you&unsafe=1");
   assert.equal(unsafe.status(),502);
