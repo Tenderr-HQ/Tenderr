@@ -72,3 +72,13 @@ REACTION_TYPES = (
 FEED_PAGE_SIZE = 20
 COMMENTS_PAGE_SIZE = 20
 LETTERS_PAGE_SIZE = 20
+
+# FOR YOU FEED
+# Posts older than this are excluded from the for_you feed.
+# Shorter than "latest" (7 days) — for_you is a discovery feed
+# for what's happening NOW.
+FOR_YOU_FEED_WINDOW_HOURS = 48
+
+# Default page size for the feed (overrides DRF's PAGE_SIZE
+# if you want feed-specific pagination).
+FOR_YOU_FEED_PAGE_SIZE = 20

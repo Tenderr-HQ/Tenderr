@@ -44,49 +44,67 @@ logger = logging.getLogger(__name__)
 
 
 # Feed
-
 class FeedListView(generics.ListAPIView):
-    """
-    GET /api/posts/
-
-    The home feed. Four tabs share this endpoint:
-
-      ?tab=for_you         (default) — newest approved, block-aware
-      ?tab=most_discussed  — sorted by approved comment count, desc
-      ?tab=latest          — posts from the last 7 days, newest first
-      ?tab=recommended     — engagement-weighted, last 7 days
-
-    Optional filters combine with any tab:
-      ?category=love|life|mental_health|family
-      ?intent=vent|advice|similar|talk
-    """
     serializer_class = PostSerializer
-    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+    permission_classes = [permissions.AllowAny]
+
+    def _resolve_seed(self) -> str:
+        """
+        Determine the seed for this request.
+
+        If the client passed `seed` in the query string, use it.
+        Otherwise generate a new one and cache it on the request
+        so both `get_queryset()` and `list()` see the same value.
+        """
+        if hasattr(self, '_cached_seed'):
+            return self._cached_seed
+
+        seed = self.request.query_params.get('seed', '').strip()
+        if not seed:
+            import uuid
+            seed = str(uuid.uuid4())
+
+        self._cached_seed = seed
+        return seed
 
     def get_queryset(self):
         viewer = self.request.user
-        qs = Post.objects.approved().visible_to(viewer)
+        qs = Post.objects.public().visible_to(viewer)
 
-        # Apply category / intent filters (shared by all tabs)
         category = self.request.query_params.get('category')
         intent = self.request.query_params.get('intent')
         qs = qs.by_category(category).by_intent(intent)
 
-        # Pick the tab
         tab = self.request.query_params.get('tab', 'for_you')
+
         if tab == 'most_discussed':
-            qs = qs.order_by_most_discussed()
-        elif tab == 'latest':
-            qs = qs.latest_7_days()
-        elif tab == 'recommended':
-            qs = qs.order_by_recommended()
-        else:  # for_you (default)
-            qs = qs.for_you()
+            return qs.order_by_most_discussed()
+        if tab == 'latest':
+            return qs.latest_7_days()
+        if tab == 'recommended':
+            return qs.order_by_recommended()
+
+        # for_you — use the seed
+        seed = self._resolve_seed()
+        qs = qs.for_you(seed=seed)
 
         return (
             qs.select_related('author')
             .prefetch_related('reactions', 'saved_by')
         )
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+
+        # Return the seed header on the first for_you request
+        # (client didn't send one, we generated it)
+        tab = request.query_params.get('tab', 'for_you')
+        client_seed = request.query_params.get('seed', '').strip()
+
+        if tab == 'for_you' and not client_seed:
+            response['X-Feed-Seed'] = self._resolve_seed()
+
+        return response
 
 
 class MyPostsView(generics.ListAPIView):
