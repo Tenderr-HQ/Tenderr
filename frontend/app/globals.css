@@ -138,8 +138,8 @@ html[data-reduce-motion="true"] *::after {
 
 /* Shared page motion and Ornder loading indicator */
 .route-enter {
-  animation: routeEnter 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  transform-origin: top center;
+  animation: routeEnter 260ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  /* A persistent transform would anchor fixed overlays to the entire route. */
 }
 
 .ornder-spinner {
@@ -193,7 +193,7 @@ html[data-reduce-motion="true"] *::after {
 
 @keyframes routeEnter {
   from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes ornderOrbit {

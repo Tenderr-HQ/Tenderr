@@ -71,7 +71,7 @@ export default function PublicProfilePosts({ username }: { username: string }) {
     <div className="space-y-4" aria-busy={status === "loading"}>
       {posts.map(post => (
         <div key={post.id}>
-          <PostCard post={mapPostToCardData(post)} showCategory showAuthorLink />
+          <PostCard post={mapPostToCardData(post)} showAuthorLink />
           <Link href={`/post/${encodeURIComponent(post.id)}`} prefetch={false}
             className="mt-1 inline-block px-3 py-2 text-sm text-muted underline">
             Open post
