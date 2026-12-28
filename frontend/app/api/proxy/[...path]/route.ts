@@ -164,6 +164,20 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
       if (!Array.isArray(page?.results)) return persist(failure(502, "Invalid notification page."), updated);
       return persist(NextResponse.json({ ...page, results: page.results.map(protectNotification) }, { headers }), updated);
     }
+    if (endpoint === "posts" && method === "GET" && status === 200 && url.searchParams.get("tab") === "for_you") {
+      const page = await upstream.json();
+      const seed = upstream.headers.get("X-Feed-Seed");
+      if (seed) headers.set("X-Feed-Seed", seed);
+      if (page.next) {
+        const next = new URL(page.next, url);
+        const expected = Number(url.searchParams.get("page") ?? 1) + 1;
+        if (next.origin !== url.origin || next.pathname !== url.pathname ||
+            next.username || next.password || next.searchParams.get("page") !== String(expected)) {
+          return persist(failure(502, "Invalid feed pagination."), updated);
+        }
+      }
+      return persist(NextResponse.json(maskContent(page), { headers }), updated);
+    }
     if (!empty && status < 300 && (["posts", "communities", "moderation"].includes(path[0]) ||
         (path[0] === "accounts" && path.includes("posts")))) {
       return persist(NextResponse.json(maskContent(await upstream.json()), { status, headers }), updated);

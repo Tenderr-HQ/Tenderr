@@ -38,6 +38,11 @@ post=Post.objects.get()
 assert post.status=="approved"
 base=f"posts/{post.pk}/"
 
+if "--feed" in sys.argv:
+    from feed_contract import verify
+    verify(a, b, post, client)
+    sys.exit(0)
+
 if "--private" in sys.argv:
     from private_profile_contract import verify
     verify(a, b, client, request)
