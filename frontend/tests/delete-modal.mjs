@@ -36,7 +36,7 @@ await page.route("**/*", async route=>{
   if(url.origin!==origin) return route.abort();
   if(!url.pathname.startsWith("/api/")) return route.continue();
   const path=url.pathname.replace("/api/proxy/","").replace(/\/$/,"");
-  const reply=json=>route.fulfill({json,headers:{"x-ornder-access-for":"1800"}});
+  const reply=json=>route.fulfill({json,headers:{"x-ornder-access-for":"1800",...(path==="posts"?{"x-feed-seed":"a0000000-0000-4000-8000-000000000001"}:{})}});
   if(path==="accounts/me") return reply({id:"me",username:"reader",display_name:"Reader",is_email_verified:true});
   if(path==="accounts/me/stand-with") return reply(list(["amara",long].map(username=>({target:{id:username,username,is_private:false}}))));
   if(path.startsWith("accounts/profile/")) return reply({id:"author",username:path.split("/")[2],is_private:false,standing_with:true});
@@ -84,7 +84,7 @@ try {
     await buttons.first().waitFor();
     await delay(500);
     if(path==="/home" && !before){
-      await page.getByText("Load more posts",{exact:true}).click();
+      await page.getByText("Load more posts",{exact:true}).evaluate(button => button.click());
       await buttons.nth(59).waitFor();
     }
     for(const [width,height] of [[1440,950],[360,640],[768,900],[1060,180]]){

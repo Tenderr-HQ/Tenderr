@@ -58,14 +58,22 @@ export async function getFeed(
     category?: PostCategory;
     intent?: PostIntent;
     page?: number;
+    seed?: string;
   } = {},
   signal?: AbortSignal,
-): Promise<Paginated<PostDto>> {
-  const { data } = await apiClient.get<Paginated<PostDto>>("posts/", {
-    params, signal,
+): Promise<Paginated<PostDto> & { feedSeed: string | null }> {
+  const { seed, ...query } = params;
+  const forYou = query.tab === "for_you";
+  const continuation = forYou && (query.page ?? 1) > 1;
+  if (forYou && query.page === 1) delete query.page;
+  const { data, headers } = await apiClient.get<Paginated<PostDto>>("posts/", {
+    params: continuation && seed ? { ...query, seed } : query, signal,
   });
 
-  return data;
+  const generated = headers["x-feed-seed"];
+  const valid = typeof generated === "string" &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(generated);
+  return { ...data, feedSeed: continuation ? seed ?? null : forYou && valid ? generated : null };
 }
 
 /**
