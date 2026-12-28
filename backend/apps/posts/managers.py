@@ -178,7 +178,7 @@ class PostQuerySet(models.QuerySet):
         """
         from django.utils import timezone
         from django.db.models import F, Value, CharField
-        from django.db.models.functions import Concat, MD5
+        from django.db.models.functions import Concat, MD5, Cast
         from datetime import timedelta
 
         from apps.posts.constants import FOR_YOU_FEED_WINDOW_HOURS
@@ -197,14 +197,14 @@ class PostQuerySet(models.QuerySet):
         # Annotate with a deterministic hash of (post_id + seed).
         # Each post gets a unique hash per seed.
         return qs.annotate(
-            _shuffle_key=MD5(
-                Concat(
-                    F('id').cast(CharField()),
-                    Value(seed),
-                    output_field=CharField(),
-                )
-            ),
-        ).order_by('_shuffle_key')
+        _shuffle_key=MD5(
+            Concat(
+                Cast(F('id'), CharField()),
+                Value(seed),
+                output_field=CharField(),
+            )
+        ),
+    ).order_by('_shuffle_key')
 
     def latest_7_days(self):
         """
