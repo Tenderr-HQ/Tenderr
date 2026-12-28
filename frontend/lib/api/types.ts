@@ -63,7 +63,7 @@ export interface PublicUserDto {
   username: string;
   display_name: string;
   avatar_url: string | null;
-  bio: string;
+  bio: string | null;
   is_verified_admin: boolean;
   is_private: boolean;
 
@@ -165,6 +165,7 @@ export interface AvatarHistoryItem {
 }
 
 export interface SessionItem {
+  is_current?: boolean;
   device_type: string;
   location: string;
   is_active: boolean;
@@ -224,6 +225,8 @@ export interface ReactionSummary {
 }
 
 export interface PostDto {
+  is_removed?: boolean;
+  status?: string;
   id: string;
   content: string;
   category: PostCategory;
@@ -253,6 +256,8 @@ export interface CreatePostPayload {
 // ────────────────────────────────────────────────────────────
 
 export interface CommentDto {
+  is_mine?: boolean;
+  can_delete?: boolean;
   id: string;
   post: string;
   parent: string | null;

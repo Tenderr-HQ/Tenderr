@@ -43,6 +43,7 @@ await context.route("**/api/**", async route => {
     if (url.searchParams.get("page")==="1") return reply(list([], "page2"));
     return reply(list(supported ? [{target:{username:"river"}}] : []));
   }
+  if (path==="accounts/profile/river/posts/") return reply(list([post,posts[1]]));
   if (path.startsWith("accounts/profile/")) {
     lookups++;
     const username=path.split("/")[2];
@@ -56,7 +57,11 @@ await context.route("**/api/**", async route => {
     return reply({standing_with:supported});
   }
   if (path==="posts/explore/search/") return reply({users:list([{username:"river",id:"river",display_name:"River"}]),posts:list([post]),communities:list([])});
-  if (path==="posts/mine/") return reply(list([posts[4]]));
+  if (path==="posts/mine/") return reply(list([
+    {...posts[4],status:"approved",is_removed:false},
+    {...posts[4],id:"unknown",content:"History record"},
+    {...posts[4],id:"deleted",content:"Deleted canary",is_removed:true}
+  ]));
   if (path==="posts/" || path==="posts/saved/") return reply(list(posts));
   if (path==="accounts/me/companions/") return reply(list([{id:1,peer,status:"accepted",created_at:post.created_at}]));
   if (path==="posts/first/comments/") return reply(list([comment,{...comment,id:"c2",is_anonymous:true,replies_count:0}]));
@@ -251,6 +256,11 @@ try {
   await ownCard.getByRole("button",{name:"Choose a reaction"}).first().waitFor();
   await ownCard.getByRole("button",{name:"Open comments"}).waitFor();
   await ownCard.getByRole("button",{name:"Save post"}).waitFor();
+  const history=page.locator("article").filter({hasText:"History record"});
+  await history.waitFor();
+  assert.equal(await history.getByRole("button",{name:"Choose a reaction"}).count(),0);
+  assert.equal(await page.getByText("Deleted canary").count(),0);
+  await page.getByText("Deleted post",{exact:true}).waitFor();
   assert.equal(await ownCard.getByRole("button",{name:"Send a private letter"}).count(),0);
   await open(0);
   assert.equal(await page.getByRole("menuitem",{name:/Stand with/i}).count(),0);

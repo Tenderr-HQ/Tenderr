@@ -7,8 +7,7 @@ import Link from "next/link";
 
 import { getMyPosts } from "@/lib/api/posts";
 import type { PostDto } from "@/lib/api/types";
-import PostCard from "@/components/posts/PostCard";
-import { mapPostToCardData } from "@/components/posts/post-card-utils";
+import PostHistory from "@/components/posts/PostHistory";
 
 export default function MyPostsPage() {
   const [posts, setPosts] = useState<PostDto[]>([]);
@@ -75,11 +74,8 @@ export default function MyPostsPage() {
         <div className="mt-5 space-y-4">
           {posts.length > 0 ? (
             posts.map((post) => (
-              <PostCard
-                key={post.id}
-                post={mapPostToCardData(post)}
-                onArchived={() => setPosts((current) => current.filter((item) => item.id !== post.id))}
-              />
+              <PostHistory key={post.id} post={post}
+                onArchived={() => setPosts(current => current.filter(item => item.id !== post.id))} />
             ))
           ) : (
             <div className="rounded-2xl border border-theme bg-surface px-5 py-14 text-center">

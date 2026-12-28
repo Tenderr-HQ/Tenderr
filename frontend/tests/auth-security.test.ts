@@ -415,9 +415,18 @@ test("profile proxy denies private stubs, missing profiles and unverified subrou
     assert.deepEqual(await response.json(), {detail: "Profile not available"});
   }
   const before = calls;
+  let listReads = 0;
+  global.fetch = async url => {
+    if (String(url).endsWith("/accounts/me/")) return json(user);
+    calls++;
+    if (String(url).endsWith("/posts/")) listReads++;
+    return json(profile);
+  };
   assert.equal((await api(request("GET", old), path+"/posts")).status, 404);
+  assert.equal(listReads, 0);
+  assert.equal((await api(request("GET", old), path+"/unverified")).status, 404);
   assert.equal((await api(request("GET", ""), path)).status, 401);
-  assert.equal(calls, before);
+  assert.equal(calls, before + 1); // One privacy preflight and zero list calls.
   global.fetch = async url => String(url).endsWith("/accounts/me/") ? json(user) : json({...profile, is_private:false});
   const response = await api(request("GET", old), path);
   assert.equal(response.status, 200);
@@ -450,4 +459,36 @@ test("private blocked accounts retain only the handle required to unblock", asyn
     json({results:[{blocked:{username:"forest", is_private:true, bio:"hidden", avatar_url:"/hidden"}}]});
   const response = await api(request("GET", old), "accounts/blocks");
   assert.deepEqual((await response.json()).results[0].blocked,{username:"forest",is_private:true});
+});
+
+test("profile posts reject unsafe pagination and omit anonymous or restricted rows",async()=>{
+  const row={id:"r",is_mine:false,is_anonymous:false,author_info:{type:"public",username:"forest",clickable:true}};
+  for(const unsafe of [false,true]){
+    global.fetch=async url=>{
+      if(String(url).endsWith("/accounts/me/")) return json(user);
+      if(String(url).endsWith("/forest/")) return json({id:"f",username:"forest",is_private:false});
+      return json({next:unsafe?"https://other.test/api/accounts/profile/forest/posts/?page=2":"?page=2",
+        results:[row,{...row,is_anonymous:true},{...row,is_flagged:true},{...row,is_removed:true}]});
+    };
+    const response=await api(request("GET",old),"accounts/profile/forest/posts");
+    assert.equal(response.status,unsafe?502:200);
+    if(!unsafe) assert.deepEqual((await response.json()).results,[row]);
+  }
+});
+
+test("logout-all requires trusted origin and confirmed upstream success before clearing cookies",async()=>{
+  assert.equal((await auth("logout-all",old,{origin:"https://other.test"})).status,403);
+  for(const status of [503,429,200]){
+    global.fetch=async (url,init)=>{
+      assert.equal(new URL(String(url)).pathname,"/api/auth/logout-all/");
+      assert.equal(new Headers(init?.headers).get("authorization"),"Bearer previous");
+      assert.deepEqual(JSON.parse(String(init?.body)),{});
+      return json({detail:"fixture"},status);
+    };
+    const result=await auth("logout-all",old);
+    assert.equal(result.status,status);
+    for(const name of [accessName,refreshName]){
+      assert.equal(result.cookies.get(name)?.value,status===200?"":undefined);
+    }
+  }
 });

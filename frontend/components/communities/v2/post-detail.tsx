@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmMutation from "@/components/ConfirmMutation";
 import { RelationshipBadge } from "@/components/identity/UnityBadge";
 import { toast } from "@/lib/toast";
 
@@ -7,7 +8,7 @@ import { useCallback, useRef, useState } from "react";
 import { FileText, PenLine } from "lucide-react";
 import Link from "next/link";
 import { getPublicProfile } from "@/lib/api/accounts";
-import { communityError, getCommunityHub, createCommunityPostComment, getCommunityPost, getCommunityPostComments, getCommunityPostsV2, getCommunityV2, getNextCommunityPage, canReview, isCommunityModerator, visiblePost, removeCommunityComment, warnCommunityMember } from "@/lib/api/communities-v2";
+import { communityError, getCommunityHub, createCommunityPostComment, getCommunityPost, getCommunityPostComments, getCommunityPostsV2, getCommunityV2, getNextCommunityPage, canReview, isCommunityModerator, visiblePost, deleteCommunityComment, removeCommunityComment, warnCommunityMember } from "@/lib/api/communities-v2";
 import type { CommunityCommentDto, CommunityKind, CommunityPostV2 } from "@/lib/api/communities-v2";
 import { ApiError } from "@/lib/api/errors";
 import { CommunityIcon, findCommunities } from "./hub";
@@ -83,7 +84,7 @@ export default function CommunityPostDetail({ id, slug, kind, communityId }: { i
             toast.success(`Warning issued. ${result.warning_count} total warnings.${result.is_suspended ? " This member is suspended." : ""}`);
           }} />}
         </article>
-        {post.status === "approved" && <CommunityComments key={post.id} postId={post.id} canModerate={canModerate} staff={isCommunityModerator(community.viewer_role)} canWrite={!community.viewer_is_suspended} />}
+        {post.status === "approved" && <CommunityComments updatePost={result.refresh} key={post.id} postId={post.id} canModerate={canModerate} staff={isCommunityModerator(community.viewer_role)} canWrite={!community.viewer_is_suspended} />}
       </>;
     })()}
   </main>;
@@ -93,7 +94,7 @@ function chronological(a: CommunityCommentDto, b: CommunityCommentDto) {
   return Date.parse(a.created_at) - Date.parse(b.created_at);
 }
 
-function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: boolean; postId: string; canModerate: boolean; canWrite: boolean }) {
+function CommunityComments({ postId, canModerate, canWrite, staff, updatePost }: { updatePost: () => void; staff: boolean; postId: string; canModerate: boolean; canWrite: boolean }) {
   const endpoint = `communities/posts/${postId}/comments/`;
   const load = useCallback(() => getCommunityPostComments(postId), [postId]);
   const comments = usePaged(load, endpoint, "Comments are currently unavailable.");
@@ -114,6 +115,18 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
     return <article key={comment.id} className={`${isReply ? "ml-4 border-l border-theme pl-3 sm:ml-9" : "border-b border-theme pb-4"} space-y-2`}>
       <div className="flex flex-wrap items-center gap-2">
         <CommunityAuthor createdAt={comment.created_at} author={comment.author_info} anonymous={comment.is_anonymous} />
+        {!canModerate && comment.can_remove === true && <details className="ml-auto">
+          <summary className="cursor-pointer list-none px-2 text-lg" aria-label="Comment actions">&#8943;</summary>
+          <ConfirmMutation action={isReply ? "Delete reply" : "Delete comment"}
+            title={isReply ? "Delete this reply?" : "Delete this comment and its replies?"}
+            description={isReply ? "This reply will be removed." : "Any replies will also be removed."}
+            run={async () => {
+              await deleteCommunityComment(comment.id);
+              setRemoved(previous => ({ ...previous, [comment.id]: comment.parent ?? null }));
+              if (reply?.id === comment.id) setReply(undefined);
+              updatePost();
+            }} />
+        </details>}
         {canModerate && comment.can_remove !== false && <details className="ml-auto">
           <summary className="cursor-pointer list-none px-2 text-lg" aria-label="Comment actions">⋯</summary>
           <button className={button} onClick={() => setRemoving(comment.id)}>Remove</button>
@@ -157,6 +170,7 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
         const comment = await createCommunityPostComment(postId, { content: text.trim(), parent: reply?.id ?? null, is_anonymous: !staff && anonymous });
         if (!comment.id || (comment.parent ?? null) !== (reply?.id ?? null)) throw new Error("Comment was not confirmed.");
         setCreated(previous => [...previous, comment]);
+        updatePost();
         setReply(undefined);
         setText("");
         setAnonymous(true);
@@ -170,6 +184,7 @@ function CommunityComments({ postId, canModerate, canWrite, staff }: { staff: bo
     </form>}
     {removing && <ConfirmAction title="Remove comment" reason close={() => setRemoving(undefined)} run={async reason => {
       await removeCommunityComment(removing, reason);
+      updatePost();
       toast.success("Comment removed.");
       const parent = rows.find(row => row.id === removing)?.parent ?? null;
       setRemoved(previous => ({ ...previous, [removing]: parent }));

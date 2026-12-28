@@ -125,6 +125,11 @@ export const getCommunityPostComments = (id: string) =>
   read<Paginated<CommunityCommentDto>>(`communities/posts/${id}/comments/`);
 export const createCommunityPostComment = (id: string, payload: { content: string; parent?: string | null; is_anonymous: boolean }) =>
   write<CommunityCommentDto>(`communities/posts/${id}/comments/create/`, payload);
+export async function deleteCommunityComment(id: string) {
+  // The staging URLconf uses /delete/ for author deletion. /remove/ is moderation.
+  const response = await apiClient.delete(`communities/posts/comments/${encodeURIComponent(id)}/delete/`);
+  if (response.status !== 204) throw Error("Comment deletion not confirmed");
+}
 export const removeCommunityComment = (id: string, reason = "") =>
   write<void>(`communities/posts/comments/${id}/remove/`, { reason });
 export const pinCommunityPost = (slug: string, id: string) =>

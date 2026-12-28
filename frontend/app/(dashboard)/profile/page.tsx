@@ -15,8 +15,7 @@ import type { CommunityDto, MeDto, MembershipDto, PostDto } from "@/lib/api/type
 import { CalendarDays, Pencil, Users } from "lucide-react";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
-import PostCard from "@/components/posts/PostCard";
-import { mapPostToCardData } from "@/components/posts/post-card-utils";
+import PostHistory from "@/components/posts/PostHistory";
 
 const profileSections = ["Posts", "Communities", "About"] as const;
 
@@ -369,11 +368,8 @@ export default function ProfilePage() {
           ) : (
             <>
               {posts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={mapPostToCardData(post)}
-                  onArchived={() => setPosts((current) => current.filter((item) => item.id !== post.id))}
-                />
+                <PostHistory key={post.id} post={post}
+                  onArchived={() => setPosts(current => current.filter(item => item.id !== post.id))} />
               ))}
 
               {/* Infinite scroll trigger */}

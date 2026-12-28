@@ -171,7 +171,15 @@ export async function loginWithOAuth(
  * The caller should navigate to /login after success.
  */
 export async function logout(): Promise<void> {
-  const { data } = await authClient.post("logout");
+  return signOut("logout");
+}
+
+export async function logoutAll(): Promise<void> {
+  return signOut("logout-all");
+}
+
+async function signOut(action: "logout" | "logout-all") {
+  const { data } = await authClient.post(action);
   if (!data?.localLogout) throw new Error("Local sign-out was not confirmed.");
   resetViewer();
   try { sessionStorage.setItem("ornder:auth-feedback", "logout"); } catch { /* Storage disabled */ }

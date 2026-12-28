@@ -36,6 +36,8 @@ import {
   deletePost,
   toggleSavePost,
 } from "@/lib/api/posts";
+import DeleteComment from "./DeleteComment";
+import { useRemovedPosts } from "@/lib/api/removed-posts";
 import { getCachedMe } from "@/lib/api/accounts";
 import VerifiedAdminBadge from "@/components/identity/VerifiedAdminBadge";
 import PostHeader from "@/components/posts/PostHeader";
@@ -80,6 +82,7 @@ export type PostCardData = {
 
 type PostCardProps = {
   post: PostCardData;
+  historyOnly?: boolean;
   showAuthorLink?: boolean;
   onArchived?: () => void;
   onSavedChange?: (saved: boolean) => void;
@@ -87,6 +90,7 @@ type PostCardProps = {
 
 export default function PostCard({
   post,
+  historyOnly = false,
   showAuthorLink = true,
   onArchived,
   onSavedChange,
@@ -103,13 +107,14 @@ export default function PostCard({
 
   const [saved, setSaved] = useState(post.saved ?? false);
   const [saveLoading, setSaveLoading] = useState(false);
-  const [isArchived, setIsArchived] = useState(false);
+  const removedPosts = useRemovedPosts();
   const [expanded, setExpanded] = useState(false);
   const [isClamped, setIsClamped] = useState(false);
 
   // Comments state
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentsList, setCommentsList] = useState<CommentDto[]>([]);
+  const [threadCount, setThreadCount] = useState(0);
   const [commentsCount, setCommentsCount] = useState(post.comments ?? 0);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsLoaded, setCommentsLoaded] = useState(false);
@@ -259,7 +264,8 @@ export default function PostCard({
       const results = response.results ?? [];
 
       setCommentsList(results);
-      setCommentsCount(response.count ?? results.length);
+      // The list counts roots. The post total also includes replies.
+      setThreadCount(response.count ?? results.length);
       setCommentsLoaded(true);
     } catch (error) {
       console.error("Could not load comments:", error);
@@ -318,8 +324,9 @@ export default function PostCard({
         );
       } else {
         setCommentsList((current) => [...current, newComment]);
-        setCommentsCount((current) => current + 1);
+        setThreadCount(current => current + 1);
       }
+      setCommentsCount(current => current + 1);
 
       setCommentContent("");
       setAnonymousComment(true);
@@ -415,7 +422,6 @@ export default function PostCard({
 
   const handleArchive = async () => {
     await deletePost(String(post.id));
-    setIsArchived(true);
     onArchived?.();
   };
 
@@ -443,7 +449,7 @@ export default function PostCard({
   const showVerifiedBadge =
     !post.anonymous && post.verified === true;
 
-  if (isArchived) return null;
+  if (removedPosts.has(String(post.id))) return null;
 
   const intentLabels: Record<PostIntent, string> = {
     vent: "Just venting",
@@ -505,7 +511,32 @@ export default function PostCard({
             </p>
           </div>
 
-          <ReportContentButton type="comment" id={comment.id} />
+          <div className="flex flex-wrap items-center gap-2">
+            <ReportContentButton type="comment" id={comment.id} />
+            <DeleteComment comment={comment} viewer={currentUser} ownPost={post.isMine === true}
+              disabled={commentSubmitting || repliesLoading.includes(comment.id)}
+              removed={() => {
+                const parent = comment.parent;
+                const removedCount = parent ? 1 : 1 + (comment.replies_count ?? 0);
+                setCommentsCount(count => Math.max(0, count - removedCount));
+                if (parent) {
+                  setCommentReplies(current => ({ ...current, [parent]: (current[parent] ?? []).filter(row => row.id !== comment.id) }));
+                  setCommentsList(rows => rows.map(row => row.id === parent
+                    ? { ...row, replies_count: Math.max(0, row.replies_count - 1) } : row));
+                } else {
+                  setCommentsList(rows => rows.filter(row => row.id !== comment.id));
+                  setThreadCount(count => Math.max(0, count - 1));
+                  setExpandedReplies(ids => ids.filter(id => id !== comment.id));
+                  setCommentReplies(current => {
+                    const next = { ...current };
+                    delete next[comment.id];
+                    return next;
+                  });
+                  setReplyTo(current => current?.id === comment.id ? null : current);
+                }
+                commentInputRef.current?.focus({ preventScroll: true });
+              }} />
+          </div>
 
           {!isReply && comment.can_reply && (
             <button
@@ -813,9 +844,9 @@ export default function PostCard({
           </button>
         )}
 
-        {commentsLoaded && commentsList.length < commentsCount && (
+        {commentsLoaded && commentsList.length < threadCount && (
           <p className="mt-3 text-center text-xs text-muted">
-            Showing {commentsList.length} of {commentsCount} comments.
+            Showing {commentsList.length} of {threadCount} top-level comments.
           </p>
         )}
       </div>
@@ -924,7 +955,7 @@ export default function PostCard({
       )}
 
       {/* Support Bar for posts where comments are disabled */}
-      {!post.allowComments && (
+      {!historyOnly && !post.allowComments && (
         <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-purple-500/5 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">
@@ -951,7 +982,7 @@ export default function PostCard({
       )}
 
       {/* Engagement */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-theme pt-3 sm:mt-5 sm:gap-3">
+      {!historyOnly && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-theme pt-3 sm:mt-5 sm:gap-3">
         <div className="flex items-center gap-0.5 sm:gap-1">
 
           {/* Reaction selector */}
@@ -1075,7 +1106,7 @@ export default function PostCard({
             />
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* Desktop inline comments */}
       {post.allowComments && commentsOpen && (
