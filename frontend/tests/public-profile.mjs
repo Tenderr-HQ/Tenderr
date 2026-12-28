@@ -104,6 +104,17 @@ try {
   await visit("river");
   await page.waitForURL(origin+"/profile");
   assert.equal(ownLookups,0);
+  const edit=page.getByRole("link",{name:"Edit profile",exact:true}).first();
+  await edit.waitFor();
+  assert(await edit.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return style.color!==style.backgroundColor;
+  }));
+  const portrait=page.locator('[aria-labelledby="profile-name"] .ornder-profile-portrait');
+  assert(await portrait.evaluate(el=>{
+    const frame=el.getBoundingClientRect(), art=el.querySelector("svg").getBoundingClientRect();
+    return frame.width>100 && Math.abs(frame.width-art.width)<1 && Math.abs(frame.height-art.height)<1;
+  }));
   console.log("PASS missing, denied, private stub, no flash or post reads, owner redirect");
   await visit("empty");
   await visible("No public posts available.");

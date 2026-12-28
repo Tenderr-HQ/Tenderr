@@ -302,7 +302,7 @@ export default function ProfilePage() {
         actions={
           <Link
             href="/settings/edit-profile"
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-theme px-3.5 text-sm font-semibold text-foreground transition hover:border-purple-500/60 hover:bg-purple-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
+            className="inline-flex min-h-11 items-center gap-2 ornder-profile-edit rounded-xl px-5 text-sm font-semibold transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
           >
             <Pencil size={15} aria-hidden="true" />
             Edit profile

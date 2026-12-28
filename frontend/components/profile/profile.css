@@ -1,0 +1,99 @@
+.ornder-profile {
+  container-type: inline-size;
+  background: radial-gradient(ellipse at 8% 12%, var(--primary-soft), transparent 68%), var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  box-shadow: 0 10px 36px #25113c08;
+}
+.ornder-profile-identity {
+  display: grid;
+  grid-template-columns: 29% minmax(0,1fr);
+  align-items: center;
+  gap: 6%;
+  padding: 5cqw 6cqw;
+}
+.ornder-profile-portrait {
+  position: relative;
+  aspect-ratio: 240/268;
+  width: 100%;
+  max-width: 228px;
+  border-radius: 50% 50% 12% 12% / 45% 45% 11% 11%;
+  overflow: hidden;
+  box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--border), 0 12px 25px -10px #36155355;
+}
+.ornder-profile-avatar {
+  position: absolute;
+  inset: 40.3% auto auto 50%;
+  transform: translate(-50%,-50%);
+  width: 51%;
+  aspect-ratio: 1;
+  border: 2px solid #ffe8ce;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(135deg,#fff6ed,#e1cefa);
+  font: 500 clamp(26px,5cqw,46px)/1 Georgia,serif;
+  letter-spacing: -.055em;
+  color: #422957;
+  box-shadow: 0 0 22px #ffd3be55;
+}
+.ornder-profile-name {
+  font: 500 clamp(32px,5.9cqw,52px)/1.09 Georgia, "Times New Roman", serif;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+.ornder-profile-actions > div { align-items: center; }
+.ornder-profile a.ornder-profile-edit {
+  color: var(--background);
+  background: var(--foreground);
+}
+.ornder-profile-actions button.bg-purple-600 {
+  min-height: 44px;
+  background: #6934b5;
+  color: white;
+}
+.ornder-profile-actions button.bg-purple-600:hover { background: #57289b; }
+.ornder-profile-tabs {
+  display:flex;
+  gap: 4px;
+  padding: 7px;
+  margin: 0 2.5cqw 2.5cqw;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: color-mix(in srgb,var(--background) 74%,transparent);
+}
+.ornder-profile-tabs button {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: max(13px,.94rem);
+  font-weight: 600;
+  color: var(--muted);
+}
+.ornder-profile-tabs button:hover { color: var(--foreground); }
+.ornder-profile-tabs button[aria-pressed=true] {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 2px 8px #1c0e3514, 0 0 0 1px var(--border);
+}
+.ornder-profile-tabs button[aria-pressed=true] svg { color: var(--primary-hover); }
+@container (max-width: 535px) {
+  .ornder-profile-identity {
+    grid-template-columns: minmax(0,1fr);
+    gap: 20px;
+    padding: 28px 5cqw 22px;
+    text-align: center;
+  }
+  .ornder-profile-portrait { width: clamp(132px,40cqw,172px); justify-self: center; }
+  .ornder-profile-identity :is(.ornder-profile-heading,.ornder-profile-details,.ornder-profile-actions > div,.ornder-profile-actions > div > div > div) { justify-content: center; }
+}
+@container (max-width: 390px) {
+  .ornder-profile-tabs { padding: 5px; }
+  .ornder-profile-tabs button { gap: 4px; font-size: 12px; }
+  .ornder-profile-tabs button svg { display:none; }
+}
