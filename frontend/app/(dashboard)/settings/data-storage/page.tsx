@@ -463,7 +463,7 @@ export default function DataStorageSettingsPage() {
 
       {/* Delete confirmation dialog */}
       {showDeleteDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4">
           <div
             ref={dialog} tabIndex={-1}
             onKeyDown={event => {
