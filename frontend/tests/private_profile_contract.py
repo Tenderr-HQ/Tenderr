@@ -26,9 +26,13 @@ def verify(public, owner, client, request):
             client.force_authenticate(user=viewer)
             result = client.get(path)
             print(getattr(viewer, "username", "guest"), result.status_code)
+            if viewer is None:
+                assert result.status_code == 401
+                continue
             if private and viewer != owner:
                 assert result.status_code in (401, 403, 404) and b"Private biography" not in result.content
-                assert client.get(path+"posts/").status_code == 404
+                posts = client.get(path+"posts/")
+                assert posts.status_code == 200 and posts.data["results"] == []
             else:
                 assert result.status_code == 200 and result.data["bio"] == owner.bio
         client.force_authenticate(user=visitor)

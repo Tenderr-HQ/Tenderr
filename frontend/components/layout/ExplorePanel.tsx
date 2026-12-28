@@ -38,7 +38,10 @@ type DiscoveryTab = "for-you" | "trending" | "communities";
 const HISTORY_KEY = "Ornder_explore_search_history";
 const MAX_HISTORY = 15;
 
+import { useRemovedPosts } from "@/lib/api/removed-posts";
+
 export default function ExplorePanel() {
+  const removed = useRemovedPosts();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResults | null>(null);
   const [activeTab, setActiveTab] = useState<SearchTab>("all");
@@ -445,9 +448,9 @@ export default function ExplorePanel() {
 
               {/* Posts */}
               {(activeTab === "all" || activeTab === "posts") && <div className="flex items-center justify-between pt-3"><h3 className="font-bold">Posts</h3>{activeTab === "all" && <button type="button" className="text-xs font-semibold text-purple-500" onClick={() => setActiveTab("posts")}>See all</button>}</div>}
-              {(activeTab === "all" || activeTab === "posts") && !results.posts.results.length && <p className="py-3 text-sm text-muted">No posts found.</p>}
+              {(activeTab === "all" || activeTab === "posts") && !results.posts.results.some(post => !removed.has(post.id)) && <p className="py-3 text-sm text-muted">No posts found.</p>}
               {(activeTab === "all" || activeTab === "posts") &&
-                results.posts.results.slice(0, activeTab === "all" ? 3 : undefined).map((post) => (
+                results.posts.results.filter(post => !removed.has(post.id)).slice(0, activeTab === "all" ? 3 : undefined).map((post) => (
                   <article
                     key={post.id}
                     className="border-b border-theme py-4 transition hover:bg-surface-elevated"

@@ -159,7 +159,7 @@ function PublicProfile({ username }: { username: string }) {
         name={displayName}
         username={user.username}
         avatarUrl={user.avatar_url}
-        bio={user.bio}
+        bio={user.bio ?? ""}
         verified={user.is_verified_admin}
         actions={
           <div key={user.id} className="flex flex-wrap items-center gap-2">

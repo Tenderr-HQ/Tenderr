@@ -10,6 +10,7 @@
  * { count, next, previous, results }
  */
 
+import { markRemoved } from "./removed-posts";
 import { apiClient } from "./client";
 
 import type {
@@ -123,7 +124,14 @@ export async function createPost(
  * Soft-delete a post.
  */
 export async function deletePost(id: string): Promise<void> {
-  await apiClient.delete(`posts/${id}/`);
+  const result = await apiClient.delete(`posts/${encodeURIComponent(id)}/`);
+  if (result.status !== 204) throw Error("Post deletion not confirmed");
+  markRemoved(id);
+}
+
+export async function deleteComment(id: string) {
+  const result = await apiClient.delete(`posts/comments/${encodeURIComponent(id)}/`);
+  if (result.status !== 204) throw Error("Comment deletion not confirmed");
 }
 
 // ────────────────────────────────────────────────────────────
@@ -185,7 +193,7 @@ export async function getCommentReplies(
   commentId: string,
 ): Promise<Paginated<CommentDto>> {
   const { data } = await apiClient.get<Paginated<CommentDto>>(
-    `posts/comments/${commentId}/replies/`,
+    `posts/comments/${encodeURIComponent(commentId)}/replies/`,
   );
 
   return data;

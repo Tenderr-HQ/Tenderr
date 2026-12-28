@@ -12,7 +12,7 @@ const inputs = new Map<string, string[]>([
   ["email/verify", ["token"]],
   ["password/reset", ["email"]],
   ["password/reset/confirm", ["token", "new_password", "new_password_confirm"]],
-  ["email/resend", []], ["logout", []], ["refresh", []], ["token/verify", []],
+  ["email/resend", []], ["logout", []], ["logout-all", []], ["refresh", []], ["token/verify", []],
 ]);
 
 function publicUser(value: unknown) {
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
   }
 
   const verify = action === "token/verify";
-  const authenticated = verify || action === "email/resend";
+  const authenticated = verify || action === "logout-all" || action === "email/resend";
   let updated: Tokens | undefined;
   try {
     const send = (token?: string) => authPost(action, verify ? { token } : body, authenticated && !verify ? token : undefined);
@@ -120,6 +120,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
       return persist(json({ user, email_verification_required: data.email_verification_required === true }), tokens);
     }
     if (!verify && typeof data.detail !== "string") throw new Error();
+    if (action === "logout-all") {
+      if (response.status !== 200) throw new Error();
+      return clearSession(json({ localLogout: true }));
+    }
     const result = persist(json({ success: true }), updated);
     return action === "password/reset/confirm" ? clearSession(result) : result;
   } catch {

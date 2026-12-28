@@ -1,3 +1,4 @@
+import type { PostDto } from "./types";
 import type { PublicUserDto } from "./types";
 
 // A private stub can include a name and avatar. Never pass it to the profile UI.
@@ -29,4 +30,14 @@ export function protectRelationships(value: unknown): unknown {
     }
     return [key, protectRelationships(item)];
   }));
+}
+
+export function belongsToProfile(post: PostDto, username: string) {
+  const author = post?.author_info;
+  return post?.is_anonymous === false && post.is_mine === false &&
+    author?.type === "public" && author.clickable === true && author.username === username &&
+    (!("status" in post) || post.status === "approved") &&
+    (!("visibility" in post) || post.visibility === "public") &&
+    !["is_flagged", "is_removed", "is_deleted", "is_archived", "is_draft", "is_restricted", "is_private"]
+      .some(flag => Reflect.get(post, flag));
 }

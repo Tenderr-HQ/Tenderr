@@ -1,4 +1,4 @@
-import { discoverable, isPublicProfile, protectRelationships, publicResults } from "@/lib/api/profile-privacy";
+import { belongsToProfile, discoverable, isPublicProfile, protectRelationships, publicResults } from "@/lib/api/profile-privacy";
 import { maskContent } from "@/lib/api/content-privacy";
 import { protectNotification } from "@/lib/api/notification-privacy";
 import { retrySeconds } from "@/lib/api/rate-limit";
@@ -60,8 +60,8 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
   const endpoint = path.join("/");
   const profile = read && path[0] === "accounts" && path[1] === "profile";
   const unavailable = () => failure(404, "Profile not available");
-  // No supported profile posts route. Never forward unchecked nested resources.
-  if (profile && (path.length !== 3 || method === "HEAD")) return unavailable();
+  const profilePosts = profile && path.length === 4 && path[3] === "posts";
+  if (profile && ((!profilePosts && path.length !== 3) || method === "HEAD")) return unavailable();
   const verifiedByDjango =
     (endpoint === "notifications/preferences" && ["GET","PATCH"].includes(method)) ||
     (method === "DELETE" && /^notifications\/\d+$/.test(endpoint)) ||
@@ -83,6 +83,15 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
     const headers = new Headers({ Accept: "application/json" });
     if (type && body) headers.set("Content-Type", type);
     if (token) headers.set("Authorization", "Bearer " + token);
+    if (profilePosts) {
+      const profileUrl = djangoUrl("accounts/profile/" + encodeURIComponent(path[2]));
+      const check = await fetch(profileUrl, {
+        headers, cache: "no-store", redirect: "manual",
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
+      });
+      if (check.status !== 200) return check;
+      if (!isPublicProfile(await check.json(), path[2])) return unavailable();
+    }
     return fetch(url, {
       method, body, headers, cache: "no-store", redirect: "manual",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(60000)]),
@@ -131,6 +140,19 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
       if (status === 403 || status === 404) return persist(unavailable(), updated);
       if (status === 200) {
         const data = await upstream.json();
+        if (profilePosts) {
+          if (!Array.isArray(data?.results)) return persist(failure(502, "Invalid post list."), updated);
+          if (data.next) {
+            const next = new URL(data.next, url);
+            const expected = Number(url.searchParams.get("page") ?? 1) + 1;
+            if (next.origin !== url.origin || next.pathname !== url.pathname || next.username || next.password ||
+                next.searchParams.get("page") !== String(expected)) {
+              return persist(failure(502, "Invalid profile pagination."), updated);
+            }
+          }
+          data.results = data.results.filter((row: Parameters<typeof belongsToProfile>[0]) => belongsToProfile(row, path[2]));
+          return persist(NextResponse.json(maskContent(data), { headers }), updated);
+        }
         if (!isPublicProfile(data, path[2])) return persist(unavailable(), updated);
         return persist(NextResponse.json(data, { headers }), updated);
       }
