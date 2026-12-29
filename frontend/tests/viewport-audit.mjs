@@ -22,6 +22,7 @@ try {
   page.setDefaultTimeout(9000);
   await page.addInitScript(()=>sessionStorage.setItem("ornder-initial-splash-completed","true"));
   page.on("pageerror",error=>failures.push([page.url(),error.name]));
+  const feedSeed = crypto.randomUUID();
   await page.route("**/*",route=>{
     const url=new URL(route.request().url());
     if(url.origin!==origin)return route.abort();
@@ -32,7 +33,17 @@ try {
       const number=Number(url.searchParams.get("page") || 1);
       const post=id=>({id,content:"Post "+id,category:"life",intent:"advice",is_anonymous:true,
         author_info:{type:"anonymous"},reactions:{love:0,me_too:0,mine:[]},created_at:new Date().toISOString()});
-      return reply({count:3,next:number<4?"next":null,results:number===1?[post("a")]:number===2?[post("a"),post("b")]:number===3?[post("b")]:[post("c")]});
+      if (number > 1) assert.equal(url.searchParams.get("seed"), feedSeed);
+      const next = new URL(url);
+      next.searchParams.set("page", String(number + 1));
+      return route.fulfill({
+        headers: number === 1 ? { "X-Feed-Seed": feedSeed } : {},
+        json: {
+          count: 3,
+          next: number < 4 ? next.href : null,
+          results: number===1?[post("a")]:number===2?[post("a"),post("b")]:number===3?[post("b")]:[post("c")],
+        },
+      });
     }
     if(url.pathname.endsWith("/letters/inbox")){
       const second=url.searchParams.get("page")==="2";
