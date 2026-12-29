@@ -1,6 +1,4 @@
-import { Text } from "@react-email/text";
-import { EmailButton, EmailLayout } from "./shared/email-layout";
-import { styles } from "./shared/email-styles";
+import { EmailButton, EmailLayout, Text } from "./shared/email-layout";
 
 export interface WelcomeProps {
   userName: string;
@@ -10,9 +8,9 @@ export interface WelcomeProps {
 export default function Welcome({ userName, appUrl }: WelcomeProps) {
   return (
     <EmailLayout title="Welcome to Ornder" preview="Find your people and share at your own pace." appUrl={appUrl}>
-      <Text style={styles.text}>We&apos;re glad you&apos;re here, {userName}.</Text>
-      <Text style={styles.text}>Share anonymously when you want to be heard, or spend time with supportive stories from people who have been there too.</Text>
-      <Text style={styles.text}>Write an Anonymous Letter to put your thoughts into words, or join Communities built around what matters to you.</Text>
+      <Text>We&apos;re glad you&apos;re here, {userName}.</Text>
+      <Text>Share anonymously when you want to be heard, or spend time with supportive stories from people who have been there too.</Text>
+      <Text>Write an Anonymous Letter to put your thoughts into words, or join Communities built around what matters to you.</Text>
       <EmailButton href={appUrl}>Open Ornder</EmailButton>
     </EmailLayout>
   );
