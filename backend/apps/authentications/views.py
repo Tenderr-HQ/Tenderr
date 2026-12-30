@@ -340,7 +340,7 @@ class RefreshView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        refresh_token = request.COOKIES.get('tenderr_refresh') or request.data.get('refresh')
+        refresh_token = request.COOKIES.get('Ornder_refresh') or request.data.get('refresh')
         if not refresh_token:
             return Response({'detail': 'No refresh token.'}, status=401)
 
@@ -395,7 +395,7 @@ class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
-        refresh_token = request.COOKIES.get('unheard_refresh') or request.data.get('refresh')
+        refresh_token = request.COOKIES.get('Ornder_refresh') or request.data.get('refresh')
         try:
             if refresh_token:
                 RefreshToken(refresh_token).blacklist()
