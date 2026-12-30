@@ -284,6 +284,13 @@ class RelationshipUserSerializer(serializers.ModelSerializer):
             return None 
         return obj.bio
 
+    def get_avatar_url(self, obj):
+        if not obj.avatar:
+            return None
+        request = self.context.get("request")
+        url = obj.avatar.url
+        return request.build_absolute_uri(url) if request else url
+
 
 
 class UsernameUpdateSerializer(serializers.Serializer):
