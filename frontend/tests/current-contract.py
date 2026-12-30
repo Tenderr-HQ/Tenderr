@@ -1,5 +1,6 @@
 """Read-only repository audit. Run with python -B and Django/DRF installed."""
 import sys
+from datetime import timedelta
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
@@ -10,10 +11,12 @@ settings.configure(
     DATABASES={"default":{"ENGINE":"django.db.backends.sqlite3","NAME":":memory:"}},
     INSTALLED_APPS=["django.contrib.sessions","django.contrib.contenttypes","django.contrib.auth","rest_framework_simplejwt.token_blacklist"] +
         ["apps."+name for name in ("accounts","authentications","posts","communities","moderation","notifications","settings")],
-    SIMPLE_JWT={"ROTATE_REFRESH_TOKENS":True,"BLACKLIST_AFTER_ROTATION":True},
+    SIMPLE_JWT={"ACCESS_TOKEN_LIFETIME":timedelta(minutes=30),"ROTATE_REFRESH_TOKENS":True,"BLACKLIST_AFTER_ROTATION":True},
     AUTH_USER_MODEL="accounts.User", MODERATION_AUTO_APPROVE=True, USE_TZ=True,
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-    REST_FRAMEWORK={"DEFAULT_PAGINATION_CLASS":"rest_framework.pagination.PageNumberPagination","PAGE_SIZE":20},
+    REST_FRAMEWORK={"DEFAULT_AUTHENTICATION_CLASSES":["rest_framework_simplejwt.authentication.JWTAuthentication"],
+                    "DEFAULT_THROTTLE_RATES":{key:"1000/hour" for key in ("auth_refresh","auth_me","read","notification_poll","password_reset")},
+                    "DEFAULT_PAGINATION_CLASS":"rest_framework.pagination.PageNumberPagination","PAGE_SIZE":20},
 )
 django.setup()
 from django.core.management import call_command
@@ -37,6 +40,16 @@ request(a,"posts/create/",dict(content="A test post",category=POST_CATEGORIES[0]
 post=Post.objects.get()
 assert post.status=="approved"
 base=f"posts/{post.pk}/"
+
+if "--acceptance" in sys.argv:
+    from acceptance_contract import verify
+    verify(a,b,post,client)
+    sys.exit(0)
+
+if "--feed" in sys.argv:
+    from feed_contract import verify
+    verify(a, b, post, client)
+    sys.exit(0)
 
 if "--private" in sys.argv:
     from private_profile_contract import verify
@@ -94,7 +107,6 @@ for user,method,url in [(a,"post",f"accounts/companions/{link.pk}/cancel/"),(b,"
 
 from apps.authentications.models import PasswordResetToken
 from rest_framework_simplejwt.tokens import RefreshToken
-from datetime import timedelta
 from secrets import token_hex
 
 def renew(value):

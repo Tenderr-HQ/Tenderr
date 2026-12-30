@@ -5,7 +5,7 @@ import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 import { toast } from "@/lib/toast";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import ViewportModal from "@/components/ui/ViewportModal";
 import {
   Ban,
   Copy,
@@ -78,6 +78,7 @@ export default function PostCardTools({
     const anchor = menuRef.current;
     if (!element || !anchor) return;
     element.showPopover?.();
+    if (infoOpen) element.querySelector("button")?.focus({ preventScroll: true });
     function position() {
       if (!element || !anchor) return;
       const rect = anchor.getBoundingClientRect();
@@ -142,6 +143,7 @@ export default function PostCardTools({
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) {
+        if (menuOpen || infoOpen) menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
         setMenuOpen(false);
         setInfoOpen(false);
         setConfirmOpen(false);
@@ -359,7 +361,10 @@ export default function PostCardTools({
                 <button
                   type="button"
                   aria-label="Close"
-                  onClick={() => setInfoOpen(false)}
+                  onClick={() => {
+                    setInfoOpen(false);
+                    menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
+                  }}
                   className="rounded-full p-2 text-muted transition hover:bg-surface-elevated hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
@@ -400,18 +405,12 @@ export default function PostCardTools({
       </div>
 
       {confirmOpen && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
-          <button
-            type="button"
-            aria-label="Close archive confirmation"
-            onClick={() => !busy && setConfirmOpen(false)}
-            className="absolute inset-0"
-          />
+        <ViewportModal trigger={menuRef} label="Close archive confirmation" dismiss={() => !busy && setConfirmOpen(false)}>
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby={`post-archive-title-${postId}`}
-            className="relative z-10 w-full max-w-sm rounded-2xl border border-theme bg-surface p-5 shadow-2xl"
+            className="relative z-10 max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-theme bg-surface p-5 shadow-2xl"
           >
             <h2 id={`post-archive-title-${postId}`} className="text-lg font-semibold text-foreground">
               Delete this post?
@@ -438,22 +437,16 @@ export default function PostCardTools({
               </button>
             </div>
           </section>
-        </div>
+        </ViewportModal>
       )}
 
-      {reportOpen && createPortal(
-        <div className="fixed inset-0 z-[90] flex h-screen min-h-screen items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
-          <button
-            type="button"
-            aria-label="Close report dialog"
-            onClick={() => setReportOpen(false)}
-            className="absolute inset-0"
-          />
+      {reportOpen && (
+        <ViewportModal trigger={menuRef} label="Close report dialog" dismiss={() => setReportOpen(false)}>
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby={`post-report-title-${postId}`}
-            className="relative z-10 w-full max-w-sm rounded-2xl border border-theme bg-surface p-5 shadow-2xl"
+            className="relative z-10 max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-theme bg-surface p-5 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -514,8 +507,7 @@ export default function PostCardTools({
               </button>
             </div>
           </section>
-        </div>,
-        document.body
+        </ViewportModal>
       )}
     </>
   );

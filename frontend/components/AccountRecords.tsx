@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { getBlockedUsers, getSessions, toggleBlock } from "@/lib/api/accounts";
 import type { BlockItem, SessionItem } from "@/lib/api/types";
+import ConfirmMutation from "./ConfirmMutation";
+import { logout } from "@/lib/api/auth";
+import { apiClient } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
 
 export function AccountRecords({ kind }: { kind: "blocks" | "sessions" }) {
@@ -30,16 +33,34 @@ export function AccountRecords({ kind }: { kind: "blocks" | "sessions" }) {
     return () => controller.abort();
   }, [kind, page, attempt]);
 
+  function reload() {
+    setRows([]);
+    setLoaded(0);
+    setFailed(false);
+    setPage(1);
+    retry(value => value + 1);
+  }
+
+  async function revoke(row: SessionItem) {
+    setSaving(true);
+    try {
+      const result = await apiClient.delete(`accounts/me/sessions/${encodeURIComponent(row.id)}/`);
+      if (result.status !== 204) throw Error("Session change not confirmed");
+      if (row.is_current === true) return await logout();
+      reload();
+      toast.success("Session record ended. Existing tokens may still work.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function unblock(item: BlockItem) {
     if (saving || !window.confirm("Unblock @" + item.blocked.username + "?")) return;
     setSaving(true);
     try {
       const result = await toggleBlock(item.blocked.username);
       if (result.blocked !== false) throw Error("Block unchanged");
-      setRows([]);
-      setLoaded(0);
-      setPage(1);
-      retry(value => value + 1);
+      reload();
       toast.success("Account unblocked.");
     } catch {
       toast.error("Unable to confirm the change. Refresh before trying again.");
@@ -58,7 +79,11 @@ export function AccountRecords({ kind }: { kind: "blocks" | "sessions" }) {
         <p>{row.device_type || row.user_agent || "Unknown device"}</p>
         <p className="text-muted">{[row.location, row.ip].filter(Boolean).join(" / ")}</p>
         <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString()}</time>
-        {(row.ended_at || row.is_active === false) && <span> (ended)</span>}
+        {row.is_current === true && <span> (this device)</span>}
+        {row.ended_at || row.is_active === false ? <span> (ended)</span> :
+          <ConfirmMutation action="Revoke session" title="Revoke this session?"
+            description="This ends the selected sign-in record. Access from that device may continue until its tokens expire."
+            disabled={saving || loaded !== page} run={() => revoke(row)} onMissing={reload} />}
       </div>}
     </div>)}
     {failed ? <p role="alert">Unable to load records. <button className="underline" onClick={() => { setFailed(false); retry(value => value + 1); }}>Try again</button></p>

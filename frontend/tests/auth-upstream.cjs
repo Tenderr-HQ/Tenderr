@@ -56,6 +56,11 @@ global.fetch = async (url,init) => {
   }
   if(path==="/api/auth/token/verify/" && owners.has(data.token)) return Response.json({});
   if(!id) return Response.json({code:"token_not_valid"},{status:401});
+  if(path==="/api/auth/logout-all/" || path==="/api/accounts/me/deactivate/"){
+    if (init.method !== "POST" || "installation_id" in data) return Response.json({}, {status:400});
+    for(const [credential,owner] of owners) if(owner===id) owners.delete(credential);
+    return Response.json({detail:"Confirmed"});
+  }
   if(path==="/api/accounts/me/") return Response.json(user(id));
   return Response.json({count:0,next:null,results:[]});
 };

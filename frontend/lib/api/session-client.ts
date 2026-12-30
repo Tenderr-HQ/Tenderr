@@ -86,7 +86,7 @@ export const sessionAdapter: AxiosAdapter = async config => {
         const body = typeof result.data === "string" ? JSON.parse(result.data) : result.data;
         if (body?.user?.id) await selectAccount(body.user.id);
       }
-      if (auth && (action === "logout" || action === "password/reset/confirm")) releaseAccount();
+      if (auth && (action === "logout" || action === "logout-all" || action === "password/reset/confirm")) releaseAccount();
       const ttl = Number(result.headers["x-ornder-access-for"]);
       if (Number.isFinite(ttl)) usableUntil = Date.now() + Math.max(0, ttl - 60) * 1000;
       return result;

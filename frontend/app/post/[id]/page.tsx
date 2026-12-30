@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
   createComment,
   getComments,
+  getCommentReplies,
   getPost,
   toggleReaction,
   toggleSavePost,
@@ -21,6 +22,10 @@ import type { CommentDto, PostDto, ReactionType } from "@/lib/api/types";
 import AuthorChip from "@/components/identity/author-chip";
 import PostHeader from "@/components/posts/PostHeader";
 
+import DeleteComment from "@/components/posts/DeleteComment";
+import { getCachedMe } from "@/lib/api/accounts";
+import type { MeDto } from "@/lib/api/types";
+
 const categoryLabels: Record<string, string> = {
   love: "Love",
   life: "Life",
@@ -29,6 +34,12 @@ const categoryLabels: Record<string, string> = {
 };
 
 export default function PostDetailsPage() {
+  const [viewer, setViewer] = useState<MeDto | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getCachedMe().then(me => { if (active) setViewer(me); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const postId = params.id;
@@ -369,11 +380,19 @@ export default function PostDetailsPage() {
                     {comment.content}
                   </p>
 
+                  <DeleteComment comment={comment} viewer={viewer} ownPost={post.is_mine === true}
+                    removed={() => {
+                      setComments(rows => rows.filter(row => row.id !== comment.id));
+                      setPost(current => current && { ...current,
+                        comments_count: Math.max(0, (current.comments_count ?? 1) - 1 - comment.replies_count) });
+                    }} />
                   {comment.replies_count > 0 && (
-                    <p className="mt-2 text-xs text-muted">
-                      {comment.replies_count}{" "}
-                      {comment.replies_count === 1 ? "reply" : "replies"}
-                    </p>
+                    <Replies comment={comment} viewer={viewer} ownPost={post.is_mine === true}
+                      onRemoved={() => {
+                        setComments(rows => rows.map(row => row.id !== comment.id ? row :
+                          { ...row, replies_count: Math.max(0, row.replies_count - 1) }));
+                        setPost(current => current && { ...current, comments_count: Math.max(0, (current.comments_count ?? 1) - 1) });
+                      }} />
                   )}
                 </div>
               </article>
@@ -396,4 +415,43 @@ export default function PostDetailsPage() {
       </div>
     </div>
   );
+}
+
+function Replies({ comment, viewer, ownPost, onRemoved }: {
+  comment: CommentDto;
+  viewer: MeDto | null;
+  ownPost: boolean;
+  onRemoved: () => void;
+}) {
+  const [rows, setRows] = useState<CommentDto[]>();
+  const [busy, setBusy] = useState(false);
+  async function show() {
+    if (busy) return;
+    if (rows) return setRows(undefined);
+    setBusy(true);
+    try {
+      const page = await getCommentReplies(comment.id);
+      setRows(page.results.filter(row => row.parent === comment.id));
+    } catch {
+      toast.error("Could not load replies. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="mt-2">
+    <button type="button" className="min-h-10 text-sm text-purple-500" onClick={show}
+      disabled={busy} aria-expanded={!!rows}>
+      {busy ? "Loading replies..." : rows ? "Hide replies" :
+        `View ${comment.replies_count} ${comment.replies_count === 1 ? "reply" : "replies"}`}
+    </button>
+    {rows?.map(row => <div key={row.id} className="mt-2 border-l border-theme pl-3 text-sm">
+      {row.is_anonymous ? "Anonymous" : <AuthorChip author={row.author_info} showAvatar={false} />}
+      <RelativeTimestamp value={row.created_at} separator />
+      <p className="whitespace-pre-wrap break-words">{row.content}</p>
+      <DeleteComment comment={row} viewer={viewer} ownPost={ownPost} removed={() => {
+        setRows(current => current?.filter(item => item.id !== row.id));
+        onRemoved();
+      }} />
+    </div>)}
+  </div>;
 }

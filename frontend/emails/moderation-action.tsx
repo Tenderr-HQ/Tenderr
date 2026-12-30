@@ -1,6 +1,4 @@
-import { Text } from "@react-email/text";
-import { EmailButton, EmailLayout } from "./shared/email-layout";
-import { styles } from "./shared/email-styles";
+import { EmailButton, EmailLayout, Text } from "./shared/email-layout";
 
 export interface ModerationActionProps {
   userName: string;
@@ -14,10 +12,10 @@ export default function ModerationAction({ userName, action, reason, appUrl }: M
 
   return (
     <EmailLayout title="A moderator took action on your content" preview="Review the moderation decision and find support." appUrl={appUrl}>
-      <Text style={styles.text}>Hi {userName}, a moderator reviewed your content and took the following action.</Text>
-      <Text style={styles.text}><strong>Action:</strong> {action}</Text>
-      {reason && <Text style={styles.text}><strong>Reason:</strong> {reason}</Text>}
-      <Text style={styles.text}>If you have questions about this decision, open Help and use the email support option.</Text>
+      <Text>Hi {userName}, a moderator reviewed your content and took the following action.</Text>
+      <Text><strong>Action:</strong> {action}</Text>
+      {reason && <Text><strong>Reason:</strong> {reason}</Text>}
+      <Text>If you have questions about this decision, open Help and use the email support option.</Text>
       <EmailButton href={supportUrl}>Open Help and Support</EmailButton>
     </EmailLayout>
   );

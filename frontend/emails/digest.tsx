@@ -1,8 +1,4 @@
-import { Heading } from "@react-email/heading";
-import { Link } from "@react-email/link";
-import { Section } from "@react-email/section";
-import { Text } from "@react-email/text";
-import { EmailLayout } from "./shared/email-layout";
+import { EmailLayout, Text, Section } from "./shared/email-layout";
 import { styles } from "./shared/email-styles";
 
 export interface DigestNotification {
@@ -22,19 +18,19 @@ export default function Digest({ userName, notifications, appUrl }: DigestProps)
 
   return (
     <EmailLayout title="Your Ornder digest" preview="Catch up on recent activity in Ornder." appUrl={appUrl}>
-      <Text style={styles.text}>Hi {userName}, here&apos;s your daily update.</Text>
-      {notifications.length === 0 && <Text style={styles.text}>You&apos;re all caught up.</Text>}
+      <Text>Hi {userName}, here&apos;s your daily update.</Text>
+      {notifications.length === 0 && <Text>You&apos;re all caught up.</Text>}
       {notifications.map(({ title, body, link }, index) => (
         <Section key={index} style={styles.card}>
           <div style={styles.cardContent}>
-            <Heading as="h2" style={styles.cardHeading}>{title}</Heading>
-            <Text style={styles.text}>{body}</Text>
-            <Link href={link} style={styles.link}>View activity in Ornder</Link>
+            <h2 style={styles.cardHeading}>{title}</h2>
+            <Text>{body}</Text>
+            <a target="_blank" href={link} style={styles.link}>View activity in Ornder</a>
           </div>
         </Section>
       ))}
-      <Text style={styles.text}>
-        <Link href={preferencesUrl} style={styles.link}>Manage notification preferences</Link>
+      <Text>
+        <a target="_blank" href={preferencesUrl} style={styles.link}>Manage notification preferences</a>
       </Text>
     </EmailLayout>
   );

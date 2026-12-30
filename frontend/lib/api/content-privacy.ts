@@ -4,7 +4,7 @@ const fields = new Set([
   "id", "content", "category", "intent", "allow_comments", "comments_count", "letters_count",
   "is_mine", "is_saved", "created_at", "updated_at", "post", "parent", "is_op",
   "replies_count", "can_reply", "can_remove", "community", "title", "media_url", "media_type",
-  "is_admin_post", "is_pinned", "is_archived", "comments_disabled", "kind", "status",
+  "is_admin_post", "is_pinned", "is_removed", "is_archived", "comments_disabled", "kind", "status",
   "can_delete", "can_moderate", "discussion", "is_read",
 ]);
 

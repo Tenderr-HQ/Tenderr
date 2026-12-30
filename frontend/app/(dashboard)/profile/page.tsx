@@ -15,8 +15,7 @@ import type { CommunityDto, MeDto, MembershipDto, PostDto } from "@/lib/api/type
 import { CalendarDays, Pencil, Users } from "lucide-react";
 import ProfileHeader, { ProfileNavigation } from "@/components/profile/ProfileHeader";
 import OrnderSpinner from "@/components/ui/OrnderSpinner";
-import PostCard from "@/components/posts/PostCard";
-import { mapPostToCardData } from "@/components/posts/post-card-utils";
+import PostHistory from "@/components/posts/PostHistory";
 
 const profileSections = ["Posts", "Communities", "About"] as const;
 
@@ -303,7 +302,7 @@ export default function ProfilePage() {
         actions={
           <Link
             href="/settings/edit-profile"
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-theme px-3.5 text-sm font-semibold text-foreground transition hover:border-purple-500/60 hover:bg-purple-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
+            className="inline-flex min-h-11 items-center gap-2 ornder-profile-edit rounded-xl px-5 text-sm font-semibold transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
           >
             <Pencil size={15} aria-hidden="true" />
             Edit profile
@@ -369,11 +368,8 @@ export default function ProfilePage() {
           ) : (
             <>
               {posts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={mapPostToCardData(post)}
-                  onArchived={() => setPosts((current) => current.filter((item) => item.id !== post.id))}
-                />
+                <PostHistory key={post.id} post={post}
+                  onArchived={() => setPosts(current => current.filter(item => item.id !== post.id))} />
               ))}
 
               {/* Infinite scroll trigger */}

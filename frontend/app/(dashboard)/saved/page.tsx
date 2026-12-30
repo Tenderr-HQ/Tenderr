@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bookmark } from "lucide-react";
 
-import { deletePost, getSavedPosts } from "@/lib/api/posts";
+import { getSavedPosts } from "@/lib/api/posts";
 import type { PostDto } from "@/lib/api/types";
 import PostCard from "@/components/posts/PostCard";
 import { mapPostToCardData } from "@/components/posts/post-card-utils";
@@ -82,8 +82,7 @@ export default function SavedPostsPage() {
                   setSavedPosts((current) => current.filter((item) => item.id !== post.id));
                 }
               }}
-              onArchived={async () => {
-                await deletePost(post.id);
+              onArchived={() => {
                 setSavedPosts((current) => current.filter((item) => item.id !== post.id));
               }}
             />

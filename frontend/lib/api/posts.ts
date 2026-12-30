@@ -10,6 +10,7 @@
  * { count, next, previous, results }
  */
 
+import { markRemoved } from "./removed-posts";
 import { apiClient } from "./client";
 
 import type {
@@ -58,14 +59,22 @@ export async function getFeed(
     category?: PostCategory;
     intent?: PostIntent;
     page?: number;
+    seed?: string;
   } = {},
   signal?: AbortSignal,
-): Promise<Paginated<PostDto>> {
-  const { data } = await apiClient.get<Paginated<PostDto>>("posts/", {
-    params, signal,
+): Promise<Paginated<PostDto> & { feedSeed: string | null }> {
+  const { seed, ...query } = params;
+  const forYou = query.tab === "for_you";
+  const continuation = forYou && (query.page ?? 1) > 1;
+  if (forYou && query.page === 1) delete query.page;
+  const { data, headers } = await apiClient.get<Paginated<PostDto>>("posts/", {
+    params: continuation && seed ? { ...query, seed } : query, signal,
   });
 
-  return data;
+  const generated = headers["x-feed-seed"];
+  const valid = typeof generated === "string" &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(generated);
+  return { ...data, feedSeed: continuation ? seed ?? null : forYou && valid ? generated : null };
 }
 
 /**
@@ -115,7 +124,14 @@ export async function createPost(
  * Soft-delete a post.
  */
 export async function deletePost(id: string): Promise<void> {
-  await apiClient.delete(`posts/${id}/`);
+  const result = await apiClient.delete(`posts/${encodeURIComponent(id)}/`);
+  if (result.status !== 204) throw Error("Post deletion not confirmed");
+  markRemoved(id);
+}
+
+export async function deleteComment(id: string) {
+  const result = await apiClient.delete(`posts/comments/${encodeURIComponent(id)}/`);
+  if (result.status !== 204) throw Error("Comment deletion not confirmed");
 }
 
 // ────────────────────────────────────────────────────────────
@@ -177,7 +193,7 @@ export async function getCommentReplies(
   commentId: string,
 ): Promise<Paginated<CommentDto>> {
   const { data } = await apiClient.get<Paginated<CommentDto>>(
-    `posts/comments/${commentId}/replies/`,
+    `posts/comments/${encodeURIComponent(commentId)}/replies/`,
   );
 
   return data;

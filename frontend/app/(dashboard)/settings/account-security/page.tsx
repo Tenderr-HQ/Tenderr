@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmMutation from "@/components/ConfirmMutation";
+import { logoutAll } from "@/lib/api/auth";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getCachedMe } from "@/lib/api/accounts";
@@ -80,6 +82,13 @@ export default function AccountSecurityPage() {
             View session history
           </Link>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-theme bg-surface p-5">
+        <h2 className="font-semibold">Sign out everywhere</h2>
+        <ConfirmMutation action="Log out of all devices" title="Log out of all devices?"
+          description="This will sign you out here and request sign-out on your other devices. Other devices may retain access until their tokens expire."
+          run={logoutAll} />
       </section>
 
       {/* Security tips */}

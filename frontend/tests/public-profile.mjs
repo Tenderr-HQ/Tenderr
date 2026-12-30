@@ -1,5 +1,4 @@
-// Run after npm run build. Successful details here are fixtures. The Django
-// reproduction lives in profile_contract.py and tests the actual views.
+// Production browser with controlled profile responses.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -51,24 +50,27 @@ await page.route("**/*", async route=>{
   if(path==="settings/appearance") return reply({theme,font_size:"medium"});
   if(path.startsWith("accounts/profile/")){
     const username=path.split("/")[2];
+    if(path.endsWith("/posts")){
+      requests++;
+      if(username==="empty") return reply(list([]));
+      assert.equal(username,"forest");
+      if(hold) await new Promise(resolve=>{release=resolve;});
+      if(fail) return reply({detail:"Unavailable"},500);
+      if(url.searchParams.get("page")==="2") return reply(list([post,older,older]));
+      return reply(list([...excluded,post],"?page=2"));
+    }
     if(username==="river") ownLookups++;
     if(username==="missing") return reply({detail:"Not found"},404);
     if(username==="private" || (username==="forest" && restricted)) return reply({...hidden,username});
     if(username==="denied") return reply({detail:"Denied"},403);
-    return reply({id:username,username,display_name:username,is_private:username==="private",
+    return reply({id:username,username,display_name:username,avatar_url:username==="forest"?"/ornderlogo.jpeg":null,is_private:username==="private",
       has_blocked_me:username==="blocked",blocked_by_me:username==="blocking",standing_with:false});
   }
   if(path==="posts/explore/search") return reply({
     users:list([hidden,{id:"empty",username:"empty",display_name:"Empty",is_private:false}]),posts:list([]),communities:list([])
   });
   if(path==="posts/mine") return reply(list([]));
-  if(path==="posts"){
-    requests++;
-    assert.equal(url.searchParams.get("tab"),"for_you");
-    if(url.searchParams.get("page")==="2") return reply(list([post,older,older]));
-    if(page.url().endsWith("/empty")) return reply(list([]));
-    return reply(list([...excluded,{...post,id:"removed"},post],"http://testserver/api/posts/?page=2"));
-  }
+  if(path==="posts") throw Error("Unexpected general feed read");
   if(path.startsWith("posts/")){
     if(path==="posts/letters/inbox") return reply(list([]));
     details.push(path);
@@ -102,6 +104,18 @@ try {
   await visit("river");
   await page.waitForURL(origin+"/profile");
   assert.equal(ownLookups,0);
+  const edit=page.getByRole("link",{name:"Edit profile",exact:true}).first();
+  await edit.waitFor();
+  assert(await edit.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return style.color!==style.backgroundColor;
+  }));
+  const portrait=page.locator('[aria-labelledby="profile-name"] .ornder-profile-portrait');
+  assert.equal(await portrait.textContent(),"");
+  assert(await portrait.evaluate(el=>{
+    const frame=el.getBoundingClientRect(), art=el.querySelector("svg").getBoundingClientRect();
+    return frame.width>100 && Math.abs(frame.width-art.width)<1 && Math.abs(frame.height-art.height)<1;
+  }));
   console.log("PASS missing, denied, private stub, no flash or post reads, owner redirect");
   await visit("empty");
   await visible("No public posts available.");
@@ -118,15 +132,24 @@ try {
   assert.equal(await page.getByText("Hidden").count(),0);
   assert.equal(await page.getByText("4 comments",{exact:true}).count(),2);
   assert.equal(await page.getByText("5",{exact:true}).count(),2);
-  assert.deepEqual(details,["posts/removed","posts/recent","posts/removed","posts/recent","posts/older"]);
+  assert.deepEqual(details,[]);
+  assert.equal(requests,4);
   console.log("PASS privacy, empty, failure/retry, older posts, deduplication and detail links");
-  for(const width of [375,1440]) for(theme of ["light","dark"]){
+  for(const width of [320,360,375,390,414,430,768,1024,1440]) for(theme of ["light","dark"]){
     await page.setViewportSize({width,height:850});
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
     await page.waitForTimeout(400);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator("[data-post-header]").first().getByLabel("Verified account").waitFor();
-    console.log("PASS layout",width,theme);
+    const photo=portrait.locator("img");
+    await photo.waitFor();
+    assert(await photo.evaluate(img=>{
+      const frame=img.parentElement.getBoundingClientRect(), rect=img.getBoundingClientRect();
+      return img.naturalWidth>0 && getComputedStyle(img).objectFit==="cover" &&
+        Math.abs(rect.width-frame.width)<1 && Math.abs(rect.height-frame.height)<1;
+    }));
+    assert.equal(await portrait.locator("svg").count(),0);
+    console.log("PASS layout and full-frame photo",width,theme);
   }
   await page.getByLabel("Save post",{exact:true}).first().click();
   await page.getByLabel("Remove saved post",{exact:true}).waitFor();
@@ -187,7 +210,7 @@ try {
   assert.equal(privateAvatarRequests,0);
   console.log("PASS search filtering, back navigation, privacy invalidation, restored tabs");
   assert.deepEqual(errors,[]);
-  console.log("PASS save, reactions and profile switch with pending detail");
+  console.log("PASS save, reactions and profile switch with pending list");
 } catch(error) {
   console.error(page.url(), errors, (await page.locator("body").innerText()).slice(-440),details);
   throw error;

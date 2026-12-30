@@ -3,7 +3,7 @@
 
 import { reportFailure } from "@/lib/toast";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { Inbox } from "lucide-react";
 import PostCard, {
   type PostCardData,
@@ -18,8 +18,47 @@ import {
 } from "@/lib/api/posts";
 
 export default function HomePage() {
-  const [{ posts, progressed }, setFeed] = useState<{posts: PostCardData[]; progressed: boolean}>({ posts: [], progressed: false });
   const [activeTab, setActiveTab] = useState<FeedTab>("for_you");
+  const [session, setSession] = useState(0);
+  const [ended, setEnded] = useState(false);
+  const refresh = () => setSession(value => value + 1);
+
+  // Next preserves hidden routes with Activity. Retire the feed on hide
+  // so reconnecting its effects cannot resume an old pagination request.
+  useLayoutEffect(() => () => setSession(value => value + 1), []);
+
+  useEffect(() => {
+    const end = () => setEnded(true);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    const navigate = () => {
+      if (activeTab === "for_you" && location.pathname === "/home") refresh();
+    };
+    window.addEventListener("ornder:session-change", end);
+    window.addEventListener("ornder:session-expired", end);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("popstate", navigate);
+    return () => {
+      window.removeEventListener("ornder:session-change", end);
+      window.removeEventListener("ornder:session-expired", end);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("popstate", navigate);
+    };
+  }, [activeTab]);
+
+  if (ended) return null;
+  return <Feed key={activeTab + session} activeTab={activeTab} select={setActiveTab} refresh={refresh} />;
+}
+
+function Feed({ activeTab, select, refresh }: {
+  activeTab: FeedTab;
+  select: (tab: FeedTab) => void;
+  refresh: () => void;
+}) {
+  const seed = useRef<string | null>(null);
+  const [missingSeed, setMissingSeed] = useState(false);
+  const [{ posts, progressed }, setFeed] = useState<{ posts: PostCardData[]; progressed: boolean }>({ posts: [], progressed: false });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -37,16 +76,25 @@ export default function HomePage() {
         if (page === 1) setIsLoading(true);
         else setLoadingMore(true);
         setError("");
-        const response = await getFeed({ tab: activeTab, page }, controller.signal);
+        if (activeTab === "for_you" && page > 1 && !seed.current) {
+          setMissingSeed(true);
+          setNextPage(null);
+          return;
+        }
+        const response = await getFeed({ tab: activeTab, page, seed: seed.current ?? undefined }, controller.signal);
         if (controller.signal.aborted) return;
         const cards = response.results.map(mapPostToCardData);
+        if (activeTab === "for_you" && page === 1) {
+          seed.current = response.feedSeed;
+          setMissingSeed(Boolean(response.next && !seed.current));
+        }
         setFeed(({ posts: current }) => {
           const rows = new Map((page === 1 ? [] : current).map(post => [post.id, post]));
           for (const post of cards) if (!rows.has(post.id)) rows.set(post.id, post);
           // Stop automatic paging when a stale page contains only duplicates.
           return { posts: [...rows.values()], progressed: page === 1 || rows.size > current.length };
         });
-        setNextPage(response.next && cards.length ? page + 1 : null);
+        setNextPage(response.next && cards.length && (activeTab !== "for_you" || seed.current) ? page + 1 : null);
       } catch {
         if (!controller.signal.aborted) reportFailure(setError, "Unable to load posts. Please try again.");
       } finally {
@@ -56,7 +104,9 @@ export default function HomePage() {
         }
       }
     }
-    void fetchPosts();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void fetchPosts();
+    });
     return () => controller.abort();
   }, [activeTab, page, attempt]);
 
@@ -89,7 +139,7 @@ export default function HomePage() {
               type="button"
               role="tab"
               aria-selected={activeTab === tab}
-              onClick={() => { if (tab !== activeTab) { setNextPage(null); setPage(1); setActiveTab(tab); } }}
+              onClick={() => { if (tab !== activeTab) select(tab); else if (tab === "for_you") refresh(); }}
               className={`relative shrink-0 pb-3 text-sm font-medium transition-colors ${
                 activeTab === tab
                   ? "text-purple-500"
@@ -105,6 +155,12 @@ export default function HomePage() {
           ))}
         </div>
       </div>
+
+      {missingSeed && (
+        <p role="status" className="text-sm text-muted">
+          Select For you again to reload the feed.
+        </p>
+      )}
 
       {/* Loading State */}
       {isLoading &&

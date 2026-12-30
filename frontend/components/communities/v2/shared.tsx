@@ -1,5 +1,6 @@
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import RelativeTimestamp from "@/components/ui/RelativeTimestamp";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -82,16 +83,15 @@ export function ConfirmAction({ title, description, reason, reasonLabel = "Reaso
   close: () => void;
   notFound?: string;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useDialogFocus<HTMLDialogElement>(true);
   const lock = useRef(false);
   const id = useId();
   const [message, setMessage] = useState("");
   const [days, setDays] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { ref.current?.showModal(); }, []);
   return createPortal(<dialog ref={ref} aria-labelledby={id} onCancel={event => { event.preventDefault(); if (!lock.current) close(); }}
-    className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-theme bg-surface p-5 text-foreground backdrop:bg-black/60">
+    className="m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain w-[calc(100%-2rem)] max-w-md rounded-2xl border border-theme bg-surface p-5 text-foreground backdrop:bg-black/60">
     <form className="space-y-4" onSubmit={async event => {
       event.preventDefault();
       event.stopPropagation();
