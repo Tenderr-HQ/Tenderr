@@ -335,51 +335,111 @@ class OAuthLoginView(APIView):
         return response
 
 #  Refresh 
+# class RefreshView(APIView):
+#     throttle_classes = [AuthRefreshThrottle] 
+#     permission_classes = [AllowAny]
+
+#     def post(self, request):
+#         refresh_token = request.COOKIES.get('Ornder_refresh') or request.data.get('refresh')
+#         if not refresh_token:
+#             return Response({'detail': 'No refresh token.'}, status=401)
+
+#         try:
+#             old_refresh = RefreshToken(refresh_token)
+#             # new_access = str(old_refresh.access_token)
+#         except TokenError:
+#             return Response({'detail': 'Invalid or expired refresh token.'}, status=401)
+
+
+#         # Check if user is still active
+#         from django.contrib.auth import get_user_model
+#         User = get_user_model()
+#         user_id = old_refresh.payload.get('user_id')
+#         user = User.objects.filter(pk=user_id).first()
+#         if not user or not user.is_active:
+#             return Response(
+#                 {'detail': 'Account is inactive.'},
+#                 status=401,
+#             )
+
+#         # ── Rotation logic ─────────────────────────────────────
+#         new_access = str(old_refresh.access_token)
+
+#         # If rotation is enabled, blacklist the OLD token and mint a NEW one.
+#         if getattr(settings, 'SIMPLE_JWT', {}).get('ROTATE_REFRESH_TOKENS', False):
+#             try:
+#                 old_refresh.blacklist()
+#             except AttributeError:
+#                 # blacklist app not installed — skip
+#                 pass
+
+#             # Create a fresh token (don't mutate old_refresh)
+#             new_refresh_obj = RefreshToken.for_user(old_refresh.user)
+#             new_refresh = str(new_refresh_obj)
+#         else:
+#             new_refresh = refresh_token
+
+#         response = Response({'access': new_access, 'refresh': new_refresh})
+#         _set_jwt_cookies(response, new_access, new_refresh)
+#         return response
+
+
 class RefreshView(APIView):
+    """
+    POST /api/auth/refresh/
+
+    Rotate the access token (and refresh token, if rotation is enabled).
+
+    Reads `unheard_refresh` from cookies, falls back to the JSON
+    body for mobile clients.
+    """
     throttle_classes = [AuthRefreshThrottle] 
     permission_classes = [AllowAny]
 
     def post(self, request):
-        refresh_token = request.COOKIES.get('Ornder_refresh') or request.data.get('refresh')
+        refresh_token = request.COOKIES.get('unheard_refresh') or request.data.get('refresh')
         if not refresh_token:
             return Response({'detail': 'No refresh token.'}, status=401)
 
         try:
             old_refresh = RefreshToken(refresh_token)
-            # new_access = str(old_refresh.access_token)
         except TokenError:
             return Response({'detail': 'Invalid or expired refresh token.'}, status=401)
 
-
-        # Check if user is still active
+        # ── Load the user from the token's `user_id` claim ─────────
+        # RefreshToken doesn't have a .user attribute — we extract
+        # the user_id from the payload and look up the User.
         from django.contrib.auth import get_user_model
         User = get_user_model()
         user_id = old_refresh.payload.get('user_id')
+        if not user_id:
+            return Response({'detail': 'Invalid refresh token.'}, status=401)
+
         user = User.objects.filter(pk=user_id).first()
         if not user or not user.is_active:
-            return Response(
-                {'detail': 'Account is inactive.'},
-                status=401,
-            )
+            return Response({'detail': 'Account is inactive.'}, status=401)
 
-        # ── Rotation logic ─────────────────────────────────────
+        # ── Rotate ─────────────────────────────────────────────────
         new_access = str(old_refresh.access_token)
 
-        # If rotation is enabled, blacklist the OLD token and mint a NEW one.
         if getattr(settings, 'SIMPLE_JWT', {}).get('ROTATE_REFRESH_TOKENS', False):
+            # Blacklist the old refresh token so it can't be replayed
             try:
                 old_refresh.blacklist()
             except AttributeError:
                 # blacklist app not installed — skip
                 pass
 
-            # Create a fresh token (don't mutate old_refresh)
-            new_refresh_obj = RefreshToken.for_user(old_refresh.user)
+            # Mint a new refresh token for the user
+            new_refresh_obj = RefreshToken.for_user(user)
             new_refresh = str(new_refresh_obj)
         else:
             new_refresh = refresh_token
 
-        response = Response({'access': new_access, 'refresh': new_refresh})
+        response = Response({
+            'access': new_access,
+            'refresh': new_refresh,
+        })
         _set_jwt_cookies(response, new_access, new_refresh)
         return response
 
