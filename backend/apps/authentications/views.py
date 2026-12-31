@@ -82,7 +82,7 @@ def _set_jwt_cookies(response, access: str, refresh: str) -> None:
         'Ornder_access', access,
         max_age=access_max_age,
         httponly=True,
-        secure=settings.SESSION_COOKIE_SECURE,  # True in production
+        secure=settings.SESSION_COOKIE_SECURE,
         samesite='Lax',
         path='/',
     )
@@ -91,7 +91,7 @@ def _set_jwt_cookies(response, access: str, refresh: str) -> None:
         max_age=refresh_max_age,
         httponly=True,
         secure=settings.SESSION_COOKIE_SECURE,
-        samesite='Strict',
+        samesite='Lax',
         path='/api/auth/refresh/',  # the Django refresh endpoint
     )
 
